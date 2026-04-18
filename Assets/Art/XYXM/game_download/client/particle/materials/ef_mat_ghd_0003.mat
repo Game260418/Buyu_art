@@ -1,0 +1,88 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 6
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ef_mat_ghd_0003
+  m_Shader: {fileID: 4800000, guid: 267eb8d43224c5c43b26fab1045ea1cb, type: 3}
+  m_ShaderKeywords:
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _AlphaTex:
+        m_Texture: {fileID: 2800000, guid: 073c66211f67ecb449068578b29fa79b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Cube:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTex:
+        m_Texture: {fileID: 2800000, guid: 8a4a5307bd27ee949bbdb4733bdddcd9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _NoiseTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Floats:
+      Vector1_19645898: 0
+      Vector1_F06E9C1C: 1.59
+      _Albedo: 0.572
+      _Alpha: 1
+      _AlphaA_Strength: 1
+      _AlphaB_Strength: 1
+      _AlphaClip: 0
+      _Blend: 0
+      _BumpScale: 1
+      _Cull: 2
+      _Cutoff: 0.5
+      _DetailNormalMapScale: 1
+      _DstBlend: 0
+      _FlowStrenth: 1
+      _FlowTime: 0
+      _FrezFalloff: 4
+      _FrozenColorValue: 0
+      _FrozenSaturation: 0.2
+      _Gloss: 0.232
+      _GlossMapScale: 1
+      _Glossiness: 0.5
+      _GlossyReflections: 1
+      _GrayValue: 0
+      _HitAniValue: 0
+      _HitColorValue: 0
+      _HitSaturation: 3.1
+      _Metallic: 0
+      _OcclusionStrength: 1
+      _Parallax: 0.02
+      _Reflection: 0.149
+      _Scale: 1
+      _Shininess: 0.31
+      _SmoothnessTextureChannel: 0
+      _SpecularHighlights: 1
+      _SrcBlend: 1
+      _Surface: 0
+      _TestGrayFlag: 0
+      _UVSec: 0
+      _WorkflowMode: 1
+      _ZWrite: 1
+    m_Colors:
+      Color_B4ED677F: {r: 0, g: 343.3412, b: 383.49805, a: 0}
+      _Color: {r: 0.7075472, g: 0.7075472, b: 0.7075472, a: 1}
+      _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+      _FlowColor: {r: 1, g: 1, b: 1, a: 0.38431373}
+      _FrozenColor: {r: 0.564, g: 1, b: 1, a: 1}
+      _HitColor: {r: 0.5283019, g: 0.05731578, b: 0.05731578, a: 1}
+      _PreHitColor: {r: 0.03773582, g: 0.0026699868, b: 0.0026699868, a: 1}
+      _SpecColor: {r: 0.972549, g: 0.8039216, b: 0.9262337, a: 1}
+      _TestGrayColor: {r: 0.1, g: 0.1, b: 0.1, a: 0.1}

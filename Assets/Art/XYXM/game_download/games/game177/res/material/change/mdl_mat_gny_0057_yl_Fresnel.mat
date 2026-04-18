@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 6
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: mdl_mat_gny_0057_yl_Fresnel
+  m_Shader: {fileID: 4800000, guid: 0265bd31b1cb203418fb7280fa4dfd62, type: 3}
+  m_ShaderKeywords:
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _TextureSample0:
+        m_Texture: {fileID: 2800000, guid: 57f3c1a750235234f8a6a920f0cb221a, type: 3}
+        m_Scale: {x: 5, y: 5}
+        m_Offset: {x: 0, y: 0}
+      _texcoord:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Floats:
+      _Alpha: 1
+      _Fresnel_Int: 0.15
+      _Fresnel_Range: 0.44
+      _Intensity: 0.56
+      __dirty: 1
+    m_Colors:
+      _Color0: {r: 0.9433962, g: 0.9433962, b: 0.9433962, a: 0.5882353}
+      _Color1: {r: 0.5849056, g: 0.19223283, b: 0.10760058, a: 1}

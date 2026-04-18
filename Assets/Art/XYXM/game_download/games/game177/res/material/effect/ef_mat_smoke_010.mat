@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 6
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ef_mat_smoke_010
+  m_Shader: {fileID: 4800000, guid: 4eb96a1664760a04da04789472277162, type: 3}
+  m_ShaderKeywords:
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _MainTex1:
+        m_Texture: {fileID: 2800000, guid: 0fb53b47e10b8ab4aa7f7dc1f5eaa7e6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTex2:
+        m_Texture: {fileID: 2800000, guid: 974f7ef6032629c42b932015273dd4a1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Floats:
+      _Albedo: 0.536
+      _Alpha: 1
+      _AlphaA_Strength: 1
+      _AlphaB_Strength: 1.129
+      _BumpScale: 1
+      _ColorMaskTex: 0
+      _Cutoff: 0.5
+      _DetailNormalMapScale: 1
+      _DstBlend: 0
+      _FlowStrenth: 1
+      _FlowTime: 0
+      _FrezFalloff: 1.73
+      _FrozenColorValue: 0
+      _FrozenSaturation: -1.3
+      _Gloss: 0.398
+      _GlossMapScale: 1
+      _Glossiness: 0.5
+      _GlossyReflections: 1
+      _GrayValue: 0
+      _HitAniValue: 0
+      _HitColorValue: 0
+      _HitSaturation: -1.9
+      _Intensity: 2
+      _InvFade: 1
+      _Level: 1
+      _MMultiplier: 2
+      _MainTex1_Wrap: 0
+      _MainTex2_Wrap: 0
+      _MainTex_Wrap: 0
+      _MaskSwitchRA: 0
+      _Metallic: 0
+      _Mode: 0
+      _OcclusionStrength: 1
+      _Parallax: 0.02
+      _Reflection: 0.344
+      _Scale: 1
+      _Scroll2X: 3
+      _Scroll2Y: 0
+      _ScrollX: 10
+      _ScrollY: 0
+      _Shininess: 0.4
+      _SmoothnessTextureChannel: 0
+      _SpecularHighlights: 1
+      _SrcBlend: 1
+      _TestGrayFlag: 0
+      _UVSec: 0
+      _ZWrite: 1
+      __dirty: 0
+    m_Colors:
+      _Color: {r: 0.74509805, g: 0.2344463, b: 0, a: 0.6}
+      _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+      _FlowColor: {r: 0.9056604, g: 0.7048772, b: 0.7048772, a: 0.6784314}
+      _FrozenColor: {r: 0.564, g: 1, b: 1, a: 1}
+      _HitColor: {r: 0.6886792, g: 0.048727296, b: 0.048727296, a: 1}
+      _MainColor: {r: 1, g: 0.61692256, b: 0.2688679, a: 1}
+      _MainTiling: {r: 1, g: 1, b: 3.13, a: -1.87}
+      _PreHitColor: {r: 0.38679248, g: 0.016420428, b: 0.016420428, a: 1}
+      _SpecColor: {r: 0.9433962, g: 0.7330215, b: 0.6185475, a: 1}
+      _TestGrayColor: {r: 0.29411766, g: 0.24313726, b: 0.31764707, a: 0.1}
+      _TexMask_TillingUVspeed: {r: 1, g: 1, b: 1, a: 1}
+      _TillingUVspeed: {r: 1, g: 1, b: 0.5, a: 0}
+      _TintColor: {r: 0.8396226, g: 0.35146996, b: 0, a: 1}
+      _UVXX: {r: 0.47, g: 1, b: 1, a: 1}
+      _UV_Speed: {r: 10, g: 0, b: 0, a: 0}

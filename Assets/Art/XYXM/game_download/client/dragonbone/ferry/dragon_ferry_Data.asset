@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 718baf2a213301f2ab9a41b4a27ca2c0, type: 3}
+  m_Name: dragon_ferry_Data
+  m_EditorClassIdentifier:
+  dataName: dragon_ferry
+  dragonBonesJSON: {fileID: 4900000, guid: 6751d85befdb7d54096b45e077910799, type: 3}
+  textureAtlas:
+  - textureAtlasJSON: {fileID: 4900000, guid: 79e003b51f4884446be90c95f9b10bf4, type: 3}
+    texture: {fileID: 2800000, guid: 9e0380e6bdfc3dd47b944589c09e980e, type: 3}
+    material: {fileID: 0}
+    uiMaterial: {fileID: 2100000, guid: be7ab1e68a932734ba2646f74445eeda, type: 2}
