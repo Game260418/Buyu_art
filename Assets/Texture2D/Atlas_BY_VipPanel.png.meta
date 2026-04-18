@@ -1,0 +1,919 @@
+fileFormatVersion: 2
+guid: 9a52c512be5843e4da614a2e6ea98e59
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 50
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 2
+    aniso: 4
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 0
+  flipbookColumns: 0
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 3
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 616
+        width: 219
+        height: 287
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9cd75005ac0f4bc4eb16983ab69a49a0
+      internalID: -1376202494
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_1
+      rect:
+        serializedVersion: 2
+        x: 8
+        y: 888
+        width: 31
+        height: 17
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0eff3c22add2c984590cb306870c41b6
+      internalID: 1888379203
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_2
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 833
+        width: 50
+        height: 40
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 51a13b40dc6d1f14f937f4d621827fee
+      internalID: -803798011
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_3
+      rect:
+        serializedVersion: 2
+        x: 192
+        y: 616
+        width: 180
+        height: 209
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4a27e9a8cc22f884aa481b21dab2063a
+      internalID: 534477639
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_4
+      rect:
+        serializedVersion: 2
+        x: 388
+        y: 786
+        width: 32
+        height: 10
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e756d7058777cae43b815c891ab4a19b
+      internalID: 1662853264
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_6
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 562
+        width: 108
+        height: 83
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a68905a7f2f5cd24ab38cb92d264d7bf
+      internalID: -1597733350
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_7
+      rect:
+        serializedVersion: 2
+        x: 172
+        y: 532
+        width: 113
+        height: 87
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b3fd60810565804428c249861064a2d3
+      internalID: -230280084
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_8
+      rect:
+        serializedVersion: 2
+        x: 282
+        y: 532
+        width: 96
+        height: 91
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 03db91f887080ef40a63509488038fea
+      internalID: 277718944
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_9
+      rect:
+        serializedVersion: 2
+        x: 372
+        y: 618
+        width: 209
+        height: 160
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 593edfaa8071b7548bdd5b8b174c1b12
+      internalID: -1752196184
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_10
+      rect:
+        serializedVersion: 2
+        x: 378
+        y: 532
+        width: 96
+        height: 88
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b3b04e91f94f3c7449db9adc53cbd19f
+      internalID: -773711279
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_11
+      rect:
+        serializedVersion: 2
+        x: 474
+        y: 534
+        width: 88
+        height: 86
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7ff5bb6364ed6514380ed60a2d061c44
+      internalID: -1386340048
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_12
+      rect:
+        serializedVersion: 2
+        x: 560
+        y: 532
+        width: 133
+        height: 107
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8eda5da534db3f246b9c805fe7e8ec90
+      internalID: -514292965
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_13
+      rect:
+        serializedVersion: 2
+        x: 624
+        y: 601
+        width: 51
+        height: 95
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aa5db16b317e5024b97a0e25035cd1ce
+      internalID: 1917197214
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_14
+      rect:
+        serializedVersion: 2
+        x: 708
+        y: 522
+        width: 102
+        height: 113
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b686a2822e6f9054490ea34743f5935d
+      internalID: -8207571
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_15
+      rect:
+        serializedVersion: 2
+        x: 936
+        y: 568
+        width: 4
+        height: 4
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5a6b253e83b49c049a306d5331451631
+      internalID: -1007617745
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_16
+      rect:
+        serializedVersion: 2
+        x: 925
+        y: 300
+        width: 754
+        height: 240
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3efb0d7678b66df4281a553438c41efd
+      internalID: -1817625959
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_17
+      rect:
+        serializedVersion: 2
+        x: 1668
+        y: 292
+        width: 150
+        height: 115
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ba6de760832ddad45a90424b00d0e428
+      internalID: 840123318
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_18
+      rect:
+        serializedVersion: 2
+        x: 1792
+        y: 351
+        width: 148
+        height: 56
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 11b553530e8a23043be2108a29659470
+      internalID: 1425085744
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_19
+      rect:
+        serializedVersion: 2
+        x: 1938
+        y: 388
+        width: 6
+        height: 8
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e13e0aaf7ebd7bb488fe8b6a17b38d8a
+      internalID: 2118480208
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_20
+      rect:
+        serializedVersion: 2
+        x: 1940
+        y: 204
+        width: 108
+        height: 222
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8de36b5891c88264bb0fa6fac4b92701
+      internalID: 260448786
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_21
+      rect:
+        serializedVersion: 2
+        x: 1611
+        y: 294
+        width: 86
+        height: 47
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c9db885f11302e54c8d8b34eb47e5ea7
+      internalID: -1224696550
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_22
+      rect:
+        serializedVersion: 2
+        x: 1821
+        y: 265
+        width: 118
+        height: 87
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1a910fadce6f6fb409b9563722b78841
+      internalID: 529186843
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_23
+      rect:
+        serializedVersion: 2
+        x: 1940
+        y: 332
+        width: 4
+        height: 4
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2356076f290386d4d8cc69deb19aac76
+      internalID: 398244522
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_24
+      rect:
+        serializedVersion: 2
+        x: 924
+        y: 102
+        width: 412
+        height: 196
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 49c0bf9072138c54eb86dd585ceb2b7f
+      internalID: 742510944
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_25
+      rect:
+        serializedVersion: 2
+        x: 1179
+        y: 0
+        width: 269
+        height: 291
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8b71360bee58401498d0cf056e5f9a55
+      internalID: -1376672723
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_26
+      rect:
+        serializedVersion: 2
+        x: 1338
+        y: 246
+        width: 48
+        height: 48
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 061da1b5b83b4344bab2fdab29b9aeb0
+      internalID: 599095014
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_27
+      rect:
+        serializedVersion: 2
+        x: 1423
+        y: 0
+        width: 517
+        height: 293
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 807fff9c28eac4f45baeb2cec82d7a01
+      internalID: 2100213095
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_28
+      rect:
+        serializedVersion: 2
+        x: 1940
+        y: 260
+        width: 4
+        height: 4
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a4202b08e2476dd429d4061cb3cdb090
+      internalID: 1295421101
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_29
+      rect:
+        serializedVersion: 2
+        x: 535
+        y: 4
+        width: 41
+        height: 94
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e5abf57f8e827a84182b062f572954bc
+      internalID: -1402318050
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_30
+      rect:
+        serializedVersion: 2
+        x: 1100
+        y: 0
+        width: 58
+        height: 101
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cefc3bcbcfe06cb4ba71d214436c5646
+      internalID: 495616027
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_31
+      rect:
+        serializedVersion: 2
+        x: 1887
+        y: 100
+        width: 136
+        height: 108
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ff86569d4afafb843981ade509a31bba
+      internalID: -117065976
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_32
+      rect:
+        serializedVersion: 2
+        x: 1930
+        y: 0
+        width: 98
+        height: 102
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b8cc0e494c9988a4e829b8db5de2383f
+      internalID: 1899295128
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_33
+      rect:
+        serializedVersion: 2
+        x: 2000
+        y: 92
+        width: 48
+        height: 52
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 969e9fc15ccd42846abe0f38d6d7773b
+      internalID: -1623224429
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_34
+      rect:
+        serializedVersion: 2
+        x: 1164
+        y: 7
+        width: 24
+        height: 47
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a835138ef1fbcc44589196cb724186d1
+      internalID: 73283435
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_35
+      rect:
+        serializedVersion: 2
+        x: 1189
+        y: 24
+        width: 17
+        height: 24
+      alignment: 9
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b27916c16377e9a43bdcef15c9f52362
+      internalID: -366307102
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Atlas_BY_VipPanel_5
+      rect:
+        serializedVersion: 2
+        x: 584
+        y: 3
+        width: 55
+        height: 96
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e6f41509108e82f4e9c706450a5af1fc
+      internalID: 132212241
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      Atlas_BY_VipPanel_0: -1376202494
+      Atlas_BY_VipPanel_1: 1888379203
+      Atlas_BY_VipPanel_10: -773711279
+      Atlas_BY_VipPanel_11: -1386340048
+      Atlas_BY_VipPanel_12: -514292965
+      Atlas_BY_VipPanel_13: 1917197214
+      Atlas_BY_VipPanel_14: -8207571
+      Atlas_BY_VipPanel_15: -1007617745
+      Atlas_BY_VipPanel_16: -1817625959
+      Atlas_BY_VipPanel_17: 840123318
+      Atlas_BY_VipPanel_18: 1425085744
+      Atlas_BY_VipPanel_19: 2118480208
+      Atlas_BY_VipPanel_2: -803798011
+      Atlas_BY_VipPanel_20: 260448786
+      Atlas_BY_VipPanel_21: -1224696550
+      Atlas_BY_VipPanel_22: 529186843
+      Atlas_BY_VipPanel_23: 398244522
+      Atlas_BY_VipPanel_24: 742510944
+      Atlas_BY_VipPanel_25: -1376672723
+      Atlas_BY_VipPanel_26: 599095014
+      Atlas_BY_VipPanel_27: 2100213095
+      Atlas_BY_VipPanel_28: 1295421101
+      Atlas_BY_VipPanel_29: -1402318050
+      Atlas_BY_VipPanel_3: 534477639
+      Atlas_BY_VipPanel_30: 495616027
+      Atlas_BY_VipPanel_31: -117065976
+      Atlas_BY_VipPanel_32: 1899295128
+      Atlas_BY_VipPanel_33: -1623224429
+      Atlas_BY_VipPanel_34: 73283435
+      Atlas_BY_VipPanel_35: -366307102
+      Atlas_BY_VipPanel_4: 1662853264
+      Atlas_BY_VipPanel_5: 132212241
+      Atlas_BY_VipPanel_6: -1597733350
+      Atlas_BY_VipPanel_7: -230280084
+      Atlas_BY_VipPanel_8: 277718944
+      Atlas_BY_VipPanel_9: -1752196184
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
