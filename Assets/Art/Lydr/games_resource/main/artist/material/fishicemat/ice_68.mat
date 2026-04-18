@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ice_68
+  m_Shader: {fileID: 4800000, guid: 40d1d1bdf1ce4704bbd337945e74d2ff, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _EMISSION
+  m_LightmapFlags: 1
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _GradientMaskMap:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _HeightMap:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTex:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Normal:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 3, y: 3}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _Brightness: 0.5
+      _ClipOffset: 0
+      _GradientOffset: 0.1
+      _Parallax: 0.015
+      _RimPower: 2.2
+      _Scale: 0
+      _SpecSize: 0.49
+      _VertexOffsetIntensity: 1
+      _VertexOffsetNoise: 0
+    m_Colors:
+      _ColorBottom: {r: 0.058708824, g: 0.3773585, b: 0.040939845, a: 1}
+      _ColorTop: {r: 0, g: 0.035770476, b: 0.122641504, a: 1}
+      _HardRimColor: {r: 0.020676332, g: 0.0010679938, b: 0.0754717, a: 1}
+      _SoftRimColor: {r: 0.75, g: 0.875, b: 1, a: 1}
+      _Tint: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
