@@ -1,0 +1,324 @@
+local GC = require("PW_GC")
+
+local View = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_FreeLotteryView.prefab", "PW_FreeLotteryView")
+
+function View:OnCreate()
+    self.board = self:FindChild("Board");
+
+    self.actionPlaying = false;
+
+    self:Init()
+    self:RegisterEvent();
+
+    GC.Data.SetCanShoot(GC.Data.SelfChairId, false);
+end
+
+function View:Init()
+    -- GC.HallUtils.LogWarn(tostring(data))
+    self.poolScore = self.board:FindChild("CurPool/Num"):GetComponent("NumberRoller");
+
+    self.board:FindChild("CurPool/Text1"):SetText(GC.Config.Text.FreeLotteryCurPool);
+    self.board:FindChild("CurPool/Text2"):SetText(GC.Config.Text.FreeLotteryPoolSwitch);
+
+    self.boardEffect = self.board:FindChild("BoardEffect");
+
+    self.state1 = self.board:FindChild("State1");
+    self.boardSlider = self.state1:FindChild("Slider");
+    self.state1:FindChild("Text1"):SetText(GC.Config.Text.FreeLotteryState1Text1);
+    self.state1:FindChild("Text2"):SetText(GC.Config.Text.FreeLotteryState1Text2);
+
+    self.state2 = self.board:FindChild("State2");
+    self.state2:FindChild("Text1"):SetText(GC.Config.Text.FreeLotteryState2Text1);
+
+    self.board:FindChild("SharePoolTip"):SetText(GC.Config.Text.FreeLotterySharePoolTip)
+
+    self.content = self.board:FindChild("Content");
+    self.itemList = {}
+    for i = 1, 6, 1 do
+        local parent = self.content:FindChild(i);
+        local item = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Item/PW_FreeLotteryItem.prefab", parent);
+        item:FindChild("Effect"):SetActive(false);
+        self.itemList[i] = item;
+    end
+
+    self:InitBtn();
+
+    --当前展示给玩家的奖池
+    self.showPool = nil;
+
+    self:SetPoolBtn(GC.FreeLotteryMgr.bUserOpen);
+    self:ChangePool(GC.FreeLotteryMgr.currentLevel)
+
+    self:RefreshUiByData();
+end
+
+function View:InitBtn()
+    self:AddClick(self.board:FindChild("BtnBack"), function()
+        GC.Request.FreePoolInfo(false)
+        self:ExitAction();
+    end)
+
+    self.poolBtn = self.board:FindChild("CurPool/Btn");
+    self.poolBtn:FindChild("Close/Text"):SetText(GC.Config.Text.Close);
+    self.poolBtn:FindChild("Open/Text"):SetText(GC.Config.Text.Open);
+    self:AddClick(self.poolBtn, function()
+        if self.poolBtnSwitch then
+            GC.ViewMgr.OpenMsgbox("PW_BoxTip1", function()
+                GC.Request.FreePoolOpen(false)
+            end);
+        else
+            GC.Request.FreePoolOpen(true)
+        end
+    end)
+
+    local btnChange = self.board:FindChild("BtnChange");
+    btnChange:FindChild("Text"):SetText(GC.Config.Text.FreeLotteryNoShow);
+    self:AddClick(btnChange, function() end)
+
+
+    local btnHelp = self.board:FindChild("BtnHelp");
+    btnHelp:FindChild("Text"):SetText(GC.Config.Text.FreeLotteryRule);
+    self:AddClick(btnHelp, function()
+        GC.ViewMgr.OpenMsgbox("PW_BoxTip3", GC.Config.Text.FreeLotteryRuleText);
+    end)
+
+    self.flagList = {};
+    for i = 1, 5, 1 do
+        local flag = self.board:FindChild("Flag/" .. i);
+        -- flag:FindChild("Active").color = Color(1, 1, 1, 0);
+        self:AddClick(flag, function()
+            self:ChangePool(i);
+        end)
+        self.flagList[i] = flag;
+    end
+
+    self.BtnLottery = self.state1:FindChild("BtnLottery")
+    self:AddClick(self.BtnLottery, function()
+        self:CheckCanLottery();
+    end);
+end
+
+function View:CheckCanLottery()
+    local score = GC.FreeLotteryMgr:GetScore(self.showPool)
+    local config = GC.FreeLotteryMgr:GetConfigData(self.showPool)
+	-- GC.ViewMgr.Open("PW_ShowLotteryView", {level = self.showPool, item = config.awardList[1], chair_idx = 0})
+    if score >= config.consume then
+        local msg = string.format(GC.Config.Text.FreeLotteryConfirmTip, GC.Config.FreeLotteryName[self.showPool])
+        GC.ViewMgr.OpenMsgbox("PW_Common", msg, function()
+            GC.Request.FreePoolLottery(self.showPool)
+        end);
+    else
+        GC.HallShowTip(GC.Config.Text.TipNotEnoughFreeLotteryScore);
+    end
+end
+
+function View:SetPoolBtn(flag)
+    self.poolBtnSwitch = flag;
+    self.poolBtn:FindChild("Close"):SetActive(not self.poolBtnSwitch);
+    self.poolBtn:FindChild("Open"):SetActive(self.poolBtnSwitch);
+end
+
+function View:RefreshUiByData()
+    local currentLevel = GC.FreeLotteryMgr.currentLevel
+    self:ChangePool(currentLevel);
+    local currentScore = GC.FreeLotteryMgr:GetScore(self.showPool)
+    local configData = GC.FreeLotteryMgr:GetConfigData(self.showPool)
+    local maxScore = configData.consume
+    self.poolScore.text = currentScore
+    self.poolScore:GetComponent("NumberRoller"):RollFromTo(currentScore, currentScore, 1);
+    self.boardSlider:FindChild("Ratio"):SetText(currentScore .. "/" .. maxScore);
+    self.boardSlider:GetComponent("Slider").value = currentScore / maxScore;
+end
+
+function View:ChangePool(index)
+    if self.showPool == index then return end
+
+    if self.flagList[self.showPool] then
+        self.flagList[self.showPool]:FindChild("Active"):SetActive(false);
+    end
+    self.showPool = index;
+    self.flagList[self.showPool]:FindChild("Active"):SetActive(true);
+
+    local bIsCurrentLevel = self.showPool == GC.FreeLotteryMgr.currentLevel
+    self.BtnLottery:GetComponent("Button").interactable = bIsCurrentLevel
+    self.BtnLottery:FindChild("Effect"):SetActive(bIsCurrentLevel)
+
+    if self.showItemActionList then
+        for i, v in pairs(self.showItemActionList) do
+            self:StopAction(v);
+        end
+    end
+
+    self.showItemActionList = {};
+
+    local score = GC.FreeLotteryMgr:GetScore(self.showPool)
+    local configData = GC.FreeLotteryMgr:GetConfigData(self.showPool)
+    for i, v in ipairs(configData.awardList) do
+        self:ActionItem(i, v);
+    end
+    SoundMgr:PlaySound(GC.SoundConfig.FreeLotteryBox);
+
+
+    self.state1:SetActive(true);
+    self.state2:SetActive(false);
+    self.state1:FindChild("Name"):SetText(GC.Config.FreeLotteryName[self.showPool]);
+    local maxScore = configData.consume
+    self.boardSlider:FindChild("Ratio"):SetText(score .. "/" .. maxScore);
+    self.boardSlider:GetComponent("Slider").value = score / maxScore;
+end
+
+function View:ActionItem(i, data)
+    local item = self.itemList[i];
+
+    self:HideItem(item);
+    local awardConfig = GC.Config.FreeLotteryAwardConfig[data.awardType]
+    local awardNameFrame = item:FindChild("NameFrame")
+    awardNameFrame:SetActive(false)
+    item:FindChild("NameFrame/Name"):SetText(string.format("%sx%s", awardConfig.name, data.awardNum));
+
+    local key = self:RunAction(awardNameFrame, {
+        { "fadeToAll", 0, 0 }
+    });
+    table.insert(self.showItemActionList, key);
+
+    item.localEulerAngles = Vector3(0, 0, 0);
+
+    local key = self:RunAction(item, {
+        {
+            "delay",
+            i * 0.15,
+            onEnd = function()
+                item:FindChild("Box"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0, "stand02", false);
+            end
+        },
+        {
+            "delay",
+            0.65,
+            onEnd = function()
+                awardNameFrame:SetActive(true)
+                local key = self:RunAction(awardNameFrame, {
+                    { "fadeToAll", 1, 0.4 }
+                });
+                table.insert(self.showItemActionList, key);
+                self:ShowItem(item, awardConfig.clientId);
+            end
+        }
+    })
+    table.insert(self.showItemActionList, key);
+end
+
+function View:HideItem(item)
+    for i = 1, 7, 1 do
+        item:FindChild("ItemList/" .. i):SetActive(false);
+    end
+    item:FindChild("Effect"):SetActive(false);
+    item:FindChild("Box"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0, "stand01", false);
+end
+
+function View:ShowItem(item, itemIndex)
+    itemIndex = tonumber(itemIndex);
+    for i = 1, 7, 1 do
+        local node = item:FindChild("ItemList/" .. i);
+        if i == itemIndex then
+            local key = self:RunAction(node, {
+                {
+                    "fadeToAll",
+                    0,
+                    0,
+                    onEnd = function()
+                        node:SetActive(true);
+                    end
+                },
+                { "fadeToAll", 1, 0.3 }
+            });
+            table.insert(self.showItemActionList, key);
+        else
+            node:SetActive(false);
+        end
+    end
+    item:FindChild("Effect"):SetActive(true);
+end
+
+function View:RegisterEvent()
+    GC.Notification.GameRegister(self, GC.FreeLotteryMgr.NotifyDefine.FreeLotteryUserOpen, function(_, data)
+        -- GC.HallUtils.LogWarn(tostring(data))
+        self:SetPoolBtn(GC.FreeLotteryMgr.bUserOpen)
+    end);
+
+    GC.Notification.GameRegister(self, GC.FreeLotteryMgr.NotifyDefine.FreeLotteryScoreChange, function(_, data)
+        -- GC.HallUtils.LogWarn(tostring(data))
+        self:SetPoolBtn(GC.FreeLotteryMgr.bUserOpen)
+        self:RefreshUiByData();
+    end);
+end
+
+function View:UnregisterEvent()
+    GC.Notification.UnregisterAll(self);
+end
+
+function View:OnDestroy()
+    GC.Data.SetCanShoot(GC.Data.SelfChairId, true);
+    GC.Data.SetCanOpenFullScreenView(true);
+
+    self:UnregisterEvent();
+end
+
+function View:EnterAction()
+    if self.actionPlaying then return end
+    self.boardEffect:SetActive(false);
+    self.actionPlaying = true;
+    self.leftBar = self:FindChild("ColorBarLeft");
+    local pos = self.leftBar.localPosition;
+    self.leftBar.localPosition = Vector3(pos.x - 200, pos.y, 0);
+    self:RunAction(self.leftBar, { "localMoveTo", pos.x, pos.y, 0.3, ease = GC.Action.EInSine })
+
+    self.rightBar = self:FindChild("ColorBarRight");
+    local pos = self.rightBar.localPosition;
+    self.rightBar.localPosition = Vector3(pos.x + 200, pos.y, 0);
+    self:RunAction(self.rightBar, { "localMoveTo", pos.x, pos.y, 0.3, ease = GC.Action.EInSine })
+
+    self.board.localPosition = Vector3(0, 800, 0);
+    self:RunAction(self.board, { "localMoveTo", 0, 0, 0.3, ease = GC.Action.EInSine })
+
+    self.bg = self:FindChild("ShieldingLayer");
+    self.bg:SetActive(false)
+    self:RunAction(self.bg, {
+        {
+            "fadeToAll",
+            0,
+            0,
+            onEnd = function()
+                self.actionPlaying = false;
+                self.bg:SetActive(true);
+                self.boardEffect:SetActive(true);
+            end
+        },
+        { "fadeToAll", 0.8, 0.3 },
+    })
+end
+
+function View:ExitAction()
+    if self.actionPlaying then return end
+    self.actionPlaying = true;
+
+    local pos = self.leftBar.localPosition;
+    self:RunAction(self.leftBar, { "localMoveTo", pos.x - 200, pos.y, 0.3, ease = GC.Action.EOutSine })
+
+    local pos = self.rightBar.localPosition;
+    self:RunAction(self.rightBar, { "localMoveTo", pos.x + 200, pos.y, 0.3, ease = GC.Action.EOutSine })
+
+    self:RunAction(self.board, { "localMoveTo", 0, 800, 0.3, ease = GC.Action.EOutSine })
+
+    self:RunAction(self.bg, {
+        {
+            "fadeToAll",
+            0,
+            0.3,
+            onEnd = function()
+                self:Destroy();
+            end
+        },
+    })
+end
+
+return View;

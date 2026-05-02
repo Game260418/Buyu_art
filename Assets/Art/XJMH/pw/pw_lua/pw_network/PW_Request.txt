@@ -1,0 +1,355 @@
+local GC = require("PW_GC")
+local PW_Request = {};
+
+-- 登录游戏
+function PW_Request.LoginGame()
+    local data = {}
+    data.dwUserID = GC.HallPlayer:GetDbId();
+    data.token = GC.HallPlayer:GetToken();
+    data.dwLoginType = 1;
+
+    local msg, pb = GC.Message.GetReqMessage("GameLogin", "UserLogin", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 心跳
+function PW_Request.SendHallPingReq()
+    GC.NetworkManager.Send(0, 1, "")
+end
+
+-- 客户端配置
+function PW_Request.ClientGameInfo()
+    local data = {}
+    data.bAllowLookon = 0;
+
+    local msg, pb = GC.Message.GetReqMessage("FrameMsg", "ClientGameInfo", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 用户获得桌子参数
+function PW_Request.UserTableInfo(curTableId)
+    local data = {}
+    data.lValue1 = curTableId;
+
+    local msg, pb = GC.Message.GetReqMessage("GameUser", "UserTableInfo", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 玩家坐下
+function PW_Request.QuickSitDown(tableId)
+    local tableTab = GC.TableMgr.GetTableDic()
+    if tableId == 0 then
+        -- 快速游戏, 自动选桌
+        for _, tab in pairs(tableTab) do
+            local chairID = tab.GetChair();
+            if chairID > -1 then
+                local data = {};
+                data.wTableID = tab.tableID;
+                data.wChairID = chairID;
+                local msg, pb = GC.Message.GetReqMessage("GameUser", "SitDown", data)
+                GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+                return;
+            end
+        end
+
+        GC.NetworkManager.ForceCloseSocket();
+        GC.HallShowTip("已没有空闲的位置, 请稍后重试");
+    else
+        -- 指定桌子
+        local chairID = tableTab[tableId].GetChair();
+        if chairID > -1 then
+            local data = {};
+            data.wTableID = tableId;
+            data.wChairID = chairID;
+            local msg, pb = GC.Message.GetReqMessage("GameUser", "SitDown", data)
+            GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+        else
+            GC.HallShowTip("椅子已经被其它玩家捷足先登了, 下次动作要快点哦!");
+        end
+    end
+end
+
+-- 玩家起立
+function PW_Request.UserStandup()
+    local msg, pb = GC.Message.GetReqMessage("GameUser", "UserStandup")
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 玩家离开
+function PW_Request.UserExit()
+    local msg, pb = GC.Message.GetReqMessage("GameUser", "UserExit")
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 游戏配置
+function PW_Request.SyncConfigs()
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "SyncConfigs")
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 玩家准备
+function PW_Request.Ready()
+    local data = {}
+    data.OpenFreePool = GC.FreeLotteryMgr.bUserOpen
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "Ready", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 玩家射击
+function PW_Request.Shot(angles, ratio, bulletType, bulletNum, sourceUID)
+    local data = {}
+    data.angle = angles
+    data.ratio = ratio
+    data.bulletType = bulletType
+    data.scatter = bulletNum
+    data.sourceUID = sourceUID
+    data.extra_mul = GC.Data.DoubleShoot and 1 or 0
+    GC.LastAttackTime = 0
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "Shot", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 击中鱼
+function PW_Request.Hit(ratio, monsterUID, bulletType, sourceUID, generation, fishs)
+    local data = {}
+    data.ratio = ratio
+    data.monsterUID = monsterUID
+    data.bulletType = bulletType
+    data.sourceUID = sourceUID
+    data.generation = generation
+    data.extra_mul = GC.Data.DoubleShoot and 1 or 0
+
+    if bulletType == GC.Config.BulletType.DialWeapon then
+        data.screen_monsters = fishs or {}
+    end
+
+    if bulletType == GC.Config.BulletType.PropBullet then
+        data.screen_monsters = fishs or {}
+    end
+   
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "Hit", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 飞机起飞或回位置
+function PW_Request.Transform(form)
+    local data = {}
+    data.form = form
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "Transform", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 切换飞机
+function PW_Request.SetPlane(planeID)
+    local data = {}
+    data.planeID = planeID
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "SetPlane", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 设置飞机倍数
+function PW_Request.ModRatio(modLevel)
+    local data = {}
+    data.modLevel = modLevel
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "ModRatio", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 飞机离开场景
+function PW_Request.MonsterDestory(monsterUID)
+    local data = {}
+    data.monsterUID = monsterUID
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "MonsterDestory", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 锁定飞机
+function PW_Request.Lock(monsterUID, colliderIndex)
+    local data = {}
+    data.monsterUID = monsterUID;
+    data.colliderIndex = colliderIndex; 
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "Lock", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 同步飞机位置
+function PW_Request.PlanePosSync(pos)
+    local data = {}
+    data.pos = pos;
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "PlanePosSync", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 飞机被吸入黑洞
+function PW_Request.FallIntoBlackHole(id, sourceUID)
+    local data = {}
+    data.monsterUID = id
+    data.sourceUID = sourceUID
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "FallIntoBlackHole", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 同步黑洞位置
+function PW_Request.SyncBlackHolePos(sourceUID, pos)
+    local data = {}
+    data.sourceUID = sourceUID
+    data.pos = pos
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "SyncBlackHolePos", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 爆裂金鲨结算
+function PW_Request.ExplodeSettle(sourceUID)
+    local data = {}
+    data.sourceUID = sourceUID
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "ExplodeSettle", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 转盘武器信息
+function PW_Request.WeaponPieceInfo(isBrowsing)
+    local data = {}
+    data.isBrowsing = isBrowsing
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "WeaponPieceInfo", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 购买转盘武器
+function PW_Request.BuyWeapon()
+    local data = {}
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "BuyWeapon", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 向同桌同步信息
+function PW_Request.UpdateBulletData(shootAngles, bulletType, sourceUID, level, isShoot)
+    local data = {}
+    data.angle = shootAngles
+    data.bulletType = bulletType
+    data.sourceUID = sourceUID
+    data.confID = level
+    data.isShooting = isShoot
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "UpdateBulletData", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 强制结算(毁天灭地, 球形子弹)
+function PW_Request.StateForceSettle(sourceUID)
+    local data = {}
+    data.sourceUID = sourceUID
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "StateForceSettle", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 释放核弹
+function PW_Request.UseMissile(id, data)
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "UseMissile", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 一键释放核弹
+function PW_Request.UseMissileBatch()
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "UseMissileBatch")
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 同步分数
+function PW_Request.GainNotify(source, score)
+    local data = {}
+    data.source = source
+    data.clientMoney = score or GC.Data.ClientScore
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "GainNotify", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- buff结束
+function PW_Request.BuffFinish(originUID, buffUID)
+    local data = {}
+    data.originUID = originUID
+    data.buffUID = buffUID
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "BuffFinish", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 请求双倍
+function PW_Request.ExtraMul(flag)
+    local data = {}
+    data.extra_mul = flag and 1 or 0
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "ExtraMul", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 攻击前摇
+function PW_Request.PreHit(ratio, bulletType, sourceUID)
+    local data = {}
+    data.ratio = ratio
+    data.bulletType = bulletType
+    data.sourceUID = sourceUID
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "PreHit", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 同步星际巡航状态
+function PW_Request.SyncWeaponState(weaponId, chairId, sourceUID, weaponState)
+    local data = {}
+    data.weaponId = weaponId
+    data.chairId = chairId
+    data.weaponUID = sourceUID
+    data.weaponState = weaponState
+
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "SyncWeaponState", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 打开或关闭免费奖池界面
+function PW_Request.FreePoolInfo(bOpen)
+    local data = {}
+    data.prepareLottery = bOpen
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "FreePoolInfo", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 免费奖池抽奖
+function PW_Request.FreePoolLottery(level)
+    local data = { level = level }
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "FreePoolLottery", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 玩家开启或关闭免费奖池
+function PW_Request.FreePoolOpen(bOpen)
+    local data = {}
+    data.OpenFreePool = bOpen 
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "FreePoolOpen", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+-- 同步动画
+function PW_Request.SyncAnimation(animation, isComplete)
+    local data = {}
+    data.animation = animation 
+    data.isComplete = isComplete 
+    local msg, pb = GC.Message.GetReqMessage("GameMsg", "SyncAnimation", data)
+    GC.NetworkManager.Send(msg.MainID, msg.SubID, pb)
+end
+
+return PW_Request;

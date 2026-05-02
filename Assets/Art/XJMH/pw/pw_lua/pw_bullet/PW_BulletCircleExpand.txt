@@ -1,0 +1,127 @@
+--圆形扩散类型子弹类
+local GC = require("PW_GC")
+--local Bullet = GC.HallClass("BulletCircleExpand");
+
+local Bullet = {};
+
+function Bullet.New()
+    local t = {};
+    setmetatable(t, {
+        __index = Bullet;
+    })
+    return t;
+end
+
+function Bullet:Init(name, parent, path)
+    self.name = name;
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+
+    self.bullet:Hide();
+    self.collider = self.bullet:FindChild("Collider");
+    self.circleCollider = self.collider:GetComponent("CircleCollider2D");
+end
+
+function Bullet:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+    self.name = nil;
+    self.collider = nil;
+    self.circleCollider = nil;
+end
+
+function Bullet:OnCreate(chairId, id, data)
+    self.collider:GetComponent("CollisionTriggerUtility").onTriggerEnter2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+    self.chairId = chairId;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+    self.id = id;
+    self.hitRatio = data.hitRatio;
+    self.ratio = data.ratio;
+    self.delay = data.delay or 0;
+    self.sourceUID = data.sourceUID;
+    self.bulletType = data.bulletType;
+    self.range = data.range or 10;
+    self.duration = data.speed and (self.range / data.speed) or (self.range / 10);
+    self.pos = data.pos;
+    self.bullet.localPosition = self.pos;
+    self.monetaryPrefab = data.monetary or "PW_Effect_Explosion_1";
+    self.circleCollider.radius = 0;
+    --self.circleCollider.enable = false;
+    self.destroyDelay = data.destroyDelay or 0;
+    if self.delay > 0 then
+        self.activeCollider = false;
+        self.bullet:Hide();
+    end
+    self:DoActive();
+end
+
+function Bullet:DoActive()
+    GC.Extend.RunAction(self.bullet, {
+        { "delay", self.delay, onEnd = function()
+            self.bullet:Show();
+            self.activeCollider = true;
+            self.circleCollider.radius = 0;
+            --self.circleCollider.enable = true;
+        end },
+        { "to", 1, 100, self.duration, function(value)
+            self.circleCollider.radius = self.range * value * 0.01;
+        end },
+        { "delay", self.destroyDelay, onEnd = function()
+            GC.BulletMgr.DestroyBullet(self.chairId, self.id);
+        end }
+    })
+end
+
+function Bullet:Collider(id)
+    if not self.activeCollider then
+        return ;
+    end
+
+    if not GC.EnemyMgr.GetEnemy(id) then
+        return ;
+    end
+
+    if GC.EnemyMgr.GetEnemy(id) then 
+        if not GC.EnemyMgr.GetEnemy(id).inScreen then
+            return;
+        end
+    end
+
+    GC.EnemyMgr.OnHit(id);
+    GC.EffectMgr.CreateEffect("MonentaryEffect", self.monetaryPrefab, self.chairId, {
+        pos = GC.EnemyMgr.GetEnemyPos(id),
+        time = 1,
+    });
+    if self.isSelf then
+        if self.hitRatio and math.random(0, 100) > self.hitRatio then
+            return 
+        end
+        self:SendHitMsg(id);
+    end
+end
+
+function Bullet:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, 0)
+end
+
+function Bullet:OnDestroy()
+    self.bullet:Hide();
+
+    self.chairId = nil;
+    self.isSelf = nil;
+    self.id = nil;
+    self.ratio = nil;
+    self.delay = nil;
+    self.sourceUID = nil;
+    self.bulletType = nil;
+    self.range = nil;
+    self.duration = nil;
+    self.pos = nil;
+    self.monetaryPrefab = nil;
+    self.destroyDelay = nil;
+
+    self.collider:GetComponent("CollisionTriggerUtility").onTriggerEnter2D = nil;
+
+end
+
+return Bullet;

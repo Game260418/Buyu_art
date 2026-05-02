@@ -1,0 +1,141 @@
+--光环子弹类
+local GC = require("PW_GC")
+local PW_BulletLinkTrigger = {};
+
+function PW_BulletLinkTrigger.New()
+    local t = {};
+    setmetatable(t, {
+        __index = PW_BulletLinkTrigger;
+    })
+    return t;
+end
+
+function PW_BulletLinkTrigger:Init(name, parent, path)
+    self.name = name;
+
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:SetActive(false);
+    self.link = self.bullet:GetComponent("LineRenderer");
+
+    self.splitNum = 10;
+    self.deltaT = 1 / (self.splitNum - 1);
+end
+
+function PW_BulletLinkTrigger:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function PW_BulletLinkTrigger:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+    self.bullet:SetActive(true); 
+
+    self.pos = data.pos;
+    self.aimId = data.aimId;
+    self.earn = data.earn;
+    self.multipleList = data.multipleList;
+    self.bulletType = data.bulletType;
+    self.originUID = data.originUID;
+
+    self.colliderTime = data.colliderTime;
+    self.existTime = data.existTime;
+
+    self.updateKey = GC.Extend.StartTimer(function()
+		self:Update();
+	end);
+    
+    self.time = 0;
+    self.hitTime = 1;
+    self.link.positionCount = 0;
+    self.link.gameObject:SetActive(true);
+
+    local aimEnemy = GC.EnemyMgr.GetEnemy(self.aimId);
+    if aimEnemy then
+        aimEnemy:StopMove();
+    end
+end
+
+function PW_BulletLinkTrigger:Collider(id,time)  
+    if self.hitTime == 0 then return end
+
+    self.hitTime = self.hitTime - 1;
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Hit_Link", self.chairId, {
+        pos = self.aimPos,
+        time = time,
+    })
+end
+
+function PW_BulletLinkTrigger:Finish()
+    local enemy = GC.EnemyMgr.GetEnemy(self.aimId);
+    if enemy then 
+        enemy:SetIsDead();
+        local pos = enemy:GetClampPos();
+        GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Explosion_1", self.chairId, {
+            pos = pos,
+            time = 0.8,
+        })
+        GC.EffectMgr.UseNormalEffect(self.chairId, pos, {
+            bulletType = self.bulletType,
+            originUID = self.originUID,
+            earn = self.earn,
+            chair = self.chairId,
+            multipleList = self.multipleList,
+        })
+        GC.EnemyMgr.DestroyEnemy(self.aimId);
+    else
+        GC.Data.AddScore(self.chairId, self.earn);
+    end
+    GC.BulletMgr.DestroyBullet(self.chairId, self.id); 
+end
+
+function PW_BulletLinkTrigger:CalcDrawPos()
+    self.drawPosList = {};
+    local percent = self.time / self.colliderTime;
+    local calcNum = math.floor(percent * self.splitNum);
+    if calcNum > self.splitNum then
+        calcNum = self.splitNum;
+    end
+    for i = 1,calcNum,1 do 
+        self.drawPosList[i] = Vector3.Lerp(self.pos, self.aimPos, (i - 1) * self.deltaT);
+    end
+end
+
+function PW_BulletLinkTrigger:Update()
+    local dt = Time.deltaTime;
+    self.time = self.time + dt;
+
+    local aimEnemy = GC.EnemyMgr.GetEnemy(self.aimId);
+    if aimEnemy then
+        self.aimPos = aimEnemy:GetPos();
+        self:CalcDrawPos();
+    
+        self.link.positionCount = #self.drawPosList;
+        for i, v in ipairs(self.drawPosList) do   
+            self.link:SetPosition(i - 1, v);
+        end
+    
+        if self.time >= self.colliderTime then
+            self:Collider(self.aimId,self.existTime - self.time);
+        end
+        
+        if self.time >= self.existTime then
+            self:Finish();
+        end
+    else
+        self:Finish();
+        return
+    end
+end
+
+function PW_BulletLinkTrigger:OnDestroy()
+    --放这里是因为当玩家打到这个子弹之后切后台, 子弹杯销毁, 导致这些飞机不会死亡, OnDestroy可以保证飞机死亡的时候触发这里
+    GC.EnemyMgr.DestroyEnemy(self.aimId);
+
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+
+    self.bullet:SetActive(false);
+end
+
+return PW_BulletLinkTrigger;

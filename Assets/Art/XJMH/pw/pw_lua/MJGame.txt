@@ -1,0 +1,132 @@
+local GC = require("PW_GC")
+
+local MJGame = {};
+local M = {};
+M.__index = M;
+setmetatable(MJGame,M);
+
+local pauseTime = 0
+
+function M.Start(config)
+    GC.Init();
+    GC.GameMgr.EnterGame();
+    M.InitEvent();
+    GC.FreeLotteryMgr:Init()
+
+    if Util.subGameMode then
+        local regObj = {}
+        GC.Notification.GameRegister(regObj, "IPC_SUB_START_FINISH", function(_, _)
+            -- local data = {
+            --     arenaID = GC.TableMgr.GetCurrentServerID() % 1000,
+            --     tableId = 0
+            -- }
+            GC.DataReport.EnterGame(GC.Data.CurrentArenaId, GC.DataReport.EnterGame_Err.Ok, GC.DataReport.EnterGame_Type.QT_Enter)
+            GC.ViewMgr.Replace("PW_LoadingView");
+            GC.Notification.GameUnregister(regObj, "IPC_SUB_START_FINISH");
+        end)
+		GC.NetworkManager.Start("127.0.0.1", Util.subGamePort);
+        return;
+	end
+
+    GC.ViewMgr.Replace("PW_SelectArenaView", nil, config);
+
+    --打开子弹和怪的碰撞成绩
+    UnityEngine.Physics2D.IgnoreLayerCollision(9, 10, false);
+    UnityEngine.Physics2D.IgnoreLayerCollision(9, 9, true);
+    UnityEngine.Physics2D.IgnoreLayerCollision(10, 10, true);
+end
+
+function M.InitEvent()
+    GC.HallNotificationCenter:Register(M, M.OnNotifyStopServerState, GC.HallNotifications.OnNotifyStopServerState);
+    GC.HallNotificationCenter:Register(M, M.OnForceDisconnected, GC.HallNotifications.OnForceDisconnected);
+	GC.HallNotificationCenter:Register(M, M.OnTokenOut, GC.HallNotifications.OnTokenOut)
+    GC.HallNotificationCenter:Register(M, M.OnGamePause, GC.HallNotifications.OnGamePause)
+    GC.HallNotificationCenter:Register(M, M.OnGameResume, GC.HallNotifications.OnGameResume)
+
+    GC.Notification.GameRegister(M, "Game_DisconnectToLogin", function()
+        M.OnForceDisconnected("重连失败");
+    end);
+
+    GC.Notification.GameRegister(M, "BackToHall", function()
+        M.Exit();
+    end);
+end
+
+function M.UnRegisterEvent()
+    GC.HallNotificationCenter:UnregisterAll(M)
+    GC.Notification.UnregisterAll(M);
+end
+
+--- 停服通知
+--- @param state number 通知服务器停服状态 0未通知停服 1第一次通知停服 2第二次通知停服(倒计时)
+function M.OnNotifyStopServerState(state)
+    if state == 2 then
+        GC.Notification.GamePost("OnNotifyStopServerState");
+    end
+end
+
+function M.OnForceDisconnected(str)  
+    GC.BforceDisconnected = true    
+    GC.NetworkManager.ForceCloseSocket();
+    GC.Notification.GamePost("OperateGameUi", { autoShoot = 0, lockEnemy = 0})
+
+    GC.ViewMgr.OpenMsgbox("PW_Common", str or GC.Config.Text.ForceDisconnected, function()
+        M.Exit(true);
+    end, function()
+        M.Exit(true);
+    end);
+end
+
+--- 游戏切后台
+function M.OnGamePause()
+    pauseTime = os.time()
+end
+
+--- 游戏恢复焦点
+function M.OnGameResume()
+    local resume = os.time() - pauseTime
+    pauseTime = 0 
+
+    if GC.GameInstance then
+        if GC.NetworkManager.IsDisconnect() or resume > 20 then
+            local exitFunc = function ()
+                GC.Request.UserStandup()
+                GC.Request.UserExit()
+
+                M.Exit(true)
+            end
+
+            GC.ViewMgr.OpenMsgbox("PW_Common", GC.Config.Text.NoOperateDisconnected, exitFunc, exitFunc)
+        elseif GC.GameInstance then
+            GC.Notification.GamePost("OnGameResume")
+        end
+
+        --- 这个地方要把触摸状态设置为false, 
+        --- 是为了解决在ios反复下拉通知栏的时候, 有可能会触发press一直为true
+        --- 导致没有开启自动, 并且没有长按屏幕, 但是会一直发射子弹的问题
+        GC.BgMgr.SetPress(false)
+    end
+end
+
+function M.OnTokenOut()
+    GC.NetworkManager.ForceCloseSocket();
+	M.Exit(true)
+end
+
+function M.ReleaseGame2Hall()
+    GC.GameMgr.ExitGame();
+    GC.ViewMgr.Release();
+    GC.Extend.Release();
+
+    M.UnRegisterEvent();
+    collectgarbage("collect");
+end
+
+function M.Exit(isBackToLogin)
+    UnityEngine.Physics2D.IgnoreLayerCollision(9, 9, false);
+    UnityEngine.Physics2D.IgnoreLayerCollision(10, 10, false);
+
+    GC.HallUtils.EnterMainScene(isBackToLogin, M.ReleaseGame2Hall);
+end
+
+return M;

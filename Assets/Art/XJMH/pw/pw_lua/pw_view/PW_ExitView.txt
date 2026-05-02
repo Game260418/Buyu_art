@@ -1,0 +1,79 @@
+local GC = require("PW_GC")
+local PW_ExitView = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_ExitView.prefab", "PW_ExitView")
+
+function PW_ExitView:OnCreate(callBack, tipText)
+	self:InitEvent()
+	self:InitData(callBack, tipText)
+	self:InitUI()
+	self:InitView()
+end
+
+function PW_ExitView:InitData(callBack, tipText)
+	self.time = 3;
+	self.tipText = tipText;
+	self.callBack = callBack;
+	GC.Request.GainNotify(2)
+end
+
+function PW_ExitView:InitUI()
+	self.mTextTime = GetTransform(self.transform, "mTextTime")
+    self.mGORemainValue = GetTransform(self.transform, "mGORemainValue")
+    self.mTextValue = GetTransform(self.mGORemainValue, "mTextValue")
+end
+
+function PW_ExitView:InitView()
+	self.time = 3;
+	self.mGORemainValue:SetActive(false);
+	self.mTextTime:SetText(self.time);
+
+	GetTransform(self.mGORemainValue, "mTextRemain"):SetText(GC.Config.Text.RemainValue); 
+	GetTransform(self.transform, "mTextTips"):SetText(self.tipText or GC.Config.Text.SyncServerData);
+
+	self:BounceNum();
+	self:StartTimer(function()
+		self.time = self.time - 1;
+		self.mTextTime:SetText(self.time);
+		if self.time <= 3 and self.time >= 0 then 
+			self:BounceNum();
+		end
+
+		if self.time < 0 then 
+			if self.callBack then 
+				self.callBack();
+			end
+			self.time = 3;
+			self:Destroy();
+			return
+		end
+	end, 1);
+end
+
+function PW_ExitView:InitEvent()
+	-- 同步信息
+    GC.Notification.GameRegister(self, "GainNotify", function(_, data)
+		if data.source == 2 and data.gain > 0 then 
+			self.mTextValue:GetComponent("NumberRoller").text = data.gain;
+
+			self:RunAction(self.mGORemainValue, {
+				{"fadeToAll", 0, 0, onEnd = function()
+					self.mGORemainValue:SetActive(true);
+				end},
+				{"fadeToAll", 1, 0.5},
+			})
+        end
+    end);
+end
+
+function PW_ExitView:BounceNum()
+	self:RunAction(self.mTextTime, {
+		{"scaleTo", 1.6, 1.6, 0.05},
+		{"scaleTo", 1, 1, 0.3},
+	});
+	SoundMgr:PlaySound(GC.SoundConfig.Button);
+end
+
+function PW_ExitView:OnDestroy()
+    GC.Notification.UnregisterAll(self);
+end
+
+return PW_ExitView;

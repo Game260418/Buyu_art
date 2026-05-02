@@ -1,0 +1,67 @@
+local GC = require("PW_GC")
+local PW_ScorpionTimerView = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_ScorpionTimerView.prefab", "PW_ScorpionTimerView")
+
+function PW_ScorpionTimerView:OnCreate()
+    self:InitEvent();
+    self:InitUI();
+end
+
+function PW_ScorpionTimerView:InitUI()
+    self.mGONode = GetTransform(self.transform, "mGONode")
+    self.mTextTimer = GetTransform(self.mGONode, "mTextTimer")
+    local mTextName = GetTransform(self.mGONode, "mTextName")
+    mTextName:SetText(GC.Config.DialWeapon.Text12)
+end
+
+function PW_ScorpionTimerView:InitEvent()
+	GC.Notification.GameRegister(self,"OnGamePause", function()
+        if self.mGONode and not tolua.isnull(self.mGONode) then
+            self.mGONode.localPosition = Vector3(0, 50, 0);
+        end
+    end);
+end
+
+function PW_ScorpionTimerView:SetTimerText(time)
+    if time <= 0 then
+        if not tolua.isnull(self.mTextTimer) then
+            local text = self.mTextTimer:GetComponent("Text")
+            if not tolua.isnull(text) then
+                text.text = "00 : 00"
+            end
+        end
+
+        return;
+    end
+
+    local m = math.floor(time / 60);
+    local s = math.floor(time - m * 60);
+    local t = {};
+    if m < 10 then
+        t[1] = "0" .. m;
+    else
+        t[1] = m;
+    end
+    if s < 10 then
+        t[2] = "0" .. s;
+    else
+        t[2] = s;
+    end
+
+    if not tolua.isnull(self.mTextTimer) then
+        local text = self.mTextTimer:GetComponent("Text")
+        if not tolua.isnull(text) then
+            text.text = table.concat(t, " : ")
+        end
+    end
+end
+
+function PW_ScorpionTimerView:EnterAction()
+    self.mGONode.localPosition = Vector3(0, 50, 0);
+    self:RunAction(self.mGONode, {"localMoveBy", -250, 50, 0.5, ease = GC.Action.EOutBack});
+end
+
+function PW_ScorpionTimerView:ExitAction()
+    self:RunAction(self.mGONode, {"localMoveBy", 250, 50, 0.3, ease = GC.Action.EInBack});
+end
+
+return PW_ScorpionTimerView

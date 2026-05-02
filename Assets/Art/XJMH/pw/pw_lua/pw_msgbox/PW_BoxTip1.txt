@@ -1,0 +1,24 @@
+local GC = require("PW_GC")
+local Box = GC.BoxBase.Extend("PW_BoxTip1")
+
+function Box:OnCreate(func)
+	self.super.OnCreate(self);
+	self:EnterAction();
+	self.box = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_BoxTip1.prefab",self.content);
+
+	self:AddClick(self.box:FindChild("BtnBack"),function()
+		self:ExitAction();
+	end);
+
+	self.box:FindChild("Btn"):FindChild("Text"):SetText(GC.Config.Text.ConfirmText);
+	self:AddClick(self.box:FindChild("Btn"),function()
+		if func then 
+			func();
+		end
+		self:ExitAction();
+	end);
+
+	self.box:FindChild("Text"):SetText(GC.Config.Text.FreeLotterySwitchTip);
+end
+
+return Box;

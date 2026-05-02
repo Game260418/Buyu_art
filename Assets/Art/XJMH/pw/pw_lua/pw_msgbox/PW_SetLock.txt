@@ -1,0 +1,125 @@
+local GC = require("PW_GC")
+local PW_SetLock = GC.BoxBase.Extend("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_SetLock.prefab", "PW_SetLock")
+
+function PW_SetLock:OnCreate()
+	self.super.OnCreate(self);
+	self.boxTransform = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_SetLock.prefab", self.content, "PW_SetLock");
+
+	self:InitData()
+	self:InitUI()
+	self:InitView()
+
+	self:EnterAction();
+end
+
+function PW_SetLock:InitData()
+	self.lockEnemyNum = 0;
+	self.enemyList = {}
+	self.autoLockEnemyList = {};
+	self.autoLockEnemyList = GC.Config.LockEnemyList;
+
+end
+
+function PW_SetLock:InitUI()
+	local mBtnBack = GetTransform(self.boxTransform, "mBtnBack")
+	self:AddClick(mBtnBack, function()
+		GC.Config.SetLockEnemyList(self.autoLockEnemyList);
+		if self.lockEnemyNum > 0 then 
+			GC.Notification.GamePost("OperateGameUi", {
+				lockEnemy = 1,
+			})
+		end
+		self:ExitAction();
+	end);
+
+	self.mBtnAll = GetTransform(self.boxTransform, "mBtnAll")
+	self.mGOAllFlag = GetTransform(self.mBtnAll, "mGOAllFlag")
+	self:AddClick(self.mBtnAll, function ()
+		for i, v in pairs(self.enemyList) do 
+			self.autoLockEnemyList[i] = true;
+		end
+		self:CheckLock();
+	end);
+
+	self.mBtnNone = GetTransform(self.boxTransform, "mBtnNone")
+	self.mGONoneFlag = GetTransform(self.mBtnNone, "mGONoneFlag")
+	self:AddClick(self.mBtnNone, function ()
+		self.autoLockEnemyList = {};
+		self:CheckLock();
+	end);
+
+	local scrollViewContent = GetTransform(self.boxTransform, "ScrollView/Viewport/Content")
+	local parent1 = GetTransform(scrollViewContent, "1")
+	local parent2 = GetTransform(scrollViewContent, "2")
+	local count = 0
+	for i, v in ipairs(GC.Config.Enemy) do 
+		if v.canAutoLock then
+			count = count + 1
+			local helpItem = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Item/PW_SetLockItem.prefab", (i % 2 == 1) and parent1 or parent2, "PW_SetLockItem");
+
+			local _imgIcon = GetTransform(helpItem, "_imgIcon")
+			_imgIcon:SetSprite(v.image)
+	
+			local _textScore = GetTransform(helpItem, "_textScore")
+			_textScore:SetText(v.score or "未设置");
+	
+			local _flag = GetTransform(helpItem, "_flag")
+			_flag:SetActive(v.special);
+	
+			local _choose = GetTransform(helpItem, "_choose")
+			_choose:SetActive(false);
+	
+			local _bonus = GetTransform(helpItem, "_bonus")
+			_bonus:SetActive(v.isBonus);
+	
+			local _textBonus = GetTransform(_bonus, "_textBonus")
+			_textBonus:SetText(GC.Config.Text.BonusPlane);
+	
+			self:AddClick(helpItem, function()
+				if self.autoLockEnemyList[v.type] then 
+					self.autoLockEnemyList[v.type] = nil;
+					_choose:SetActive(false);
+				else
+					self.autoLockEnemyList[v.type] = true;
+					_choose:SetActive(true);
+				end
+				self:CheckLock();
+			end)
+			self.enemyList[v.type] = helpItem;
+		end
+	end
+	if count <= 10 then 
+		scrollViewContent.sizeDelta = Vector3(60, 0);
+	else
+		local extra = math.ceil((count - 10) * 0.5);
+		scrollViewContent.sizeDelta = Vector3(60 + extra * 181, 0);
+	end
+
+	self:CheckLock();
+end
+
+function PW_SetLock:InitView()
+	GetTransform(self.boxTransform, "mTextDes"):SetText(GC.Config.Text.SetLockDes);
+	GetTransform(self.mBtnAll, "Text"):SetText(GC.Config.Text.AllChoose);
+	GetTransform(self.mBtnNone, "Text"):SetText(GC.Config.Text.NoneChoose);
+end
+
+function PW_SetLock:CheckLock()
+	self.lockEnemyNum = 0;
+	for i, v in pairs(self.enemyList) do 
+		GetTransform(v, "_choose"):SetActive(false);
+	end
+	
+	for i, v in pairs(self.autoLockEnemyList) do
+		local enemy = self.enemyList[i];
+		if enemy ~= nil then
+			GetTransform(enemy, "_choose"):SetActive(true);
+			self.lockEnemyNum = self.lockEnemyNum + 1;
+		end
+	end
+
+	self.mGONoneFlag:SetActive(self.lockEnemyNum == 0);
+	self.mGOAllFlag:SetActive(self.lockEnemyNum == table.length(self.enemyList));
+end
+
+return PW_SetLock;

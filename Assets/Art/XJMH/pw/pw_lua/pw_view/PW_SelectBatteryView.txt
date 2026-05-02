@@ -1,0 +1,271 @@
+local GC = require("PW_GC")
+local PW_SelectBatteryView = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_SelectBatteryView.prefab", "PW_SelectBatteryView")
+
+function PW_SelectBatteryView:OnCreate()
+    self:InitData()
+    self:InitUI()
+    self:InitView()
+end
+
+function PW_SelectBatteryView:InitData()
+    self.memberSeconds = 0;
+    self.checkTime = false;
+
+    self.planeData = {
+        {
+            planeID = 1;
+            level = 0;
+            vipLevel = 0;
+            memberType = 0;
+        },
+        {
+            planeID = 2;
+            level = 5;
+            vipLevel = 1;
+            memberType = 0;
+        },
+        {
+            planeID = 3;
+            level = 10;
+            vipLevel = 5;
+            memberType = 0;
+        },
+        {
+            planeID = 4;
+            level = 0;
+            vipLevel = 0;
+            memberType = 2;
+        }
+    }
+end
+
+function PW_SelectBatteryView:InitUI()
+    self:SetActive(false);
+
+    self.mGOContent = GetTransform(self.transform, "mGOContent")
+    self.mGOContentPos = self.mGOContent.localPosition;
+
+    self.mBtnUserInfo = GetTransform(self.transform, "mBtnUserInfo")
+    self.mBtnUserInfoPos = self.mBtnUserInfo.localPosition;
+
+    local medalIndex = GC.Config.CheckMedalIndex(GC.HallPlayer.GetVipLevel());
+    local medalImage = GetTransform(self.mBtnUserInfo, "mImgMedal")
+    medalImage:SetSprite(GC.Config.MedalConfig[medalIndex].image);
+    GetTransform(self.mBtnUserInfo, "mTextTouchTip"):SetText(GC.Config.Text.TouchTip);
+    GC.HallUtils.SetHeadSprite(GetTransform(self.mBtnUserInfo, "HeadFrame/Image"));
+
+	local mTextName = GetTransform(self.mBtnUserInfo, "mTextName")
+	local vipTag = GetTransform(self.mBtnUserInfo, "mImgVipTag", true)
+	if vipTag and GC.Data.GetVipTag(GC.Data.SelfChairId) then
+		vipTag:SetActive(true)
+
+		mTextName:SetText("<color=#FF0000>" .. GC.Data.GetName(GC.Data.SelfChairId, true) .. "</color>");
+	else
+		mTextName:SetText("<color=#C5AE80>" .. GC.Data.GetName(GC.Data.SelfChairId, true) .. "</color>");
+	end
+
+    self:AddClick(self.mBtnUserInfo, function()
+        GC.ViewMgr.OpenMsgbox("PW_UserInfo", GC.Data.SelfChairId);
+    end)
+
+    self.mGOGirl = GetTransform(self.transform, "mGOGirl");
+    self.mGOGirlPos = self.mGOGirl.localPosition;
+    GetTransform(self.mGOGirl, "Dialog/Text"):SetText(GC.Config.Text.SelectTip);
+
+    self:AddClick(self.transform,function()
+        self:ExitAction();
+    end)
+end
+
+function PW_SelectBatteryView:InitView()
+    self:InitBatteryInfo(self.planeData);
+    self:InitBattery();
+end
+
+function PW_SelectBatteryView:InitBatteryInfo(info)
+    self.batteryInfo = {};
+
+    local level = GC.Data.GetLevel();
+    local weekBuff = GC.HallPlayer.HasBuff(1);
+    local monthBuff = GC.HallPlayer.HasBuff(2);
+    for i,v in ipairs(info) do
+        local temp = {};
+        temp.planeID = v.planeID;
+        temp.level = v.level;
+        temp.memberType = v.memberType;
+
+        -- local curVip = GC.HallPlayer.GetVipLevel()
+        local isOpen = false
+        if v.memberType == 1 then
+            -- 周卡炮台
+            if weekBuff then
+                isOpen = true
+            end
+        elseif v.memberType == 2 then
+            -- 月卡炮台
+            if monthBuff then
+                isOpen = true
+            end
+        else
+            -- VIP炮台
+            if level >= v.level then
+                isOpen = true
+            end
+        end
+
+        temp.enable = isOpen;
+        self.batteryInfo[i] = temp;
+    end
+
+    table.sort(self.batteryInfo, function(a, b)
+		if a.enable and not b.enable then
+			return true;
+		end
+		if b.enable and not a.enable then
+			return false;
+		end
+		if not a.enable and not b.enable then
+			return a.planeID < b.planeID;
+        end
+
+		return a.planeID < b.planeID;
+	end)
+end
+
+function PW_SelectBatteryView:GetBatteryInfo(id)
+    for _, v in ipairs(self.batteryInfo) do
+        if v.planeID == id then
+            return v
+        end
+    end
+end
+
+function PW_SelectBatteryView:InitBattery()
+    if self.batteryList then
+        for _, v in pairs(self.batteryList) do
+            GC.Extend.Destroy(v.gameObject);
+        end
+    end
+
+    self.batteryList = {};
+    local parent = self.mGOContent:FindChild("ScrollView/Viewport/Content");
+    for _, v in ipairs(self.batteryInfo) do
+        local name = "PW_SelectBattery" .. v.planeID
+        local path = "Assets/Bundles/PW/PW_Prefab/Item/" .. name .. ".prefab"
+        local battery = GC.Extend.LoadPrefab(path, parent, name);
+        self:AddClick(battery, function()
+            self:SelectBattery(v.planeID);
+        end)
+
+        if v.memberType == 1 then
+            battery:FindChild("LimitTip"):SetActive(true);
+            battery:FindChild("LimitTip"):SetText(GC.Config.Text.MemberBattery1);
+        elseif v.memberType == 2 then
+            battery:FindChild("LimitTip"):SetActive(true);
+            battery:FindChild("LimitTip"):SetText(GC.Config.Text.MemberBattery2);
+        elseif v.level > 0 then
+            battery:FindChild("LimitTip"):SetActive(true);
+            battery:FindChild("LimitTip"):SetText(GC.Config.Text.LevelLimit .. v.level);
+        else
+            battery:FindChild("LimitTip"):SetActive(false);
+        end
+
+        self.batteryList[v.planeID] = battery;
+    end
+end
+
+function PW_SelectBatteryView:UpdateBattery()
+    for _, v in ipairs(self.batteryInfo) do
+        local id = v.planeID;
+        local battery = self.batteryList[id];
+        battery:FindChild("Tick"):SetActive(self.curId == id);
+        local plane = battery:FindChild("Plane");
+        plane:GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0, "stand01", true);
+        plane:GetComponent("SkeletonGraphic").freeze = self.curId ~= id;
+        plane:FindChild("Effect"):SetActive(self.curId == id);
+    end
+end
+
+function PW_SelectBatteryView:SelectBattery(id)
+    if self.curId == id then
+        self:ExitAction();
+        return
+    end
+
+    if not GC.BatteryMgr.CheckCanChangeBattery(GC.Data.SelfChairId) then
+        self:ExitAction();
+        return
+    end
+
+    local level = GC.HallPlayer.GetLevel()
+	local weekBuff = GC.HallPlayer.HasBuff(1);
+	local monthBuff = GC.HallPlayer.HasBuff(2);
+    local info = self:GetBatteryInfo(id);
+
+    print("---------curVip:"..level);
+    print(info.level);
+    if level < info.level and not info.enable then
+        GC.HallShowTip(GC.Config.Text.LevelNotEnough)
+        return
+    end
+
+    if info.memberType == 1 and not info.enable then
+        if not monthBuff then   --周卡包含到月卡中
+            GC.HallShowTip(GC.Config.Text.MemberBatteryLimit1)
+            return
+        end
+    end
+
+    if info.memberType == 2 and not info.enable then
+        if not monthBuff then
+            GC.HallShowTip(GC.Config.Text.MemberBatteryLimit2)
+            return
+        end
+    end
+
+    self.curId = id;
+    self:UpdateBattery();
+    GC.Request.SetPlane(self.curId)
+
+    self:ExitAction();
+end
+
+function PW_SelectBatteryView:EnterAction(level)
+    if self.__actionPlaying then return end
+    self:SetActive(true);
+    self.__actionPlaying = true;
+    self.mGOContent.localPosition = Vector3(self.mGOContentPos.x,self.mGOContentPos.y - 500,0);
+    self:RunAction(self.mGOContent, {"localMoveBy", 0, 500, 0.3, ease = GC.Action.EInSine,function()
+        self.__actionPlaying = false;
+        self.mGOContent.localPosition = self.mGOContentPos;
+    end})
+
+    self.mBtnUserInfo.localPosition = Vector3(self.mBtnUserInfoPos.x - 500,self.mBtnUserInfoPos.y,0);
+    self:RunAction(self.mBtnUserInfo, {"localMoveBy", 500, 0, 0.3, ease = GC.Action.EInSine,function()
+        self.mGOGirl.localPosition = self.mBtnUserInfoPos;
+    end})
+
+    self.mGOGirl.localPosition = Vector3(self.mGOGirlPos.x - 500,self.mGOGirlPos.y,0);
+    self:RunAction(self.mGOGirl, {"localMoveBy", 500, 0, 0.3, ease = GC.Action.EInSine,function()
+        self.mGOGirl.localPosition = self.mGOGirlPos;
+    end})
+
+    self.curId = level;
+
+    self:UpdateBattery();
+end
+
+function PW_SelectBatteryView:ExitAction()
+    if self.__actionPlaying then return end
+    self.__actionPlaying = true;
+    self:RunAction(self.mGOContent, {"localMoveBy",0, self.mGOContentPos.y - 500, 0.3, ease = GC.Action.EOutSine,function()
+        self:SetActive(false);
+        self.__actionPlaying = false;
+    end})
+
+    self:RunAction(self.mBtnUserInfo, {"localMoveBy", self.mBtnUserInfoPos.x - 500, 0, 0.3, ease = GC.Action.EInSine})
+
+    self:RunAction(self.mGOGirl, {"localMoveBy",self.mGOGirlPos.x - 500, 0, 0.3, ease = GC.Action.EOutSine})
+end
+
+return PW_SelectBatteryView;

@@ -1,0 +1,781 @@
+local GC = require("PW_GC")
+local PW_BulletMgr = {};
+local BulletList;
+local BulletId;
+local BulletCount;
+
+----------预加载部分----------
+
+local BulletPool;
+local PreloadIndex;
+local PreloadFinish;
+local PreloadUpdateKey; 
+
+local PreloadList = {
+    {class = "Bullet", prefab = "PW_Bullet_1", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_1.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_2", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_2.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_3", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_3.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_4", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_4.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_1_2", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_1_2.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_2_2", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_2_2.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_3_2", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_3_2.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_4_2", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_4_2.prefab"},
+
+    {class = "Bullet", prefab = "PW_Bullet_Split", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Split.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_Light", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Light.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_Crit", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Crit.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_Speedup", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Speedup.prefab"},
+    {class = "Bullet", prefab = "PW_Bullet_SplitAndLight", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_SplitAndLight.prefab"},
+
+    {class = "BulletSplitTrigger", prefab = "PW_Bullet_Split_Trigger", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Split_Trigger.prefab"},
+    {class = "BulletLightTrigger", prefab = "PW_Bullet_Light_Trigger", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Light_Trigger.prefab"},
+    {class = "BulletLinkTrigger", prefab = "PW_Bullet_Link_Trigger", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Link_Trigger.prefab"},
+    {class = "BulletExplosionTrigger", prefab = "PW_Bullet_Explosion_Trigger", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Explosion_Trigger.prefab"},
+    { class = "BulletCircleExpand", prefab = "PW_Bullet_CircleExpand", num = 3, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_CircleExpand.prefab" },
+    --核弹
+    {class = "BulletBombArea", prefab = "PW_Bullet_Damage_Area", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Damage_Area.prefab"},
+
+    {class = "BulletHole", prefab = "PW_Bullet_Hole", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Hole.prefab"},
+    {class = "BulletHole", prefab = "PW_Bullet_Hole_Crit", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Hole_Crit.prefab"},  
+
+    --1 扭曲激光 2 激光炮 3 万箭齐发 4 球形子弹
+    {class = "PropBullet_1", prefab = "PW_Bullet_ContortLaser", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_ContortLaser.prefab"}, 
+    {class = "PropBullet_2", prefab = "PW_Bullet_Laser", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Laser.prefab"}, 
+    {class = "PropBullet_3", prefab = "PW_Bullet_Arrow", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Arrow.prefab"}, 
+    {class = "PropBullet_4", prefab = "PW_Bullet_Ball", num = 80, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Ball.prefab"},
+    {class = "PropBullet_5", prefab = "PW_Bullet_Double", num = 30, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_Double.prefab"},
+
+    -- 烈焰风暴
+    { class = "BulletFlameStrike", prefab = "PW_Bullet_FlameRound", num = 4, path = "Assets/Bundles/PW/PW_Prefab/Game/Bullet/PW_Bullet_FlameRound.prefab" },
+}
+
+function PW_BulletMgr.Preload()
+    BulletPool = {};
+
+    for i, v in ipairs(PreloadList) do 
+        BulletPool[v.prefab] = BulletPool[v.prefab] or {maxNum = v.num, path = v.path};
+    end
+
+    PreloadFinish = false;
+    PreloadIndex = 1;
+    PreloadUpdateKey = GC.Extend.StartTimer(function()
+	    PW_BulletMgr.Preloading();
+	end);
+end
+
+function PW_BulletMgr.IsPreloadFinish()
+    return PreloadFinish;
+end
+
+function PW_BulletMgr.PreloadFinish()
+    -- GC.HallUtils.LogWarn("子弹预加载完成");
+    PreloadFinish = true;
+	GC.Extend.StopTimer(PreloadUpdateKey);
+end
+
+function PW_BulletMgr.Preloading()
+    local parent = GC.GameMgr.GetBulletLayer();
+    if PreloadIndex > #PreloadList then 
+        PW_BulletMgr.PreloadFinish();
+    else
+        local data = PreloadList[PreloadIndex];
+        local prefab = data.prefab;
+        local path = data.path;
+        local class = data.class;
+        for i = 1, data.num, 1 do 
+            local bullet;
+            if class == "Bullet" then
+                bullet = GC.Bullet.New();
+            elseif class == "BulletSplitTrigger" then
+                bullet = GC.BulletSplitTrigger.New();
+            elseif class == "BulletLightTrigger" then 
+                bullet = GC.BulletLightTrigger.New();
+            elseif class == "BulletExplosionTrigger" then
+                bullet = GC.BulletExplosionTrigger.New();
+            elseif class == "BulletLinkTrigger" then
+                bullet = GC.BulletLinkTrigger.New();
+            elseif class == "BulletHole" then
+                bullet = GC.BulletHole.New();
+            elseif class == "PropBullet_1" then
+                bullet = GC.BulletContortLaser.New();
+            elseif class == "PropBullet_2" then
+                bullet = GC.BulletLaser.New();
+            elseif class == "PropBullet_3" then
+                bullet = GC.BulletArrow.New();
+            elseif class == "PropBullet_4" then
+                bullet = GC.BulletBall.New();
+            elseif class == "PropBullet_5" then
+                bullet = GC.BulletDouble.New();
+            elseif class == "BulletBombArea" then
+                bullet = GC.BulletBombArea.New();
+            elseif class == "BulletCircleExpand" then
+                bullet = GC.BulletCircleExpand.New();
+            elseif class == "BulletFlameStrike" then
+                bullet = GC.BulletFlameStrike.New();
+            end
+            
+            bullet:Init(prefab, parent, path);
+            table.insert(BulletPool[prefab], bullet);
+        end
+        PreloadIndex = PreloadIndex + 1;
+    end
+end
+
+function PW_BulletMgr.DestroyBulletPool()
+    for _,list in pairs(BulletPool) do 
+        for _,item in ipairs(list) do 
+            item:Release();
+        end
+    end
+    BulletPool = {};
+end
+
+function PW_BulletMgr.GetBulletFromPool(prefab,chairId,data)
+    if not BulletPool[prefab] then
+        GC.HallUtils.LogError("没有"..prefab.."子弹预设缓存池");
+    end
+
+    local bullet = nil;
+    local id = PW_BulletMgr.AllocateBulletId();
+    if #BulletPool[prefab] > 0 then 
+        bullet = table.remove(BulletPool[prefab]);
+    else
+        bullet = GC.Bullet.New();
+        bullet:Init(prefab, GC.GameMgr.GetBulletLayer(), BulletPool[prefab].path);
+    end	
+    BulletList[chairId][id] = bullet;
+    bullet:OnCreate(chairId,id,data);
+    BulletCount[chairId] = BulletCount[chairId] + 1;
+    return bullet;
+end
+
+function PW_BulletMgr.GetTriggerFromPool(class, prefab, chairId, data)
+    if not BulletPool[prefab] then
+        GC.HallUtils.LogError("没有"..prefab.."子弹预设缓存池");
+    end
+
+    local bullet = nil;
+    local id = PW_BulletMgr.AllocateBulletId();
+    if #BulletPool[prefab] > 0 then 
+        bullet = table.remove(BulletPool[prefab]);
+    else
+        if class == "BulletSplitTrigger" then
+            bullet = GC.BulletSplitTrigger.New();
+        elseif class == "BulletLightTrigger" then
+            bullet = GC.BulletLightTrigger.New();
+        elseif class == "BulletExplosionTrigger" then
+            bullet = GC.BulletExplosionTrigger.New();
+        elseif class == "BulletLinkTrigger" then
+            bullet = GC.BulletLinkTrigger.New();
+        elseif class == "BulletHole" then
+            bullet = GC.BulletHole.New();
+        elseif class == "BulletCircleExpand" then
+            bullet = GC.BulletCircleExpand.New();
+        end
+        
+        bullet:Init(prefab, GC.GameMgr.GetBulletLayer(), BulletPool[prefab].path);
+    end	
+    bullet:OnCreate(chairId, id, data);
+    BulletList[chairId][id] = bullet;
+    BulletCount[chairId] = BulletCount[chairId] + 1;
+    return bullet;
+end
+
+--从子弹对象池拿出道具子弹
+function PW_BulletMgr.GetPropBulletFromPool(class, prefab, chairId, data)
+    if not BulletPool[prefab] then
+        GC.HallUtils.LogError(" *PW* 没有"..prefab.."子弹预设缓存池");
+    end
+
+    local bullet = nil;
+    local id = PW_BulletMgr.AllocateBulletId();
+    if #BulletPool[prefab] > 0 then 
+        bullet = table.remove(BulletPool[prefab]);
+    else
+        if class == "PropBullet_1" then
+            bullet = GC.BulletContortLaser.New();
+        elseif class == "PropBullet_2" then
+            bullet = GC.BulletLaser.New();
+        elseif class == "PropBullet_3" then
+            bullet = GC.BulletArrow.New();
+        elseif class == "PropBullet_4" then
+            bullet = GC.BulletBall.New();
+        elseif class == "PropBullet_5" then
+            bullet = GC.BulletDouble.New();
+        elseif class == "BulletFlameStrike" then
+            bullet = GC.BulletFlameStrike.New();
+        elseif class == "BulletBombArea" then
+            bullet = GC.BulletBombArea.New();
+        end
+
+        bullet:Init(prefab, GC.GameMgr.GetBulletLayer(), BulletPool[prefab].path);
+    end	
+    bullet:OnCreate(chairId, id, data);
+    BulletList[chairId][id] = bullet;
+    BulletCount[chairId] = BulletCount[chairId] + 1;
+    return bullet;
+end
+
+function PW_BulletMgr.RemoveBulletToPool(chairId,bullet)
+    local id = bullet.id;
+    local prefab = bullet.name;
+
+    if #BulletPool[prefab] == BulletPool[prefab].maxNum then
+        bullet:OnDestroy();
+		bullet:Release();
+    else
+        bullet:OnDestroy();
+		table.insert(BulletPool[prefab],bullet);
+    end
+    BulletCount[chairId] = BulletCount[chairId] - 1;
+    BulletList[chairId][id] = nil;
+end
+
+
+----------预加载部分完结----------
+
+function PW_BulletMgr.EnterGame()
+    -- UnityEngine.Physics2D.IgnoreLayerCollision(10,10,true);
+    BulletId = 0;
+    BulletList = {
+        [1] = {},
+        [2] = {},
+    };
+    BulletCount = {
+        [1] = 0,
+        [2] = 0,
+    };
+
+    PW_BulletMgr.RegisterEvent();
+end
+
+function PW_BulletMgr.ExitGame()
+    -- UnityEngine.Physics2D.IgnoreLayerCollision(10, 10, false);
+    PW_BulletMgr.DestroyAllBullet();
+    PW_BulletMgr.DestroyBulletPool();
+    PW_BulletMgr.UnregisterEvent();
+end
+
+function PW_BulletMgr.RegisterEvent()
+    -- buff组结束
+    GC.Notification.GameRegister(PW_BulletMgr, "StateEnd", function(_, data)
+        -- 黑洞结束
+        if data.type == 2 then   
+            PW_BulletMgr.DestroyHoleBulletBySourceUID(data.chair, data.sourceUID);
+        end
+    end);  
+
+    -- 飞机被吸入黑洞
+    GC.Notification.GameRegister(PW_BulletMgr, "FallIntoBlackHole", function(_, data)
+        local chairId = data.chair;
+        local sourceUID = data.sourceUID;
+        local monsterUID = data.monsterUID;
+        if not GC.Data.CheckIsSelf(chairId) then
+            PW_BulletMgr.FallIntoBlackHole(chairId, sourceUID, monsterUID);
+        end
+    end); 
+
+    -- 同步黑洞位置
+    GC.Notification.GameRegister(PW_BulletMgr, "SyncBlackHolePos", function(_, data)
+        local chairId = data.chair;
+        local sourceUID = data.sourceUID;
+        if not GC.Data.CheckIsSelf(chairId) then
+            PW_BulletMgr.SyncBlackHolePos(chairId, sourceUID, data.pos);
+        end
+    end);  
+end
+
+function PW_BulletMgr.UnregisterEvent()
+	GC.Notification.UnregisterAll(PW_BulletMgr);
+end
+
+function PW_BulletMgr.AllocateBulletId()
+	BulletId = BulletId + 1;
+	return BulletId;
+end
+
+function PW_BulletMgr.CanCreateBullet(chairId, num)
+-- 屏幕中的子弹个数(30 -> 50) 30颗子弹的话, 开启散射, 会出现子弹不连续的情况
+	if BulletCount[chairId] + num > 50 then 
+		return false
+	end
+	return true
+end
+
+function PW_BulletMgr.CreateNormal(chairId,data)
+    local level = data.level
+    if GC.Data.BulletMulti[chairId] == 2 and GC.HallUtils.IsNumber(level) then
+        level = level .. "_2"
+    end
+    PW_BulletMgr.GetBulletFromPool("PW_Bullet_"..level,chairId,data);
+end
+
+function PW_BulletMgr.GetScatterConfig(data)
+    local config  = {};
+
+    local aimPos = data.aimPos;
+    local basePos = data.basePos;
+    local angles = data.angles;
+    local offset = data.offset;
+    local isPlane = data.isPlane;
+
+    if isPlane then
+        config.pos = Vector3(basePos.x + offset,basePos.y - 0.6,0);
+    else
+        local a = math.rad(1) * angles;
+        local x = basePos.x + offset * math.cos(a)
+        local y = basePos.y + offset * math.sin(a);
+        config.pos = Vector3(x,y,0);
+    end
+
+    if aimPos then
+        local dis = Vector2.Distance(aimPos,basePos);    
+        local deltaAngles = (dis/20) * 25;
+        config.angles = offset <= 0 and angles + deltaAngles or angles - deltaAngles;
+        config.lockExistTime = (dis/20) * 0.2;
+    else
+        local deltaAngles = math.random(10,15);
+        if isPlane then
+            config.angles = angles;
+        else
+            config.angles = offset <= 0 and angles + deltaAngles or angles - deltaAngles;
+        end
+        config.lockExistTime = 0;
+    end
+    return config;
+end
+
+function PW_BulletMgr.CreateScatter(chairId,data)
+    local pos = data.pos;
+    local ratio = data.ratio;
+    local angles = data.angles;
+    local level = data.level;
+    local isPlane = data.isPlane;
+    
+    PW_BulletMgr.GetBulletFromPool("PW_Bullet_"..data.level,chairId,data);
+  
+    local lockEnemy = GC.EnemyMgr.GetLockEnemy(chairId);
+    
+    local lDelay = 0;
+    local rDelay = 0;
+
+    if lockEnemy then
+        if math.random(0,1) == 0 then
+            lDelay = 0.07;
+            rDelay = 0.15;
+        else
+            lDelay = 0.15;
+            rDelay = 0.07;
+        end
+    end
+
+    local lockPos = lockEnemy and lockEnemy:GetLockPos(chairId);
+
+    local lConfig = PW_BulletMgr.GetScatterConfig({
+        basePos = pos,
+        aimPos = lockPos,
+        angles = angles,
+        offset = -0.5,
+        isPlane = isPlane,
+    })
+    PW_BulletMgr.GetBulletFromPool("PW_Bullet_"..data.level,chairId,{
+        ratio = data.ratio,
+        pos = lConfig.pos,
+        angles = lConfig.angles,
+        lockExistTime = lConfig.lockExistTime,
+        delay = lDelay,
+        level = data.level,
+        bulletType = data.bulletType,
+    });
+
+    local rConfig = PW_BulletMgr.GetScatterConfig({
+        basePos = pos,
+        aimPos = lockPos,
+        angles = angles,
+        offset = 0.5,
+        isPlane = isPlane,
+    })
+    PW_BulletMgr.GetBulletFromPool("PW_Bullet_"..data.level,chairId,{
+        ratio = data.ratio,
+        pos = rConfig.pos,
+        angles = rConfig.angles,
+        lockExistTime = rConfig.lockExistTime,
+        delay = rDelay,
+        level = data.level,
+        bulletType = data.bulletType,
+    }); 
+end
+
+function PW_BulletMgr.CreateBullet(chairId,data)
+    local ratio = data.ratio;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local bulletNum = data.bulletNum;
+    
+    --免费模式不限制子弹
+    if data.bulletType == GC.Config.BulletType.Free or PW_BulletMgr.CanCreateBullet(chairId, bulletNum) then
+        if isSelf then
+            local bulletMulti = GC.Data.BulletMulti[chairId]
+            --普通模式才扣除玩家金币 GC.Data.MinusScore返回true代表扣除成功
+            if data.bulletType == GC.Config.BulletType.Normal and not GC.Data.MinusScore(chairId,ratio * bulletNum * bulletMulti) then
+                if bulletMulti >= 2 then
+                    GC.GameInstance:SendDoubleMult(false)
+                end
+                return 
+            end
+
+            GC.Request.Shot(data.angles, data.ratio, data.bulletType, bulletNum, data.sourceUID) 
+        end
+
+        if bulletNum == 1 then
+            PW_BulletMgr.CreateNormal(chairId, data);
+        elseif bulletNum == 3 then
+            PW_BulletMgr.CreateScatter(chairId, data);
+        end
+    end
+end
+
+--- 根据子弹类型创造特殊子弹
+function PW_BulletMgr.CreateSpecialBullet(chairId, bulletType, data)
+    -- 如果同桌已经移除炮台则不产子弹
+    if not GC.BatteryMgr.CheckHaveBattery(chairId) then
+        return nil;
+    end
+    local bullet;
+    if bulletType == GC.Config.BulletType.FlameRound then
+        bullet = PW_BulletMgr.GetPropBulletFromPool("BulletFlameStrike", "PW_Bullet_FlameRound", chairId, data);
+    end
+    return bullet;
+end
+
+function PW_BulletMgr.CreateBulletTrigger(chairId, pos, data)
+    local ratio = data.ratio;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    for _, v in ipairs(data.triggerBullet) do 
+        if v.bulletType == GC.Config.BulletType.Free then 
+            -- 免费子弹: 分裂, 闪电
+            if v.subType == 1 then
+                for i = 1, v.num, 1 do 
+                    PW_BulletMgr.GetTriggerFromPool("BulletSplitTrigger", "PW_Bullet_Split_Trigger", chairId, {
+                        pos = pos,
+                        angles = v.params[i],
+                        delay = (i - 1) * 0.1,
+                        sourceUID = v.sourceUID,
+                        generation = v.generation,
+                        ratio = ratio,
+                        bulletType = v.bulletType
+                    });
+                end
+                GC.EffectMgr.CreateEffect("MonentaryEffect","PW_Effect_Trigger_Split",chairId,{
+                    pos =  pos,
+                    time = 1,
+                })
+                if isSelf then 
+                    SoundMgr:PlaySound(GC.SoundConfig.Explosion);
+                end
+            elseif v.subType == 2 then
+                for i = 1,v.num,1 do 
+                    PW_BulletMgr.GetTriggerFromPool("BulletLightTrigger","PW_Bullet_Light_Trigger",chairId,{
+                        pos = pos,
+                        lockId = v.params[i] or v.params[1],
+                        sourceUID = v.sourceUID,
+                        generation = v.generation,
+                        ratio = ratio,
+                        bulletType = v.bulletType
+                    });
+                end   
+                GC.EffectMgr.CreateEffect("MonentaryEffect","PW_Effect_Trigger_Light",chairId,{
+                    pos = pos,
+                    time = 1,
+                })
+                if isSelf then 
+                    SoundMgr:PlaySound(GC.SoundConfig.Light); 
+                end
+            end
+        elseif v.bulletType == GC.Config.BulletType.Hole then
+            -- 黑洞
+            if #data.multipleList > 0 then 
+                PW_BulletMgr.GetTriggerFromPool("BulletHole", "PW_Bullet_Hole_Crit", chairId, {
+                    pos = pos,
+                    sourceUID = v.sourceUID,
+                    ratio = ratio,
+                    bulletType = v.bulletType,
+                    crit = true,
+                });
+            else
+                PW_BulletMgr.GetTriggerFromPool("BulletHole", "PW_Bullet_Hole", chairId, {
+                    pos = pos,
+                    sourceUID = v.sourceUID,
+                    ratio = ratio,
+                    bulletType = v.bulletType,
+                });
+            end
+
+            --如果是自己的黑洞，同步一次位置给其他玩家
+            if isSelf then 
+                GC.Request.SyncBlackHolePos(v.sourceUID, {x = pos.x, y = pos.y}) 
+            end
+
+            GC.BatteryMgr.CreateAwardFrame(chairId, data.originUID, "Hole");
+        elseif v.bulletType == GC.Config.BulletType.Shark then 
+            -- 爆裂金鲨
+            PW_BulletMgr.GetTriggerFromPool("BulletExplosionTrigger", "PW_Bullet_Explosion_Trigger", chairId, {
+                pos = Vector3(0, 0, 0),
+                sourceUID = v.sourceUID,
+                ratio = ratio,
+                bulletType = v.bulletType,
+                delay = 2,
+            });
+
+            GC.BatteryMgr.CreateAwardFrame(chairId, data.originUID, "Shark");
+        elseif v.bulletType == GC.Config.BulletType.Link then 
+            -- 黄色连接子弹(一网打尽)
+            local middleId = data.monsterUID;
+            local lList = {};
+            local lEarnList = {};
+            local rList = {};
+            local rEarnList = {};
+            for i, id in ipairs(v.params) do 
+                if id < middleId then 
+                    table.insert(lEarnList,1, v.params2[i]);
+                    table.insert(lList,1, id);
+                else 
+                    table.insert(rEarnList, v.params2[i]);
+                    table.insert(rList, id);
+                end
+            end
+
+            for i = 1, #lList, 1 do 
+                GC.BulletMgr.GetTriggerFromPool("BulletLinkTrigger", "PW_Bullet_Link_Trigger", chairId, {
+                    pos = GC.EnemyMgr.GetEnemyPos(middleId),
+                    aimId = lList[i],
+                    earn = lEarnList[i],
+                    colliderTime = 0.2,
+                    existTime = 0.3 + i * 0.1,
+                    ratio = ratio,
+                    bulletType = data.bulletType,
+                    originUID = data.originUID,
+                    multipleList = data.multipleList,
+                });
+            end
+    
+            for i = 1, #rList, 1 do 
+                GC.BulletMgr.GetTriggerFromPool("BulletLinkTrigger", "PW_Bullet_Link_Trigger", chairId, {
+                    pos = GC.EnemyMgr.GetEnemyPos(middleId),
+                    aimId = rList[i],
+                    earn = rEarnList[i],
+                    colliderTime = 0.2,
+                    existTime = 0.3 + i * 0.1,
+                    ratio = ratio,
+                    bulletType = data.bulletType,
+                    originUID = data.originUID,
+                    multipleList = data.multipleList,
+                });
+            end   
+            if isSelf then 
+                SoundMgr:PlaySound(GC.SoundConfig.Link); 
+            end 
+        elseif v.bulletType == GC.Config.BulletType.MachineGun then
+            GC.BulletMgr.GetTriggerFromPool("BulletCircleExpand", "PW_Bullet_CircleExpand", chairId, {
+                pos = v.pos,
+                sourceUID = v.sourceUID,
+                ratio = ratio,
+                bulletType = v.bulletType,
+                delay = v.delay,
+                range = v.range,
+                speed = v.speed,
+                monetary = v.monetary,
+                destroyDelay = v.destroyDelay,
+                hitRatio = v.hitRatio,
+            });      
+        end
+    end
+end
+
+--创建道具子弹, 只有扭曲子弹会返回, 用于控制子弹方向
+function PW_BulletMgr.CreatePropBullet(chairId, data)
+    local bullet = nil;
+    local ratio = data.ratio;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local bulletNum = data.bulletNum;
+    local batteryLevel = data.level;
+
+    if batteryLevel == GC.Config.DialWeaponBatteryType.ContortLaser then
+        -- 扭曲激光
+        bullet = PW_BulletMgr.GetPropBulletFromPool("PropBullet_1", "PW_Bullet_ContortLaser", chairId, data);
+    elseif batteryLevel == GC.Config.DialWeaponBatteryType.Laser then
+        -- 镭射炮
+        PW_BulletMgr.GetPropBulletFromPool("PropBullet_2", "PW_Bullet_Laser", chairId, data);
+    elseif batteryLevel == GC.Config.DialWeaponBatteryType.Arrow then
+        -- 毁天灭地
+        PW_BulletMgr.GetPropBulletFromPool("PropBullet_3", "PW_Bullet_Arrow", chairId, data);
+    elseif batteryLevel == GC.Config.DialWeaponBatteryType.Ball then
+        -- 球形子弹
+        for i = 1, data.ballNum do
+            local angles = 360 / data.ballNum * i
+            local bulletData = data;
+            bulletData.angles = angles,
+            --这里的ballNum代表创建数量
+            PW_BulletMgr.GetPropBulletFromPool("PropBullet_4", "PW_Bullet_Ball", chairId, bulletData);
+        end
+    elseif batteryLevel == GC.Config.DialWeaponBatteryType.Double then
+        -- 双倍炮
+        if bulletNum == 1 then
+            PW_BulletMgr.GetPropBulletFromPool("PropBullet_5", "PW_Bullet_Double", chairId, data);
+        elseif bulletNum == 3 then
+            PW_BulletMgr.CreatePropBulletScatter(chairId, data)
+        end
+    end
+
+    if isSelf then 
+        SoundMgr:PlaySound(GC.SoundConfig.Explosion);
+        GC.Request.Shot(data.angles, data.ratio, data.bulletType, bulletNum, data.sourceUID) 
+    end
+    return bullet
+end
+-------创建核弹-----
+function PW_BulletMgr.CreateBomb(chairId, data)
+    PW_BulletMgr.GetPropBulletFromPool("BulletBombArea", "PW_Bullet_Damage_Area", chairId, data);
+end
+
+function PW_BulletMgr.CreatePropBulletScatter(chairId,data)
+    local pos = data.pos;
+    local ratio = data.ratio;
+    local angles = data.angles;
+    local level = data.level;
+    local isPlane = data.isPlane;
+    
+    PW_BulletMgr.GetPropBulletFromPool("PropBullet_5","PW_Bullet_Double",chairId,data);
+  
+    local lockEnemy = GC.EnemyMgr.GetLockEnemy(chairId);
+    
+    local lDelay = 0;
+    local rDelay = 0;
+
+    if lockEnemy then
+        if math.random(0,1) == 0 then
+            lDelay = 0.07;
+            rDelay = 0.15;
+        else
+            lDelay = 0.15;
+            rDelay = 0.07;
+        end
+    end
+
+    local lockPos = lockEnemy and lockEnemy:GetLockPos(chairId);
+
+    local lConfig = PW_BulletMgr.GetScatterConfig({
+        basePos = pos,
+        aimPos = lockPos,
+        angles = angles,
+        offset = -0.5,
+        isPlane = isPlane,
+    })
+    PW_BulletMgr.GetPropBulletFromPool("PropBullet_5","PW_Bullet_Double",chairId,{
+        ratio = data.ratio,
+        pos = lConfig.pos,
+        angles = lConfig.angles,
+        lockExistTime = lConfig.lockExistTime,
+        delay = lDelay,
+        level = data.level,
+        bulletType = data.bulletType,
+        sourceUID = data.sourceUID,
+    });
+
+    local rConfig = PW_BulletMgr.GetScatterConfig({
+        basePos = pos,
+        aimPos = lockPos,
+        angles = angles,
+        offset = 0.5,
+        isPlane = isPlane,
+    })
+    PW_BulletMgr.GetPropBulletFromPool("PropBullet_5","PW_Bullet_Double",chairId,{
+        ratio = data.ratio,
+        pos = rConfig.pos,
+        angles = rConfig.angles,
+        lockExistTime = rConfig.lockExistTime,
+        delay = rDelay,
+        level = data.level,
+        bulletType = data.bulletType,
+        sourceUID = data.sourceUID,
+    });
+end
+
+-- 根据sourceUID删除子弹, 目前只有扭曲子弹, 镭射子弹, 箭雨子弹需要删除
+-- 另外两个子弹不需要根据sourceUID删除, 他们在碰撞后就会删除, 但是结束也会删除多余子弹
+function PW_BulletMgr.DestroyPropBulletBySourceUID(chairId, sourceUID, callback)
+    local haveBullet = false
+    for _, v in pairs(BulletList[chairId]) do 
+        if v.sourceUID == sourceUID  then 
+            v:Disappear(callback);
+            haveBullet = true;
+            return
+        end
+    end
+
+    if not haveBullet then
+        if callback then 
+            callback();
+        end
+    end
+end
+
+function PW_BulletMgr.SyncBlackHolePos(chairId,sourceUID,pos)
+    for _, v in pairs(BulletList[chairId]) do 
+        if v.sourceUID == sourceUID and v.bulletType == GC.Config.BulletType.Hole then 
+            v:SetPos(pos);
+            return 
+        end
+    end
+end
+
+function PW_BulletMgr.FallIntoBlackHole(chairId, sourceUID, monsterUID)
+    for _, v in pairs(BulletList[chairId]) do 
+        if v.sourceUID == sourceUID and v.bulletType == GC.Config.BulletType.Hole then 
+            v:Collider(monsterUID);
+            return 
+        end
+    end
+end
+
+function PW_BulletMgr.DestroyHoleBulletBySourceUID(chairId, sourceUID)
+    for _, v in pairs(BulletList[chairId]) do 
+        if v.sourceUID == sourceUID and v.bulletType == GC.Config.BulletType.Hole then 
+            v:Disappear();
+            return 
+        end
+    end
+end
+
+function PW_BulletMgr.DestroyBullet(chairId, id)
+    local bullet = BulletList[chairId][id]
+    if bullet then
+        PW_BulletMgr.RemoveBulletToPool(chairId, bullet);
+    end
+end
+
+function PW_BulletMgr.DestroyPlayerBullet(chairId)
+    if BulletList[chairId] then 
+        for _, v in pairs(BulletList[chairId]) do 
+            PW_BulletMgr.RemoveBulletToPool(chairId, v);
+        end
+        BulletList[chairId] = {};
+    end
+end
+
+function PW_BulletMgr.DestroyAllBullet()
+    for chairId,list in pairs(BulletList) do 
+        for _, v in pairs(list) do 
+            PW_BulletMgr.RemoveBulletToPool(chairId, v);
+        end
+    end
+    BulletList = {
+        [1] = {},
+        [2] = {},
+    };
+    BulletCount = {
+        [1] = 0,
+        [2] = 0,
+    };
+end
+
+return PW_BulletMgr

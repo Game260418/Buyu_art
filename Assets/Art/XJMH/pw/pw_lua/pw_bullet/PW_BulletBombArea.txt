@@ -1,0 +1,85 @@
+-- 核弹/范围爆炸
+local GC = require("PW_GC")
+local PW_BulletBombArea = {};
+
+local colliderList = {};
+
+function PW_BulletBombArea.New()
+    local t = {};
+    setmetatable(t, {
+        __index = PW_BulletBombArea;
+    })
+    return t;
+end
+
+function PW_BulletBombArea:Init(name, parent, path)
+    self.name = name;
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:SetActive(false);
+    self.bullet.gameObject:GetComponent("CollisionTriggerUtility").onTriggerEnter2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+    self.collider2D = self.bullet.gameObject:GetComponent("CircleCollider2D");
+end
+
+function PW_BulletBombArea:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.itemId = data.id;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+
+    if(self.isSelf) then
+        self.bullet:SetActive(true);
+        local config = GC.Config.GetRocketItemIdById(data.id);
+        self.collider2D.radius = config.BoomRange;
+        GC.EffectMgr.CreateEffect("RocketExplosionEffect", "PW_Effect_Explosion_Rocket", chairId, {
+            id = config.clientId,
+            imagePath = config.imagePath,
+            earn = 0,
+            callBack = function()  
+                
+            end
+        })
+        local reqData = {}; 
+        self.delayColliderKey = GC.Extend.DelayRun(0.2, function()
+            reqData.id = data.id;
+            reqData.range = 3;
+            reqData.fishIdList = colliderList;
+            -- print("-------fishIdList.length:" ..(#(reqData.fishIdList)));
+        end);
+        self.delayBombKey = GC.Extend.DelayRun(1, function()
+            GC.Request.UseMissile(self.itemId, reqData);
+            GC.BulletMgr.DestroyBullet(self.chairId, self.id);
+        end);
+    end
+end
+--------检测核弹爆炸范围内的敌方-------
+function PW_BulletBombArea:Collider(id)
+    local enemy = GC.EnemyMgr.GetEnemy(id);
+    if enemy ~= nil then
+        table.insert(colliderList, enemy.id)
+    end
+end
+
+function PW_BulletBombArea:Disappear(fun)
+   
+end
+
+function PW_BulletBombArea:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function PW_BulletBombArea:OnDestroy()
+    self.bullet:SetActive(false);
+    if self.delayColliderKey ~= nil then
+        GC.Extend.StopTimer(self.delayColliderKey)
+        self.delayColliderKey = nil
+    end
+    if self.delayBombKey ~= nil then
+        GC.Extend.StopTimer(self.delayBombKey)
+        self.delayBombKey = nil
+    end
+    colliderList = {};
+end
+
+return PW_BulletBombArea;

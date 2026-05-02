@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: eff_5010_12044
+  m_Shader: {fileID: 4800000, guid: 9e8274cda00cd764b9cb10642d062c73, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _MAIN_CUSTOM_XY_ON
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _MainTex:
+        m_Texture: {fileID: 2800000, guid: ef83c1d85ed8b0347bafa7a9d08332e5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Mask:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Mask2:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Noise:
+        m_Texture: {fileID: 2800000, guid: 628796913c9ea1e4b88478443959de4b, type: 3}
+        m_Scale: {x: 2, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _AlphaCutoff: 0.5
+      _Main_Custom_xy: 1
+      _Main_Tex_speed_x: 0
+      _Main_Tex_speed_y: 0
+      _Mask2_speed_x: 0
+      _Mask2_speed_y: 0
+      _Mask_Custom_zw: 0
+      _Mask_speed_x: 0
+      _Mask_speed_y: 0
+      _Noise_qd_x: 0
+      _Noise_qd_y: 0
+      _Noise_speed_x: 0
+      _Noise_speed_y: 0
+      _StencilComp: 8
+      _StencilFailOp: 0
+      _StencilPassOp: 0
+      _StencilRef: 0
+      __CullMode: 0
+      __ZWrite: 0
+      _opacity: 0.6
+      _qd: 15
+    m_Colors:
+      _Color: {r: 1, g: 1, b: 1, a: 1}
+      _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+  m_BuildTextureStacks: []

@@ -1,0 +1,128 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: eff_zs_14053_129
+  m_Shader: {fileID: 4800000, guid: 811b21b44cf83e4448b16691354a9930, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 2
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Dissolve:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: f14a81e49c9251b44be162493909ea3f, type: 3}
+        m_Scale: {x: 1, y: 2}
+        m_Offset: {x: 0, y: 0}
+    - _Mask:
+        m_Texture: {fileID: 2800000, guid: f5616bfddb26cac4aaef50c26b854fe8, type: 3}
+        m_Scale: {x: 1, y: 2}
+        m_Offset: {x: 0, y: 0}
+    - _Noise:
+        m_Texture: {fileID: 2800000, guid: cc6dd0325a60aab40bebba3b235e4536, type: 3}
+        m_Scale: {x: 8, y: 8}
+        m_Offset: {x: 0, y: 0}
+    - _Remap_Gradient:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Remap_Tex:
+        m_Texture: {fileID: 2800000, guid: 369edbdb3566d1140bc3004afc381f1e, type: 3}
+        m_Scale: {x: 1, y: 0.9}
+        m_Offset: {x: 0, y: 0}
+    - _WPO:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaCutoff: 0.5
+    - _Dissolve_A_R: 0
+    - _Dissolve_Custom2_XY: 0
+    - _Dissolve_Custom_Z: 0
+    - _Dissolve_Power: 0
+    - _Dissolve_Rotator: 0
+    - _Dissolve_Speed_U: 0
+    - _Dissolve_Speed_V: 0
+    - _Dissolve_Switch: 0
+    - _Dissolve_smooth: 1
+    - _Dst: 10
+    - _Fresnel: 0
+    - _Fresnel_Bokeh: 0
+    - _Fresnel_Power: 5
+    - _Fresnel_Scale: 1
+    - _Fresnel_Switch: 0
+    - _Main_A_R: 1
+    - _Main_Clamp_Switch: 0
+    - _Main_Custom_xy: 0
+    - _Main_Desaturate: 0
+    - _Main_Rotator: 90
+    - _Main_Speed_U: 0
+    - _Main_Speed_V: -3
+    - _Mask_A_R: 1
+    - _Mask_Clamp_Switch: 0
+    - _Mask_Custom2_xy: 0
+    - _Mask_Rotator: 90
+    - _Mask_Speed_U: 0
+    - _Mask_Speed_V: -2
+    - _Noise_Custom2_ZW: 0
+    - _Noise_Power_U: 0.5
+    - _Noise_Power_V: 0.5
+    - _Noise_Speed_U: 0
+    - _Noise_Speed_V: -2
+    - _Noise_Switch: 0
+    - _RIM_ON: 0
+    - _Remap_A_R: 0
+    - _Remap_Clamp_Switch: 0
+    - _Remap_Desaturate: 0
+    - _Remap_Follow_Main: 0
+    - _Remap_Rotator: 0
+    - _Remap_Speed_U: 0
+    - _Remap_Speed_V: 0
+    - _RimHardness: 0.0001
+    - _RimRange: 1
+    - _SoftParticle: 0
+    - _StencilComp: 8
+    - _StencilFailOp: 0
+    - _StencilPassOp: 0
+    - _StencilRef: 0
+    - _WPO_Custom2_W: 0
+    - _WPO_Power: 0
+    - _WPO_Speed_U: 0
+    - _WPO_Speed_V: 0
+    - _WPO_Switch: 0
+    - _Wpo: 0
+    - _Z: 2
+    - __CullMode: 0
+    - __ZTest: 4
+    - __ZWrite: 0
+    - _dissolve: 0
+    - _mask: 0.5
+    - _noise: 0
+    - _opacity1: 1
+    - _qd1: 12
+    - _remap: 0
+    m_Colors:
+    - _Color: {r: 0.06274512, g: 0.9019608, b: 0.61072165, a: 1}
+    - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
+    - _Fresnel_Color: {r: 1, g: 1, b: 1, a: 1}
+    - _RimViewDirOffsetXYZ: {r: 0, g: 0, b: 0, a: 0}
+    - _WPO_Direction: {r: 1, g: 1, b: 1, a: 0}
+  m_BuildTextureStacks: []

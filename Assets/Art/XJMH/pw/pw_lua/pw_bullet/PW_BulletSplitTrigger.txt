@@ -1,0 +1,176 @@
+--分裂子弹类
+local GC = require("PW_GC")
+
+local SplitTrigger = {};
+
+function SplitTrigger.New()
+    local t = {};
+    setmetatable(t,{
+        __index = SplitTrigger;
+    })
+    return t;
+end
+
+function SplitTrigger:Init(name, parent, path)
+    self.name = name;
+
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:SetActive(false);
+
+    self.sprite = self.bullet:FindChild("Sprite");
+
+    self.limitT,self.limitB,self.limitL,self.limitR = GC.GameMgr.GetLayerLimit();
+    self.bullet.gameObject:GetComponent("CollisionTriggerUtility").onTriggerEnter2D = function(_,other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+    self.bullet.gameObject:GetComponent("CollisionTriggerUtility").onTriggerStay2D = function(_,other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+    self.speed = 25;
+end
+
+function SplitTrigger:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function SplitTrigger:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+
+    local angles = data.angles or 0;
+	local rad = Mathf.Deg2Rad * (90 + angles);
+	self.xSpeed = Mathf.Cos(rad) * self.speed;
+    self.ySpeed = Mathf.Sin(rad) * self.speed;
+    
+    self.angles = Vector3(0, 0, angles);
+    self.bullet.eulerAngles = self.angles;
+    self:SetPosition(data.pos);
+
+    self.updateKey = GC.Extend.StartTimer(function()
+		self:Update();
+	end);
+
+    self.actionKey = {};
+
+    --容错击中,当一次击中之后如果没有理解关闭碰撞器，会触发同一帧多次碰撞
+    self.hitTime = 1;
+    self.delayColliderTime = 0.8;
+    self.delay = data.delay or 0;
+    self.speedMul = 0;
+    self.sourceUID = data.sourceUID;
+    self.generation = data.generation;
+    self.bulletType = data.bulletType;
+end
+
+function SplitTrigger:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, self.generation)
+end
+
+function SplitTrigger:Collider(id)
+    if self.delayColliderTime >= 0 then return end
+    if self.hitTime == 0 then return end
+   
+    self.hitTime = self.hitTime - 1;
+    
+    GC.EnemyMgr.OnHit(id);
+
+    GC.BulletMgr.DestroyBullet(self.chairId,self.id);
+
+    GC.EffectMgr.CreateEffect("MonentaryEffect","PW_Effect_Hit_Split",self.chairId,{
+        pos = self.pos,
+        time = 0.5,
+    })
+
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function SplitTrigger:MoveUpdate(dt)
+    if self.pos.x < self.limitL or self.pos.x > self.limitR then
+        self.xSpeed = -self.xSpeed;
+
+        self.angles.z = 360 - self.angles.z;
+        self.bullet.eulerAngles = self.angles;
+
+        self.pos.x = Mathf.Clamp(self.pos.x,self.limitL,self.limitR);
+    end
+
+    if self.pos.y < self.limitB or self.pos.y > self.limitT then
+        self.ySpeed = -self.ySpeed;
+  
+        self.angles.z = 180 - self.angles.z;
+        self.bullet.eulerAngles = self.angles;
+
+        local curAngles = self.angles.z; 
+        if curAngles == 180 then
+            curAngles = 180 + math.random(-30,30);
+            self.angles.z = curAngles;
+            self.bullet.eulerAngles = self.angles;
+        
+            local rad = Mathf.Deg2Rad * (curAngles + 90);
+            self.xSpeed = Mathf.Cos(rad) * self.speed;
+            self.ySpeed = Mathf.Sin(rad) * self.speed;
+        end
+
+        self.pos.y = Mathf.Clamp(self.pos.y,self.limitB,self.limitT);
+    end
+
+    self:AddPostion(self.xSpeed * dt * self.speedMul,self.ySpeed * dt * self.speedMul)
+end
+
+function SplitTrigger:Update()
+    local dt = Time.deltaTime;
+    if self.delay >= 0 then
+        self.delay = self.delay - dt;
+        if self.delay < 0 then
+            self.bullet:SetActive(true); 
+            self.bullet.localScale = Vector3(0,0,0);
+            local key = GC.Extend.RunAction(self.bullet,{
+                "spawn",
+                {"scaleTo",1,1,0.5},
+                {"to",0,100,0.5,function(value)
+                    self.speedMul = value * 0.01;
+                end},
+            })
+            table.insert(self.actionKey,key);
+            local key = GC.Extend.RunAction(self.sprite,{
+                "rotateBy",360,1,loop = -1,
+             })
+            table.insert(self.actionKey,key);
+        end
+        return
+    end
+
+    self.delayColliderTime = self.delayColliderTime - dt;
+
+    self:MoveUpdate(dt);
+end
+
+function SplitTrigger:AddPostion(x,y)
+    self.pos.x = self.pos.x + x;
+	self.pos.y = self.pos.y + y;
+
+	self.bullet.position = self.pos; 
+end
+
+function SplitTrigger:SetPosition(pos)
+    self.pos = Vector3(pos.x,pos.y,0);
+	self.bullet.position = self.pos; 
+end
+
+function SplitTrigger:OnDestroy()
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+
+    for i,v in ipairs(self.actionKey) do 
+        GC.Extend.StopAction(v);
+    end
+    self.actionKey = nil;
+
+    self.bullet:SetActive(false);
+end
+
+return SplitTrigger;

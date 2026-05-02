@@ -1,0 +1,469 @@
+local GC = require("PW_GC")
+
+local View = GC.ViewBase.Extend("PW_PiggybankView")
+
+function View:OnCreate(data)
+	self.uiState = self:FindChild("Content/Ui");
+	self.animState = self:FindChild("Content/Anim");
+	self.settleState = self:FindChild("Content/Settle");
+	self.bg = self:FindChild("Bg");
+
+	self.curState = nil;
+
+	self:InitHammer();
+
+	self:InitUiBtn();
+
+	self:ShowState("ui");
+
+	self:EnterAction();
+
+	self.canRefreshData = true;
+
+	self:RefreshData(data,true);
+
+	self:RegisterEvent();
+
+	GC.Data.SetCanShoot(GC.Data.SelfChairId,false);
+end
+
+function View:InitUiBtn(data)
+	self:AddClick(self.uiState:FindChild("BtnBack"),function()
+		self:ExitAction();
+	end)
+
+	self:AddClick(self.uiState:FindChild("BtnHelp"),function()
+		GC.ViewMgr.OpenMsgbox("PW_BoxTip3",GC.Config.Text.PiggybankRuleText);
+	end)
+
+	self.uiState:FindChild("PigMiddle/Other/BtnStart"):FindChild("Text"):SetText(GC.Config.Text.PiggybankStartText);
+	self:AddClick(self.uiState:FindChild("PigMiddle/Other/BtnStart"),function()	
+		self:HideUiBtn();
+		--开始砸猪之后不刷新数据
+		self.canRefreshData = false;
+		GC.NetworkMgr.Request("OpenPiggyBank");
+	end)
+end
+
+function View:HideUiBtn()
+	self.uiState:FindChild("BtnBack"):SetActive(false);
+	self.uiState:FindChild("BtnHelp"):SetActive(false);
+	self.uiState:FindChild("PigMiddle/Other/BtnStart"):SetActive(false);
+end
+
+function View:RefreshData(data,firstTime)
+	if not self.canRefreshData then return end
+	if firstTime then
+		if data.rewardValue + data.accumulatingValue < data.settleThreshold then
+			GC.HallShowTip(string.format(GC.Config.Text.PiggybankNotEnough,data.settleThreshold));
+		end
+	end
+
+	if data.status == 0 then 
+		self.pigRight:SetActive(false);
+		self.pigMiddle:SetActive(true);
+		self.pigMiddle:FindChild("Other/BtnStart"):SetActive(false);
+		self.pigMiddle:FindChild("Other/Time"):SetActive(true);
+		self.pigMiddle:FindChild("Other/Time"):SetText(data.settleTime..GC.Config.Text.Settle);
+		
+		if not firstTime then 
+			self.pigMiddle:FindChild("Other/AddEffect"):SetActive(false);
+			self.pigMiddle:FindChild("Other/AddEffect"):SetActive(true);
+			SoundMgr:PlaySound(GC.SoundConfig.Piggybank_AddScore)
+		end
+
+		self.pigMiddle:FindChild("Other/Score/Num"):GetComponent("NumberRoller").text = data.accumulatingValue + data.rewardValue;
+	else
+		if data.status == 2 then 
+			self.pigRight:SetActive(false)
+			if firstTime then
+				GC.HallShowTip(GC.Config.Text.PiggybankFull);
+			end
+		else
+			self.pigRight:SetActive(true);
+			self.pigRight:FindChild("Other/Time"):SetText(data.settleTime..GC.Config.Text.Settle);
+		end
+
+		self.pigMiddle:SetActive(true);
+		self.pigMiddle:FindChild("Other/Time"):SetActive(false);
+		self.pigMiddle:FindChild("Other/BtnStart"):SetActive(true);
+
+		if not firstTime then 
+			if data.accumulatingValue ~= 0 then 
+				self.pigRight:FindChild("Other/AddEffect"):SetActive(false);
+				self.pigRight:FindChild("Other/AddEffect"):SetActive(true);
+			end
+			SoundMgr:PlaySound(GC.SoundConfig.Piggybank_AddScore)
+		end
+
+		self.pigMiddle:FindChild("Other/Score/Num"):GetComponent("NumberRoller").text = data.rewardValue;
+		self.pigRight:FindChild("Other/Score/Num"):GetComponent("NumberRoller").text = data.accumulatingValue;
+	end
+end
+
+function View:InitUiState()
+	self.uiState:SetActive(true);
+	self.pigMiddle = self.uiState:FindChild("PigMiddle");
+	self.pigRight = self.uiState:FindChild("PigRight");
+
+	self.pigMiddle:FindChild("Other/AddEffect"):SetActive(false);
+	self.pigRight:FindChild("Other/AddEffect"):SetActive(false);
+end
+
+function View:InitAnimState()
+	self.animState:SetActive(true);
+
+	self:ShowCurPig(1);
+
+	local text = self.animState:FindChild("Text");
+	text:SetActive(true);
+	text:SetText(GC.Config.Text.PiggybankTipHit);
+	self:RunAction(text,{
+		{"delay",0.3},
+		{"scaleTo",1.1,1.1,2},
+		{"scaleTo",1,1,2},
+		loop = -1
+	})
+
+	self:HideAnimStateOhter();
+
+	self:AddClick(self.animState:FindChild("BtnNext"),function()
+		self:HideAnimStateOhter();
+		self:ShowNextPig();
+	end)
+	self.animState:FindChild("BtnNext/Text"):SetText(GC.Config.Text.PiggybankNextText);
+
+	self:AddClick(self.animState:FindChild("BtnFinish"),function()
+		self:ShowState("settle");
+	end)
+	self.animState:FindChild("BtnFinish/Text"):SetText(GC.Config.Text.PiggybankFinishText);
+
+	self.animState:FindChild("Fail"):SetText(GC.Config.Text.PiggybankFailText);
+end
+
+function View:HideAnimStateOhter()
+	self.animState:FindChild("AppearEffect"):SetActive(false);
+	self.animState:FindChild("GetEffect"):SetActive(false);
+	self.animState:FindChild("Fail"):SetActive(false);
+	self.animState:FindChild("GainText"):SetActive(false);
+	self.animState:FindChild("BtnNext"):SetActive(false);
+	self.animState:FindChild("BtnFinish"):SetActive(false);
+end
+
+function View:ShowCurPig(index)
+	self.canHitPig = true;
+	--只显示5号金主
+	self.curShowPigIndex = index;
+
+	self.hitState = 1;
+
+	for i = 1,5,1 do 
+		local pig = self.animState:FindChild(i);
+		if i == self.rewardList[self.curShowPigIndex].id then 
+			pig:SetActive(true);
+		else
+			pig:SetActive(false);
+		end
+		pig.onDown = function(_, eventData)
+			if self.canHitPig then 
+				local pos = GC.GameMgr.GetGameCam():ScreenToWorldPoint(eventData.position);
+				pos.z = 0;
+				self:HitPig(pos);
+			end
+		end
+	end
+
+	self.bg.onDown = function()
+		if self.canHitPig then 
+			self:HitPig();
+		end
+	end
+	
+	self:PlayHammerTip();
+end
+
+function View:ShowNextPig()
+	if self.curShowPigIndex == #self.rewardList then 
+		-- GC.HallUtils.LogWarn("进入结算");
+		self:ShowState("settle");
+	elseif self.rewardList[self.curShowPigIndex + 1].reward == 0 then 
+		-- GC.HallUtils.LogWarn("什么都没有搜到进入结算");
+		local oldPig = self.animState:FindChild(self.rewardList[self.curShowPigIndex].id);
+		oldPig:FindChild("Spine"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0,"die",false);
+		SoundMgr:PlaySound(GC.SoundConfig.Piggybank_Shake)
+
+		self:RunAction(self.animState:FindChild("Fail"),{
+			{"delay",0.6,onEnd = function()
+				self.animState:FindChild("Fail"):SetActive(true);
+			end},
+			{"scaleTo",1.5,1.5,0.1},
+			{"scaleTo",1,1,0.1},
+			{"delay",0.2},
+			{"fadeToAll",0,1,onEnd = function()
+				self:ShowState("settle");
+			end}
+		})
+	else
+		local oldPig = self.animState:FindChild(self.rewardList[self.curShowPigIndex].id);
+		oldPig:FindChild("Spine"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0,"die",false);
+		SoundMgr:PlaySound(GC.SoundConfig.Piggybank_Shake)
+
+		self.curShowPigIndex = self.curShowPigIndex + 1;
+
+		self:RunAction(self.transform,{"delay",0.65,onEnd = function()	
+			SoundMgr:PlaySound(GC.SoundConfig.Piggybank_Appear)
+
+			local newPig = self.animState:FindChild(self.rewardList[self.curShowPigIndex].id);
+			newPig:SetActive(true);
+			newPig:FindChild("Spine"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0,"appear",false);
+		
+			self:RunAction(newPig,{"delay",1,onEnd = function()
+				oldPig:SetActive(false);
+				self.canHitPig = true;
+				self.hitState = 1;
+				self:PlayHammerTip();
+			end});
+		end})
+
+		self.animState:FindChild("Text"):SetActive(true);
+	end
+end
+
+function View:HitPig(pos)
+	self.canHitPig = false;
+	if pos then
+		self.hammer.position = pos;
+	end
+
+	self.hammer:FindChild("Spine"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0,"hit0"..self.hitState,false);
+	self:RunAction(self.hammer,{
+		"delay",0.2,onEnd = function()
+			self.hammer:FindChild("HitEffect"):SetActive(false);
+			self.hammer:FindChild("HitEffect"):SetActive(true);
+		end;
+	})
+
+	local pig = self.animState:FindChild(self.rewardList[self.curShowPigIndex].id);
+	pig:FindChild("Spine"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0,"hit0"..self.hitState,false);
+
+	self.hitState = self.hitState + 1;
+
+	if self.hitState == 5 then 
+		SoundMgr:PlaySound(GC.SoundConfig.Piggybank_FinalHit)
+		self:RunAction(self.transform,{
+			"delay",0.8,onEnd = function()
+				self:ShowPigGet();
+			end;
+		})
+	else
+		SoundMgr:PlaySound(GC.SoundConfig.Piggybank_Hit)
+		self:RunAction(self.transform,{
+			"delay",0.8,onEnd = function()
+				self.canHitPig = true;
+			end;
+		})
+	end
+end
+
+function View:InitHammer()
+	self.hammer = self:FindChild("Content/Hammer");
+	--先设置一下true是需要spine动画的脚本执行awake，不然AnimationState返回值为null
+	self.hammer:SetActive(true);
+	self.hammer:SetActive(false);
+end
+
+function View:PlayHammerTip()
+		--出现锤子提示
+	self.hammer:SetActive(false);
+	self.hammer:FindChild("HitEffect"):SetActive(false);
+	self:RunAction(self.hammer,{
+		{"fadeToAll",0,0,onEnd = function()
+			self.hammer:SetActive(true);
+			self.hammer:FindChild("Spine"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0,"hit01",false);
+		end},
+		{"fadeToAll",1,0.5};
+	})
+
+	self.hammer.position = Vector3(3,3,0)
+end
+
+function View:ShowPigGet()
+	SoundMgr:PlaySound(GC.SoundConfig.Piggybank_Gain)
+
+	self.animState:FindChild("GetEffect"):SetActive(true);
+	self.animState:FindChild("GainText"):SetActive(true);
+	self.animState:FindChild("GainText/Text"):GetComponent("NumberRoller").text = self.rewardList[self.curShowPigIndex].reward;
+
+	if self.curShowPigIndex == #self.rewardList then 
+		local pos = self.animState:FindChild("BtnFinish").localPosition;
+		pos.x = 0;
+		self.animState:FindChild("BtnFinish").localPosition = pos;
+
+		self:RunAction(self.animState:FindChild("BtnFinish"),{
+			{"fadeToAll",0,0,onEnd = function()
+				self.animState:FindChild("BtnFinish"):SetActive(true);
+			end},
+			{"fadeToAll",1,0.5};
+		})
+
+		self.animState:FindChild("BtnFinish/Text"):SetText(GC.Config.Text.CollectText);
+
+		self.animState:FindChild("BtnNext"):SetActive(false);
+	else
+		self:RunAction(self.animState:FindChild("BtnNext"),{
+			{"fadeToAll",0,0,onEnd = function()
+				self.animState:FindChild("BtnNext"):SetActive(true);
+			end},
+			{"fadeToAll",1,0.5};
+		})
+		
+		self:RunAction(self.animState:FindChild("BtnFinish"),{
+			{"fadeToAll",0,0,onEnd = function()
+				self.animState:FindChild("BtnFinish"):SetActive(true);
+			end},
+			{"fadeToAll",1,0.5};
+		})
+	end
+
+	self.animState:FindChild("Text"):SetActive(false);
+end
+
+function View:InitSettleState()
+	SoundMgr:PlaySound(GC.SoundConfig.PW_Piggybank_FinalGain)
+
+	self.settleState:SetActive(true);
+	local sum = 0;
+	for i = 1,5,1 do 
+		local award = self.settleState:FindChild("AwardList/"..i);
+		award:SetActive(false);
+		local num = self.rewardList[i].reward;
+		if num > 0 then 
+			award.sizeDelta = Vector2(317,43);
+			self:RunAction(award,{
+				{"delay",i * 0.15,onEnd = function()
+					award:SetActive(true);
+				end},
+				{"to",0,100,0.4,function(value)
+					local t = value * 0.01;
+					award.sizeDelta = Vector2(317 + 200 * t,43 + 30 * t);
+				end,ease = GC.Action.EOutBack}
+			});
+
+			local mask = award:FindChild("Mask");
+			self:RunAction(mask,{
+				{"delay",i * 0.15,onEnd = function()
+					mask:SetActive(true);
+				end},
+				{"fadeToAll",0,0},
+				{"fadeToAll",1,0.2};
+				{"fadeToAll",0,0.2};
+			});
+			award:FindChild("Num"):GetComponent("NumberRoller").text = num;
+			sum = sum + num;
+		end
+	end
+	self.settleState:FindChild("GainText/Text"):GetComponent("NumberRoller").text = sum;
+
+	self.settleState:FindChild("Text"):SetActive(false);
+	self.settleState:FindChild("Text"):SetText(GC.Config.Text.TouchClose);
+
+	self:RunAction(self.settleState:FindChild("Text"),{
+		{"delay",1,onEnd = function()
+			self.settleState:FindChild("Text"):SetActive(true);
+		end},
+		{"fadeToAll",0,0},
+		{"fadeToAll",1,0.5,onEnd = function()
+			self:AddClick(self:FindChild("Bg"),function()
+				self.settleState:FindChild("GainText/Guang"):SetActive(false);
+				self:ExitAction();
+			end);
+		end};
+	})
+
+	GC.Data.AddScore(GC.Data.SelfChairId,sum);
+
+	GC.NetworkMgr.Request("PiggyBankOpenFinish");
+end
+
+function View:ShowState(state)
+	if self.curState == state then return end
+	self.curState = state;
+
+	self.uiState:SetActive(false);
+	self.animState:SetActive(false);
+	self.settleState:SetActive(false);
+
+	if state == "ui" then 
+		self:InitUiState();
+	elseif state == "anim" then 
+		self:InitAnimState();
+	elseif state == "settle" then 
+		self:InitSettleState();
+	end
+end
+
+function View:ShowResult(rewardList)
+	self.rewardList = rewardList;
+
+	self:RunAction(self.pigRight,{"fadeToAll",0,0.5});
+
+	self.pigMiddle:FindChild("Effect"):SetActive(false);
+	
+	self:RunAction(self.pigMiddle:FindChild("Other"),{"fadeToAll",0,0.5,onEnd = function()
+		self:ShowState("anim");
+	end});
+end
+
+function View:RegisterEvent()
+	-- 游戏暂停
+	GC.Notification.GameRegister(self, "OnGamePause", function()
+		self:Destroy();
+	end);
+
+	GC.Notification.GameRegister(self,"PiggyBankChangeNotify",function(_,data)
+		-- GC.HallUtils.LogWarn("PiggyBankChangeNotify:"..tostring(data));
+        self:RefreshData(data.piggyInfo);
+	end)
+
+	GC.Notification.GameRegister(self,"OpenPiggyBank",function(_,data)
+		-- GC.HallUtils.LogWarn("OpenPiggyBank:"..tostring(data));
+		if GC.Data.CheckIsSelf(data.chair) then 
+			self:ShowResult(data.rewardList);
+		end
+	end)
+end
+
+function View:UnregisterEvent()
+	GC.Notification.UnregisterAll(self);
+end
+
+function View:OnDestroy()
+	GC.Data.SetCanShoot(GC.Data.SelfChairId,true);
+
+	GC.Data.SetCanOpenFullScreenView(true);
+
+	self:UnregisterEvent();
+end
+
+function View:EnterAction()
+	self:RunAction(self.transform,{
+		{"fadeToAll",0,0,onEnd = function()
+            self.transform:SetActive(true);
+        end},
+        {"fadeToAll",1,0.5};
+	})
+end
+
+function View:ExitAction()
+	self:RunAction(self.transform,{
+		{"fadeToAll",0,0.3,onEnd = function()
+			self:Destroy();
+		end},
+	})
+	
+	GC.NetworkMgr.Request("PiggyBankInfo",{
+        isOpen = false,
+	});
+end
+
+return View

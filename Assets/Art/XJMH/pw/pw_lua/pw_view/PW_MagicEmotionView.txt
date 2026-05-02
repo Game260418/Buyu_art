@@ -1,0 +1,55 @@
+local GC = require("PW_GC")
+
+local View = GC.ViewBase.Extend("PW_MagicEmotionView")
+
+function View:OnCreate()
+    self:AddClick(self.transform,function()
+        self:ExitAction();
+    end)
+    self.board = self:FindChild("Board");
+    self.board.onDown = function()
+
+    end
+    self.button = self.board:FindChild("Button");
+    self.emotionList = {};
+
+    for i = 1, 6, 1 do 
+        local emotion = self.board:FindChild("Button/"..i);
+        local cost = GC.Data.GetMagicEmotionCost(i);
+        if cost > 0 then 
+            emotion:FindChild("Cost"):SetText(cost);
+            emotion:FindChild("Cost/Coin"):SetActive(true);
+        else
+            emotion:FindChild("Cost"):SetText("<color=#59bc48>"..GC.Config.Text.Free.."</color>");
+            emotion:FindChild("Cost/Coin"):SetActive(false);
+        end
+        self:AddClick(emotion,function()
+            if GC.Data.CheckEnoughScore(GC.Data.SelfChairId,GC.Data.GetMagicEmotionCost(i)) then 
+                GC.NetworkMgr.Request("Interaction",{
+                    type = i,
+                    targetChair = self.targetChairId,
+                })
+            end
+            self:ExitAction();
+        end)
+        table.insert(self.emotionList,emotion);
+    end
+end
+
+function View:EnterAction(isLeft,chairId)
+    self.targetChairId = chairId;
+    self:SetActive(true);
+    if isLeft then 
+        self.board.localScale = Vector3(1,1,1);
+        self.button.localScale = Vector3(1,1,1);
+    else
+        self.board.localScale = Vector3(-1,1,1);
+        self.button.localScale = Vector3(-1,1,1);
+    end
+end
+
+function View:ExitAction()
+    self:SetActive(false);
+end
+
+return View;

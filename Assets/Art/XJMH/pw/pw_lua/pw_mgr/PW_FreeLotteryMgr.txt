@@ -1,0 +1,124 @@
+local GC                           = require("PW_GC")
+local PW_FreeLotteryMgr         = {}
+--免费奖池系统是否开启
+PW_FreeLotteryMgr.bSystemOpen   = true
+--玩家是否开启免费奖池(0关闭 1打开)
+PW_FreeLotteryMgr.bUserOpen     = true
+--当前等级
+PW_FreeLotteryMgr.currentLevel  = 1
+PW_FreeLotteryMgr.configData    = {}
+PW_FreeLotteryMgr.scoreData     = {}
+
+PW_FreeLotteryMgr.NotifyDefine  = {
+    FreeLotteryConfig = "FreeLotteryConfig",
+    FreeLotteryUserOpen = "FreeLotteryUserOpen",
+    FreeLotteryScoreChange = "FreeLotteryScoreChange",
+    FreeLotteryViewChange = "FreeLotteryViewChange",
+    FreeLotteryDraw = "FreeLotteryDraw",
+}
+
+function PW_FreeLotteryMgr:Init()
+    local value = GC.HallLocalData.GetIntPlayerPrefs(GC.HallPlayerPrefsDefine.PWFreeLottery, 1)
+    self.bUserOpen = value == 1
+end
+
+function PW_FreeLotteryMgr:SetConfigData(data)
+    self.bSystemOpen = data.free_pool or false
+    self.configData = data.confList or {}
+end
+
+function PW_FreeLotteryMgr:UpdateUserOpenState(bOpen)
+    if self.bUserOpen ~= bOpen then
+        self.bUserOpen = bOpen
+        local value = bOpen and 1 or 0
+        GC.HallLocalData.SaveIntPlayerPrefs(GC.HallPlayerPrefsDefine.PWFreeLottery, value)
+        GC.Notification.GamePost(self.NotifyDefine.FreeLotteryUserOpen)
+    end
+end
+
+function PW_FreeLotteryMgr:UpdateScoreDataByLevel(score, level)
+    level = level or self.currentLevel
+    self.scoreData[level] = score
+    if level == self.currentLevel then
+        GC.Notification.GamePost(self.NotifyDefine.FreeLotteryScoreChange)
+    end
+end
+
+function PW_FreeLotteryMgr:GetScore(level)
+    level = level or self.currentLevel
+    return self.scoreData[level] or 0
+end
+
+function PW_FreeLotteryMgr:GetConfigData(level)
+    level = level or self.currentLevel
+    return self.configData[level] or {}
+end
+
+function PW_FreeLotteryMgr:OnUserFreePoolInfo(data)
+    if GC.Data.CheckIsSelf(data.chair_idx + 1) then
+        for _, v in pairs(data.infoList) do
+            self:UpdateScoreDataByLevel(v.score, v.level)
+        end
+    end
+    GC.Notification.GamePost(self.NotifyDefine.FreeLotteryViewChange, data)
+end
+
+function PW_FreeLotteryMgr:OnFreeLotteryDraw(data)
+    local score = self:GetScore(data.level)
+    local configData = self:GetConfigData(data.level)
+    score = score - configData.consume
+    self:UpdateScoreDataByLevel(score, data.level)
+    -- GC.Notification.GamePost(self.NotifyDefine.FreeLotteryDraw, data)
+    do
+        local oldItems = {}
+        local newItems = {}
+        for id = 1000, 1003, 1 do
+            local oldNum = GC.Data.GetMissileNum(id)
+            oldItems[id] = oldNum
+            newItems[id] = oldNum
+        end
+        if data.item.awardType >= 1000 and data.item.awardType <= 1003 then
+            newItems[data.item.awardType] = newItems[data.item.awardType] + data.item.awardNum
+        end
+        local addScore = 0
+        local addDiamond = 0
+        local addTicket = 0
+        if data.item.awardType == GC.HallClientCfg.DAIBI_ID.DAIBI_ID_GOLD then
+            addScore = data.item.awardNum
+        end
+        if data.item.awardType == GC.HallClientCfg.DAIBI_ID.DAIBI_ID_DIAMOND then
+            addDiamond = data.item.awardNum
+        end
+        if data.item.awardType == GC.HallClientCfg.DAIBI_ID.DAIBI_ID_TICKET then
+            addTicket = data.item.awardNum
+        end
+        local oldItem = ""
+        for id, num in pairs(oldItems) do
+            oldItem = oldItem .. string.format("%s_%s", id, num) .. ";"
+        end
+        oldItem = oldItem ..
+            string.format("%s_%s;%s_%s;%s_%s", GC.HallClientCfg.DAIBI_ID.DAIBI_ID_GOLD, GC.Data.ClientScore,
+                GC.HallClientCfg.DAIBI_ID.DAIBI_ID_DIAMOND, GC.HallPlayer.GetDiamond(),
+                GC.HallClientCfg.DAIBI_ID.DAIBI_ID_TICKET, GC.HallPlayer.GetTicket())
+
+        local newItem = ""
+        for id, num in pairs(newItems) do
+            newItem = newItem .. string.format("%s_%s", id, num) .. ";"
+        end
+        newItem = newItem .. string.format("%s_%s;%s_%s;%s_%s", GC.HallClientCfg.DAIBI_ID.DAIBI_ID_GOLD, addScore,
+            GC.HallClientCfg.DAIBI_ID.DAIBI_ID_DIAMOND, addDiamond, GC.HallClientCfg.DAIBI_ID.DAIBI_ID_TICKET,
+            addTicket)
+        GC.DataReport.FreeLottery({
+            RewardItem = data.item.awardType .. "_" .. data.item.awardNum,
+            OldItem = oldItem,
+            NewItem = newItem,
+            Level = data.level,
+            Consume = configData.consume,
+            LevelScore = score,
+        })
+    end
+
+    GC.ViewMgr.Open("PW_ShowLotteryView", data)
+end
+
+return PW_FreeLotteryMgr

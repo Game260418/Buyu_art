@@ -1,0 +1,155 @@
+local GC = require("PW_GC")
+
+local View = GC.ViewBase.Extend("PW_ScratchCardView")
+
+function View:OnCreate()
+	self.actionPlaying = false;
+
+	self.bg = self:FindChild("Bg");
+
+	self:InitBoard();
+		
+	GC.Data.SetCanShoot(GC.Data.SelfChairId,false);
+end
+
+function View:OnDestroy()
+	GC.Data.SetCanShoot(GC.Data.SelfChairId,true);
+	GC.Data.SetCanOpenFullScreenView(true);
+end
+
+function View:Init(data)
+	self.goldNum:GetComponent("NumberRoller").text = data.firstCard.base;
+	self.multNum:GetComponent("NumberRoller").text = data.firstCard.multiple;
+	self.multNum:SetText("x"..self.multNum.text);
+	self.cardNum = data.num;
+	self.btnExchangeAll:FindChild("CardNum"):SetText(GC.Config.Text.ScratchCardBtnAllNum..data.num);
+end
+
+function View:InitBoard()
+	self.board = self:FindChild("Board");
+	self:AddClick(self.board:FindChild("BtnBack"),function()
+		self:ExitAction();
+	end)
+
+	self.board:FindChild("Explain"):SetText(GC.Config.Text.ScratchCardExplain);
+
+	self.board:FindChild("GoldNode/Num"):SetText(GC.Config.Text.ScratchCardMaxAward);
+
+	local btnExchangeAll = self.board:FindChild("BtnExchangeAll");
+	self:AddClick(btnExchangeAll,function()
+		local canChangeNum = self.cardNum >= 50 and 50 or self.cardNum;
+		GC.ViewMgr.OpenMsgbox("PW_Common",GC.Config.Text.ScratchCardExchangeAllTip1 ..canChangeNum ..GC.Config.Text.ScratchCardExchangeAllTip2 ,function()
+			self:ExchangeCard(canChangeNum);
+		end);
+	end);
+	btnExchangeAll:FindChild("Text"):SetText(GC.Config.Text.ScratchCardBtnAll);
+	btnExchangeAll:FindChild("CardNum"):SetText(GC.Config.Text.ScratchCardBtnAllNum.."xxx");
+	self.btnExchangeAll = btnExchangeAll;
+
+	local btnExchange = self.board:FindChild("BtnExchange");
+	self:AddClick(btnExchange,function()
+		self:ExchangeCard(1);
+	end)
+	btnExchange:FindChild("Text"):SetText(GC.Config.Text.ScratchCardBtnText);
+
+	self.board:FindChild("Content/GoldArea/Text"):SetText(GC.Config.Text.ScratchCardScore);
+
+	self.board:FindChild("Content/MultArea/Text"):SetText(GC.Config.Text.ScratchCardMult);
+
+	self.goldNum = self.board:FindChild("Content/GoldArea/ScrapeBg/Num");
+
+	self.multNum = self.board:FindChild("Content/MultArea/ScrapeBg/Num");
+
+	self:InitImageCmp();
+end
+
+function View:ExchangeCard(num)
+	self:ExitAction();
+	self:DestroyImageCmp();
+	self:InitImageCmp();
+	GC.NetworkMgr.Request("UseScratchCard",{
+		num = num,
+	})
+end
+
+function View:EnterAction()
+	if self.actionPlaying then return end
+	SoundMgr:PlaySound(GC.SoundConfig.OpenView)
+
+	self:SetActive(true);
+	self.actionPlaying = true;
+
+	self.board.localScale = Vector3(0,0,0);
+	self:RunAction(self.board, {"scaleTo", 1, 1, 0.3, ease = GC.Action.EOutBack,function()
+		self.actionPlaying = false;
+	end})
+
+	self.bg:SetActive(false)
+	self:RunAction(self.bg,{
+        {"fadeToAll",0,0,onEnd = function()
+            self.bg:SetActive(true);
+        end},
+        {"fadeToAll",0.7843137,0.5};
+	})
+end
+
+function View:ExitAction()
+	if self.actionPlaying then return end
+	SoundMgr:PlaySound(GC.SoundConfig.CloseView)
+	self.actionPlaying = true;
+
+	self:RunAction(self.board, {"scaleTo", 0, 0, 0.3, ease = GC.Action.EInBack,function()
+		self:SetActive(false);
+		self.actionPlaying = false;
+	end})
+
+	self:RunAction(self.bg,{
+        {"fadeToAll",0,0.3},
+	})
+	GC.Data.SetCanShoot(GC.Data.SelfChairId,true);
+	GC.Data.SetCanOpenFullScreenView(true);
+end
+
+function View:InitImageCmp()
+	if self.goldImageComp and self.multImageComp then return end
+	self.goldFinish = false;
+	self.goldImageComp = GC.ScratchCardMgr.Create(self.board:FindChild("Content/GoldArea/ScrapeFrame"),function()
+		self.goldFinish = true;	
+		self:RunAction(self.goldNum,{
+			{"scaleTo",1.4,1.4,0.1},
+	        {"scaleTo",1,1,0.1},
+		});
+	end);
+	self.multFinish = false;
+	self.multImageComp = GC.ScratchCardMgr.Create(self.board:FindChild("Content/MultArea/ScrapeFrame"),function()
+		self.multFinish = true;
+		self:RunAction(self.multNum,{
+			{"scaleTo",1.4,1.4,0.1},
+	        {"scaleTo",1,1,0.1},
+		});
+	end);
+end
+
+function View:DestroyImageCmp()
+	self.goldFinish = false;
+	self.multFinish = false;
+	if self.goldImageComp then
+		self.goldImageComp:OnDestroy();
+		self.goldImageComp = nil;
+	end
+	if self.multImageComp then
+		self.multImageComp:OnDestroy();
+		self.multImageComp = nil;
+	end
+end
+
+function View:SetImageCmpCanTouch(flag)
+	if self.goldImageComp then 
+		self.goldImageComp:SetCanTouch(flag);
+	end
+	if self.multImageComp then 
+		self.multImageComp:SetCanTouch(flag);
+	end
+end
+
+return View

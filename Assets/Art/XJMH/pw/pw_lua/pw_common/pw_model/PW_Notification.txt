@@ -1,0 +1,44 @@
+local M = {};
+local GC = require("PW_GC")
+local GameList = {};
+----------------游戏内部消息传递---------------
+
+function M.GameRegister(obj, name, func)
+	GameList[name] = GameList[name] or {};
+	GameList[name][obj] = func;
+end
+
+function M.GameUnregister(obj, name)
+	if not GameList[name] then
+		GC.HallUtils.LogWarn("GameUnregister消息 name:" .. name .. "的监听从未建立过");
+		return
+	end
+	GameList[name][obj] = nil;
+end
+
+function M.GameUnregisterAll(obj)
+	for name, list in pairs(GameList) do 
+		for _obj, _ in pairs(list) do 
+			if _obj == obj then
+				GameList[name][_obj] = nil;
+			end
+		end
+	end
+end
+
+function M.GamePost(name,...)
+	if not GameList[name] then
+		GC.HallUtils.LogWarn("GamePost消息 name:" .. name .. "的监听从未建立过");
+		return
+	end
+	for obj, func in pairs(GameList[name]) do
+		func(obj, ...);
+	end
+end
+
+function M.UnregisterAll(obj)
+	M.GameUnregisterAll(obj);
+end
+----------------游戏内部消息传递---------------
+
+return M

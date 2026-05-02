@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 182_yun
+  m_Shader: {fileID: 4800000, guid: 1dfdab9e62136a0498ef1adb54305d30, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _RIM_ON
+  m_InvalidKeywords:
+  - _USEUNITYINDIRSPECULAR_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _DissolveTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _IndirCubeMap:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTex:
+        m_Texture: {fileID: 2800000, guid: 1a2b5225bbd44934b97900b356145ae3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MetalSmoothTex:
+        m_Texture: {fileID: 2800000, guid: 132a2508e94c71e448b57ebd2035230e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _NormalTex:
+        m_Texture: {fileID: 2800000, guid: 26da6adac4f914a498ac2536a00b65d3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _AlphaClip: 0
+      _Brightness: 1
+      _CLIP_HIDE: 0
+      _COLORADJUST: 0
+      _Contrast: 1
+      _DISSOLVE_ON: 0
+      _DissAmount: 0
+      _DissolveSpread: 0.11
+      _EMISSCOLOR_ON: 0
+      _EdgeIntensity: 10
+      _EdgeWidth: 0.5
+      _EmissionExposure: 0
+      _IBLToneMapping: 0
+      _IndirIntensity: 0
+      _MetalnessAdd: -0.2
+      _OcclusionAdd: -0.5
+      _RIM_ON: 1
+      _RimHardness: 7
+      _RimRange: 0.7
+      _RotateAngle: -248.99
+      _RoughnessAdd: 0.5
+      _SHExposure: 0.5
+      _Saturation1: 1
+      _ShadowDarkness: 0.08
+      _SkinSSSTransmission: 1
+      _SpecularMetal: 0
+      _SpecularNonMetal: 0.1
+      _UseIndirSpecular: 0
+    m_Colors:
+      _EdgeColor: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 0}
+      _EmissionCol: {r: 0.17858225, g: 2.883133, b: 5.4084883, a: 0}
+      _IndirColor: {r: 0.9009434, g: 0.9669812, b: 1, a: 1}
+      _OverlayColor: {r: 0, g: 0, b: 0, a: 0}
+      _RimColor: {r: 0.036991455, g: 1.0832921, b: 2.6140676, a: 0}
+      _RimViewDirOffsetXYZ: {r: 0, g: 0.3, b: -0.13, a: 0}
+      _ShadowCol: {r: 0, g: 0, b: 0, a: 0}
+      _SkinSSSScatterColor: {r: 0.13536847, g: 0.4524101, b: 0.735849, a: 1}
+      _SpecularColor: {r: 0.8862745, g: 0.8862745, b: 0.8862745, a: 0}
+      _TintColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []

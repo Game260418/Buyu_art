@@ -1,0 +1,172 @@
+--轮盘武器: 镭射激光
+local GC = require("PW_GC")
+local Laser = {};
+
+function Laser.New()
+    local t = {};
+    setmetatable(t, {
+        __index = Laser;
+    })
+    return t;
+end
+
+function Laser:Init(name, parent, path)
+    self.name = name;
+    self.cam = GC.GameMgr.GetGameCam();
+
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:SetActive(false);
+    self.bulletAnimator = self.bullet:GetComponent("Animator");
+
+    self.collider = GetTransform(self.bullet, "Collider")
+    self.boxCollider = self.collider:GetComponent("BoxCollider2D");
+    self.collider:SetActive(false);
+    self.activeCollider = false;
+    self.collider.gameObject:GetComponent("CollisionTriggerUtility").onTriggerEnter2D = function(_, other)
+        if not self.activeCollider then return end
+        self:Collider(tonumber(other.transform.parent.name))
+    end
+    self.collider.gameObject:GetComponent("CollisionTriggerUtility").onTriggerStay2D = function(_, other)
+        if not self.activeCollider then return end
+        self:Collider(tonumber(other.transform.parent.name))
+    end
+end
+
+function Laser:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function Laser:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.bulletType = data.bulletType;
+    self.sourceUID = data.sourceUID;
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+    self.bulletAngles = data.angles;
+    self.batteryPos = data.batteryPos;
+    self.shootPos = data.pos;
+    self.delayColliderTime = 0.3;
+    self.attackDelay = 0.1;
+    self.liveTime = 0;
+    self.boxCollider.size = Vector2(2, 7);
+    self.actionKey = {};
+    --碰撞过的飞机列表
+    self.colliderPlaneList = {};
+    self.collider:SetActive(true);
+    if self.isSelf then 
+        self.contortLaser = SoundMgr:PlayLoopSound(GC.SoundConfig.ContinuousLaser);
+    end
+
+    self.updateKey = GC.Extend.StartTimer(function()
+		self:Update();
+    end);
+    self:SetPosition(self.shootPos);
+    self.angles = Vector3(0, 0, self.bulletAngles);
+    self.bullet.eulerAngles = self.angles;
+    self.bullet:SetActive(true);
+    self.bulletAnimator:SetBool("shootEnd", false);
+end
+
+function Laser:SetPosition(pos)
+    self.pos = Vector3(pos.x, pos.y, 0);
+	self.bullet.position = self.pos; 
+end
+
+function Laser:Update()
+    local dt = Time.deltaTime;
+    if self.colliderPlaneList then
+        for i, v in pairs(self.colliderPlaneList) do
+            v = v - 0.02;
+            self.colliderPlaneList[i] = v;
+        end
+    end
+    self.delayColliderTime = self.delayColliderTime - dt;
+    self.liveTime = self.liveTime + dt;
+    if self.liveTime > 1 then
+        self.activeCollider = true;
+    elseif self.liveTime > 2 then
+        self.boxCollider.size = Vector2(2.2, 7);
+    end
+end
+
+function Laser:Collider(id)
+    if self.delayColliderTime >= 0 then return end
+    if self.colliderPlaneList[id] then
+        if self.colliderPlaneList[id] > 0 then
+            return;
+        else
+            self.colliderPlaneList[id] = self.attackDelay;
+        end
+    else
+        self.colliderPlaneList[id] = self.attackDelay;
+    end
+
+    GC.EnemyMgr.OnHit(id);
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Hit_Prop2", self.chairId, {
+        pos = GC.EnemyMgr.GetEnemyPos(id),
+        time = 1,
+    })
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function Laser:SendHitMsg(id)
+    -- local fishs = GC.EnemyMgr.GetInScreenEnemy()
+    local fishs = {id};
+    GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, 0, fishs)
+end
+
+-- function Laser:SendHitMsgList(id)
+--     print("---Laser---length:"..#self.colliderList);
+--     if (#self.colliderList) > 0 then
+--         print(self.colliderList[1]);
+--         GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, 0, self.colliderList);
+--         self.colliderList = {};
+--     end
+-- end
+
+function Laser:Disappear(fun)
+    self.bulletAnimator:SetBool("shootEnd", true);
+    self.activeCollider = false;
+    self.collider:SetActive(false);
+    for i, v in pairs(self.colliderPlaneList) do
+        self.colliderPlaneList[i] = nil;
+    end
+    self.colliderPlaneList = nil;
+    if self.isSelf then 
+        if self.contortLaser ~= nil then 
+            SoundMgr:StopLoopSound(self.contortLaser)
+        end
+    end
+    local key = GC.Extend.RunAction(self.bullet, {
+        {"delay", 1, onEnd = function()
+            fun();
+            GC.BulletMgr.DestroyBullet(self.chairId, self.id);
+        end},
+    })
+    table.insert(self.actionKey, key);
+end
+
+function Laser:OnDestroy()
+    for _, v in ipairs(self.actionKey) do   
+        GC.Extend.StopAction(v);
+    end
+    if self.contortLaser ~= nil then
+        SoundMgr:StopLoopSound(self.contortLaser)
+        self.contortLaser = nil;
+    end
+    self.actionKey = nil;
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+    if self.colliderPlaneList then
+        for i, v in pairs(self.colliderPlaneList) do
+            self.colliderPlaneList[i] = nil;
+        end
+        self.colliderPlaneList = nil;
+    end
+    self.bullet:SetActive(false);
+end
+
+return Laser;

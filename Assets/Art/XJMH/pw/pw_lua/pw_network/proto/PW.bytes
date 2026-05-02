@@ -1,0 +1,747 @@
+
+åƒ
+PW.protomessage".
+ReadyReq"
+OpenFreePool (ROpenFreePool"o
+	ReadyResp3
+
+playerList (2.message.PlayerInfoR
+playerList-
+roomInfo (2.message.RoomInfoRroomInfo"Î
+
+PlayerInfo
+ratio (Rratio
+planeID (RplaneID
+score (Rscore
+chair (Rchair
+
+playerName (	R
+playerName
+playerID (RplayerID
+vip (Rvip0
+	stateInfo (2.message.StateInfoR	stateInfo$
+memberSeconds	 (RmemberSeconds"
+lastVipLevel
+ (RlastVipLevel&
+scratchCardNum (RscratchCardNum6
+missileList (2.message.MissileInfoRmissileList0
+	piggyInfo (2.message.PiggyInfoR	piggyInfo<
+WeaponPieceInfo (2.message.PieceInfoRWeaponPieceInfo"
+OpenFreePool (ROpenFreePool&
+prepareLottery (RprepareLottery"
+	StateInfo
+isBack (RisBack-
+buffList (2.message.BuffInfoRbuffList<
+blackHoleList (2.message.BlackHoleInfoRblackHoleList-
+formInfo (2.message.FormInfoRformInfo-
+lockInfo (2.message.LockInfoRlockInfo3
+
+weaponInfo (2.message.WeaponInfoR
+weaponInfo
+	extra_mul (RextraMul*
+gunInfo (2.message.GunInfoRgunInfo3
+
+settleList	 (2.message.SettleInfoR
+settleList;
+propWeaponInfo
+ (2.message.WeaponInfoRpropWeaponInfo0
+	flameinfo (2.message.FLAMEINFOR	flameinfo"~
+
+SettleInfo
+	originUID (R	originUID
+
+bulletType (R
+bulletType
+reward (Rreward
+weaponID (RweaponID"Ô
+BuffInfo
+buffUID (RbuffUID
+num (Rnum
+ratio (Rratio
+isCrit (RisCrit
+compose (Rcompose
+desc (	Rdesc"
+speedUpRatio (RspeedUpRatio
+	originUID (R	originUID"Á
+BlackHoleInfo
+uid (Ruid
+num (Rnum
+ratio (Rratio
+pos (2.message.PosRpos
+isCrit (RisCrit 
+monsterList (RmonsterList
+	originUID (R	originUID">
+FormInfo
+form (Rform
+pos (2.message.PosRpos"J
+LockInfo
+lockUID (RlockUID$
+colliderIndex (RcolliderIndex"†
+
+WeaponInfo
+weaponID (RweaponID
+	sourceUID (R	sourceUID
+	originUID (R	originUID
+ratio (Rratio
+num (Rnum
+
+weaponName (	R
+weaponName 
+weaponRatio (RweaponRatio6
+weaponState (2.message.WeaponStateRweaponState"!
+Pos
+x (Rx
+y (Ry"/
+MissileInfo
+id (Rid
+num (Rnum"½
+	PiggyInfo
+status (Rstatus 
+rewardValue (RrewardValue,
+accumulatingValue (RaccumulatingValue
+
+settleTime (	R
+settleTime(
+settleThreshold (RsettleThreshold"¸
+	PieceInfo5
+	arenaInfo (2.message.ArenaPieceInfoR	arenaInfo*
+totalGoldBuyTime (RtotalGoldBuyTime,
+remainGoldBuyTime (RremainGoldBuyTime
+needGold (RneedGold"@
+ArenaWeaponMul
+ratio1 (Rratio1
+ratio2 (Rratio2"³
+ArenaPieceInfo
+arenaID (RarenaID
+	havePiece (R	havePiece
+	needPiece (R	needPiece
+ratio (Rratio5
+	weaponMul (2.message.ArenaWeaponMulR	weaponMul"å
+RoomInfo0
+	planeList (2.message.PlaneInfoR	planeList,
+scratchCardEnable (RscratchCardEnableB
+InteractionList (2.message.InteractionItemRInteractionList.
+personalPoolEnable (RpersonalPoolEnable,
+rewardMonsterList (RrewardMonsterList8
+interactionNeedVipLevel (RinteractionNeedVipLevel(
+piggyBankEnable (RpiggyBankEnable!
+torpedo_flag (RtorpedoFlag3
+confList	 (2.message.FreePoolConfigRconfList
+	free_pool
+ (RfreePool"s
+	PlaneInfo
+planeID (RplaneID
+isVip (RisVip
+vipLevel (RvipLevel
+isMember (RisMember"5
+InteractionItem
+ID (RID
+cost (Rcost"â
+HitReq
+
+monsterUID (R
+monsterUID
+ratio (Rratio
+
+bulletType (R
+bulletType
+	sourceUID (R	sourceUID
+
+generation (R
+generation'
+screen_monsters (RscreenMonsters
+	extra_mul (RextraMul"ˆ
+DropBuff
+buffUID (RbuffUID
+num (Rnum
+compose (Rcompose
+desc (	Rdesc"
+speedUpRatio (RspeedUpRatio"Ë
+TriggerBullet
+
+bulletType (R
+bulletType
+subType (RsubType
+num (Rnum
+params (Rparams
+params2 (Rparams2
+	sourceUID (R	sourceUID
+
+generation (R
+generation"9
+Poker
+value (Rvalue
+multiple (Rmultiple"…
+	DropPoker,
+	pokerList (2.message.PokerR	pokerList
+dice (Rdice
+kind (Rkind"
+kindMultiple (RkindMultiple"Š
+Roulette
+
+outerIndex (R
+outerIndex
+
+innerIndex (R
+innerIndex
+
+outerRound (R
+outerRound
+
+innerRound (R
+innerRound"s
+FakeTresureInfo
+type (Rtype
+
+rewardType (R
+rewardType
+rewardID (RrewardID
+num (Rnum"Þ
+TreasureInfo
+showType (RshowType
+type (Rtype
+
+rewardType (R
+rewardType
+rewardID (RrewardID
+num (Rnum
+fakeType (RfakeType4
+fakeInfo (2.message.FakeTresureInfoRfakeInfo"e
+	FLAMEINFO
+	originUID (R	originUID
+ratio (Rratio$
+sourceUIDList (RsourceUIDList"Ø
+HitResp
+
+isCaptured (R
+isCaptured
+chair (Rchair
+
+monsterUID (R
+monsterUID
+ratio (Rratio
+
+bulletType (R
+bulletType
+earn (Rearn
+score (Rscore
+	baseValue (R	baseValue"
+multipleList	 (RmultipleList5
+dropBuffList
+ (2.message.DropBuffRdropBuffList<
+triggerBullet (2.message.TriggerBulletRtriggerBullet0
+	dropPoker (2.message.DropPokerR	dropPoker-
+roulette (2.message.RouletteRroulette
+stage (Rstage
+dropCard (RdropCard
+	originUID (R	originUID9
+treasureList (2.message.TreasureInfoRtreasureList*
+gunInfo (2.message.GunInfoRgunInfo
+weaponID (RweaponID3
+
+weaponInfo (2.message.WeaponInfoR
+weaponInfoE
+fortuneWheelList (2.message.FortuneWheelInfoRfortuneWheelList0
+	flameInfo (2.message.FLAMEINFOR	flameInfo"h
+FortuneWheelInfo
+stage (Rstage
+ratio (Rratio
+next (Rnext
+color (Rcolor"
+SyncConfigsReq"O
+SyncConfigsResp<
+fortuneConfig (2.message.FortuneConfigRfortuneConfig"V
+FortuneConfigE
+fortuneWheelInfo (2.message.FortuneWheelInfoRfortuneWheelInfo"m
+GunInfo
+	sourceUID (R	sourceUID
+	originUID (R	originUID
+ratio (Rratio
+num (Rnum"ª
+ShotReq
+angle (Rangle
+ratio (Rratio
+
+bulletType (R
+bulletType
+scatter (Rscatter
+	sourceUID (R	sourceUID
+	extra_mul (RextraMul"†
+ShotResp
+chair (Rchair
+angle (Rangle
+score (Rscore
+
+bulletType (R
+bulletType
+scatter (Rscatter"O
+MonsterInfo 
+monsterType (RmonsterType
+
+monsterUID (R
+monsterUID"f
+MonsterSpawnResp
+configID (	RconfigID6
+monsterList (2.message.MonsterInfoRmonsterList"3
+MonsterDestoryReq
+
+monsterUID (R
+monsterUID"(
+MonsterDestoryResp
+form (Rform"O
+LockReq
+
+monsterUID (R
+monsterUID$
+colliderIndex (RcolliderIndex"f
+LockResp
+chair (Rchair
+
+monsterUID (R
+monsterUID$
+colliderIndex (RcolliderIndex""
+TransformReq
+form (Rform"9
+TransformResp
+chair (Rchair
+form (Rform"1
+PlanePosSyncReq
+pos (2.message.PosRpos"H
+PlanePosSyncResp
+chair (Rchair
+pos (2.message.PosRpos"V
+StateEndResp
+chair (Rchair
+type (Rtype
+	sourceUID (R	sourceUID")
+ModRatioReq
+modLevel (RmodLevel":
+ModRatioResp
+chair (Rchair
+ratio (Rratio"I
+GainNotifyReq
+source (Rsource 
+clientMoney (RclientMoney"n
+GainNotifyResp
+source (Rsource
+curMoney (RcurMoney
+gain (Rgain
+chair (Rchair"g
+GainSettleResp
+chair (Rchair
+	originUID (R	originUID!
+return_score (RreturnScore"'
+SetPlaneReq
+planeID (RplaneID">
+SetPlaneResp
+chair (Rchair
+planeID (RplaneID"
+SwitchBackGroundReq",
+SwitchBackGroundResp
+chair (Rchair"ó
+MonsterPath.
+monster (2.message.MonsterInfoRmonster
+configID (	RconfigID
+	stepIndex (R	stepIndex
+	roadIndex (R	roadIndex
+moveT (RmoveT
+dotIndex (RdotIndex
+delay (Rdelay
+stage (Rstage"T
+SyncMonsterInfoReq>
+createdPathList (2.message.MonsterPathRcreatedPathList"=
+ScratchInfo
+base (Rbase
+multiple (Rmultiple"
+ScratchCardListReq"[
+ScratchCardListResp
+num (Rnum2
+	firstCard (2.message.ScratchInfoR	firstCard"%
+UseScratchCardReq
+num (Rnum"\
+UseScratchCardResp
+chair (Rchair0
+cardList (2.message.ScratchInfoRcardList"0
+ExplodeSettleReq
+	sourceUID (R	sourceUID"}
+ExplodeSettleResp
+chair (Rchair
+	sourceUID (R	sourceUID
+	originUID (R	originUID
+remain (Rremain"T
+FallIntoBlackHoleReq
+
+monsterUID (R
+monsterUID
+	sourceUID (R	sourceUID"k
+FallIntoBlackHoleResp
+chair (Rchair
+
+monsterUID (R
+monsterUID
+	sourceUID (R	sourceUID"S
+SyncBlackHolePosReq
+	sourceUID (R	sourceUID
+pos (2.message.PosRpos"j
+SyncBlackHolePosResp
+chair (Rchair
+	sourceUID (R	sourceUID
+pos (2.message.PosRpos"F
+InteractionReq 
+targetChair (RtargetChair
+type (Rtype"¡
+InteractionResp 
+targetChair (RtargetChair 
+sourceChair (RsourceChair
+type (Rtype
+cooldown (Rcooldown
+curMoney (RcurMoney"_
+	PreHitReq
+ratio (Rratio
+
+bulletType (R
+bulletType
+	sourceUID (R	sourceUID"V
+
+PreHitResp
+	weaponUID (R	weaponUID*
+hitMode (2.message.HitModeRhitMode"G
+HitMode
+hitType (RhitType"
+hitDirection (RhitDirection"ƒ
+WeaponState
+step (Rstep(
+position (2.message.PosRposition
+duration (Rduration
+moveMode (RmoveMode" 
+SyncWeaponStateReq
+weaponId (RweaponId
+chairId (RchairId
+	weaponUID (R	weaponUID6
+weaponState (2.message.WeaponStateRweaponState"ý
+	Animation 
+animationID (RanimationID"
+animationMsg (	RanimationMsg
+chair (Rchair
+
+monsterUID (R
+monsterUID
+
+bulletType (R
+bulletType
+earn (Rearn
+	originUID (R	originUID"
+multipleList (RmultipleList"d
+SyncAnimationReq0
+	animation (2.message.AnimationR	animation
+
+isComplete (R
+isComplete"e
+SyncAnimationResp0
+	animation (2.message.AnimationR	animation
+
+isComplete (R
+isComplete"U
+UseMissileReq
+id (Rid
+
+fishIdList (R
+fishIdList
+range (Rrange"ö
+UseMissileResp
+chair (Rchair
+id (Rid
+reward (Rreward
+	remainNum (R	remainNum
+curMoney (RcurMoney
+err (Rerr
+ratio (Rratio
+
+fishIdList (R
+fishIdList$
+fishScoreList	 (RfishScoreList"2
+SetPersonalPoolEnableReq
+enable (Renable"3
+SetPersonalPoolEnableResp
+enable (Renable"-
+PersonalPoolInfoReq
+isOpen (RisOpen"z
+PersonalPoolReward
+type (Rtype
+id (Rid
+num (Rnum
+clientID (	RclientID
+name (	Rname"
+DrawPersonalPoolReq"¤
+DrawPersonalPoolResp3
+reward (2.message.PersonalPoolRewardRreward;
+
+missReward (2.message.PersonalPoolRewardR
+missReward
+curMoney (RcurMoney"¬
+PersonalPoolChangeNotifyResp
+enable (Renable
+curValue (RcurValue
+curLevel (RcurLevel
+maxValue (RmaxValue 
+targetValue (RtargetValue"
+PlayerInfoChangeNotifyReq"B
+PlayerInfoChangeNotifyResp$
+memberSeconds (RmemberSeconds"b
+ClientEventReq
+type (Rtype
+isOpen (RisOpen
+num (Rnum
+json (	Rjson"
+ClientEventResp"*
+PiggyBankInfoReq
+isOpen (RisOpen"s
+PiggyBankInfoResp
+chair (Rchair
+isOpen (RisOpen0
+	piggyInfo (2.message.PiggyInfoR	piggyInfo"5
+PiggyReward
+id (Rid
+reward (Rreward"
+OpenPiggyBankReq"{
+OpenPiggyBankResp
+chair (Rchair4
+
+rewardList (2.message.PiggyRewardR
+rewardList
+curMoney (RcurMoney"
+PiggyBankOpenFinishReq"/
+PiggyBankOpenFinishResp
+chair (Rchair"
+PiggyBankChangeNotifyReq"M
+PiggyBankChangeNotifyResp0
+	piggyInfo (2.message.PiggyInfoR	piggyInfo">
+WeaponConfig
+weaponID (RweaponID
+name (	Rname"4
+WeaponPieceInfoReq
+
+isBrowsing (R
+isBrowsing"´
+WeaponPieceInfoResp
+
+isBrowsing (R
+isBrowsing
+chair (Rchair0
+	PieceInfo (2.message.PieceInfoR	PieceInfo5
+
+configList (2.message.WeaponConfigR
+configList"
+BuyWeaponReq"º
+BuyWeaponResp
+chair (Rchair
+weaponID (RweaponID3
+
+weaponInfo (2.message.WeaponInfoR
+weaponInfo0
+	PieceInfo (2.message.PieceInfoR	PieceInfo
+err (Rerr"´
+
+EarnRecord
+playerID (RplayerID
+nick (	Rnick
+icon (	Ricon
+vipLevel (RvipLevel
+
+weaponName (	R
+weaponName
+time (Rtime
+earn (Rearn")
+WeaponEarnRecordReq
+page (Rpage"_
+WeaponEarnRecordResp
+page (Rpage3
+
+recordList (2.message.EarnRecordR
+recordList"3
+StateForceSettleReq
+	sourceUID (R	sourceUID"€
+StateForceSettleResp
+	sourceUID (R	sourceUID
+chair (Rchair
+	originUID (R	originUID
+remain (Rremain"
+AddMissedBulletReq"
+AddMissedBulletResp
+chair (Rchair
+
+bulletType (R
+bulletType
+	sourceUID (R	sourceUID
+addNum (RaddNum"¡
+UpdateBulletDataReq
+angle (Rangle
+
+bulletType (R
+bulletType
+	sourceUID (R	sourceUID
+confID (RconfID
+
+isShooting (R
+isShooting"¸
+UpdateBulletDataResp
+chair (Rchair
+angle (Rangle
+
+bulletType (R
+bulletType
+	sourceUID (R	sourceUID
+confID (RconfID
+
+isShooting (R
+isShooting"Š
+GiftInfo
+giftId (RgiftId
+canBuy (RcanBuy
+name (	Rname
+costNum (RcostNum 
+additionNum (RadditionNum"
+MatchGiftInfoReq"D
+MatchGiftInfoResp/
+	giftInfos (2.message.GiftInfoR	giftInfos")
+BuyMatchGiftReq
+giftId (RgiftId"`
+BuyMatchGiftResp
+giftId (RgiftId
+name (	Rname 
+additionNum (RadditionNum"=
+MATCHIDENTIFY,
+match (2.message.MATCHIDENTIFYRmatch"
+MatchResultReq"
+MatchResultResp"
+GetMatchRewardReq"
+UpdateIconReq"
+UseMissileBatchReq"·
+UseMissileBatchResp
+chair (Rchair 
+totalReward (RtotalReward
+curMoney (RcurMoney:
+remainMissile (2.message.MissileInfoRremainMissile
+err (Rerr"
+PhoneBillRewardNotifyReq"
+PhoneBillRewardListReq"
+GetPhoneBillRewardReq"G
+BuffFinishReq
+	originUID (R	originUID
+buffUID (RbuffUID"^
+BuffFinishResp
+	originUID (R	originUID
+buffUID (RbuffUID
+chair (Rchair"-
+ExtraMulReqMsg
+	extra_mul (RextraMul"Y
+ExtraMulRspMsg
+result (Rresult
+desc (	Rdesc
+	extra_mul (RextraMul"J
+ExtraMulNtfMsg
+	chair_idx (RchairIdx
+	extra_mul (RextraMul"M
+FreePoolAwardItem
+	awardType (R	awardType
+awardNum (RawardNum"z
+FreePoolConfig
+consume (Rconsume8
+	awardList (2.message.FreePoolAwardItemR	awardList
+level (Rlevel"5
+FreePoolOpenReq"
+OpenFreePool (ROpenFreePool"S
+FreePoolOpenResp
+	chair_idx (RchairIdx"
+OpenFreePool (ROpenFreePool">
+FreePoolInfoItem
+level (Rlevel
+score (Rscore"=
+UserFreePoolInfoReq&
+prepareLottery (RprepareLottery"’
+UserFreePoolInfoResp5
+infoList (2.message.FreePoolInfoItemRinfoList&
+prepareLottery (RprepareLottery
+	chair_idx (RchairIdx"*
+FreePoolLotteryReq
+level (Rlevel"Š
+FreePoolLotteryResp
+level (Rlevel.
+item (2.message.FreePoolAwardItemRitem
+err (Rerr
+	chair_idx (RchairIdx"J
+FreePoolScoreSyncResp
+	chair_idx (RchairIdx
+score (Rscore*«	
+GameCommand
+Null 	
+Login
+
+Logout	
+Ready
+MonsterSpawn
+Shot
+Hit
+MonsterDestory
+Lock
+	Transform	
+PlanePosSync
+
+StateEnd
+ModRatio
+
+GainNotify
+
+GainSettle
+SetPlane
+UserEnterNotify
+SwitchBackGround
+SyncMonsterInfo
+ScratchCardList
+UseScratchCard
+ExplodeSettle
+FallIntoBlackHole
+SyncBlackHolePos
+Interaction
+
+UseMissile
+SetPersonalPoolEnable
+PersonalPoolInfo
+DrawPersonalPool
+PersonalPoolChangeNotify
+PlayerInfoChangeNotify
+ClientEvent
+PiggyBankInfo 
+OpenPiggyBank!
+PiggyBankOpenFinish"
+PiggyBankChangeNotify#
+WeaponPieceInfo$
+	BuyWeapon%
+WeaponEarnRecord&
+StateForceSettle'
+AddMissedBullet(
+UpdateBulletData)
+MatchGiftInfo*
+BuyMatchGift+
+MatchResult,
+GetMatchReward-
+
+UpdateIcon.
+UseMissileBatch/
+PhoneBillRewardNotify0
+PhoneBillRewardList1
+GetPhoneBillReward2
+
+BuffFinish3
+ExtraMulReq4
+ExtraMulRsp5
+ExtraMulNtf6
+FreePoolInfo7
+FreePoolLottery8
+FreePoolOpen9
+FreePoolScoreSync:
+
+PreHit;
+SyncWeaponState<
+SyncConfigs=
+SyncAnimation>bproto3

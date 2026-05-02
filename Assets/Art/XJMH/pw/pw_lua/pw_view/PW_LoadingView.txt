@@ -1,0 +1,101 @@
+local GC = require("PW_GC")
+local PW_LoadingView = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_LoadingView.prefab", "PW_LoadingView")
+
+function PW_LoadingView:OnCreate()
+    self:InitEvent()
+    self:InitData()
+    self:InitUI()
+    self:InitView()
+end
+
+function PW_LoadingView:InitData()
+    self.t = 0;
+end
+
+function PW_LoadingView:InitUI()
+    self.mSliderLoad = GetTransform(self.transform, "mSliderLoad"):GetComponent("Slider");
+    self.mTextPercent = GetTransform(self.mSliderLoad, "mTextPercent");
+    self.mTextTip = GetTransform(self.mSliderLoad, "mTextTip");
+
+    local mBtnBg = GetTransform(self.transform, "mBtnBg");
+    self:AddClick(mBtnBg, function()  
+        self.mTextTip:SetText(GC.Config.Text["LoadingTip" .. math.random(1, 15)]);
+    end)
+
+end
+
+function PW_LoadingView:InitView()
+    self.mTextTip:SetText(GC.Config.Text["LoadingTip" .. math.random(1, 15)]);
+
+    self.mSliderLoad.value = 0
+    self.updateKey = self:StartTimer(function() 
+        self:Process() 
+    end);
+
+    self:EnterGame();
+end
+
+function PW_LoadingView:InitEvent()
+    GC.Notification.GameRegister(self,"SocketError", function(_, msg)
+        GC.ViewMgr.CloseAllMsgbox();
+        --服务器异常断开
+        GC.ViewMgr.OpenMsgbox("PW_Common",msg,function()
+            GC.Notification.GamePost("BackToHall");
+        end,function()
+            GC.Notification.GamePost("BackToHall");
+        end);
+    end);
+end
+
+function PW_LoadingView:UnregisterEvent()
+    GC.Notification.UnregisterAll(self);
+end
+
+function PW_LoadingView:EnterGame()
+    GC.Data.EnterGame();
+    GC.BgMgr.EnterGame();
+    GC.BatteryMgr.EnterGame();
+    GC.EnemyMgr.Preload();
+    GC.EnemyMgr.EnterGame();
+    GC.BulletMgr.Preload();
+    GC.BulletMgr.EnterGame();
+    GC.EffectMgr.Preload();
+    GC.EffectMgr.EnterGame();
+    GC.GoldColumnMgr.Preload();
+    GC.GoldColumnMgr.EnterGame();
+    GC.PropsMgr.Preload();
+    GC.PropsMgr.EnterGame();
+end
+
+function PW_LoadingView:OnDestroy()
+    self:UnregisterEvent();
+end
+
+function PW_LoadingView:Process()
+    self.t = self.t + 0.02;
+
+    if self.t >= 1 then 
+        self.t = 1;
+    end
+
+    self.mSliderLoad.value = self.t;
+    self.mTextPercent:SetText(GC.Config.Text.LoadingPercent .. (self.t * 100) .. "%...");
+    if self.mSliderLoad.value == 1 and GC.EnemyMgr.IsPreloadFinish() and GC.BulletMgr.IsPreloadFinish() and GC.EffectMgr.IsPreloadFinish() then
+        GC.BgMgr.CreateBg(GC.Data.BgIndex);   
+        GC.GameMgr.OpenShakePhone(GC.HallLocalData.GetIntPlayerPrefs("PW_OpenShake") and tonumber(GC.HallLocalData.GetIntPlayerPrefs("PW_OpenShake")) == 1 or true);
+
+        self:StopTimer(self.updateKey);
+        self.updateKey = self:StartTimer(function() 
+            if GC.NetworkManager.IsConnect() then 
+                GC.ViewMgr.Replace("PW_GameView");
+            else
+                if not GC.BforceDisconnected then
+                    GC.HallViewMgr.ShowTip("网络连接已断开");
+                    GC.ViewMgr.Replace("PW_SelectArenaView", nil);
+                end
+            end
+        end, 0.1, 1);      
+    end
+end
+
+return PW_LoadingView;

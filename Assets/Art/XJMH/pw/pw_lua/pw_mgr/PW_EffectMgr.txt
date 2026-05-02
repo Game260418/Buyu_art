@@ -1,0 +1,983 @@
+local GC = require("PW_GC")
+local PW_EffectMgr = {};
+
+local EffectList;
+local EffectId;
+local EffectPool;
+local PreloadIndex;
+local PreloadFinish;
+local PreloadUpdateKey;
+
+local PreloadList = {
+    {type = "LockEffect", prefab = "PW_Effect_LockSelf", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_LockSelf.prefab"},
+    {type = "LockEffect", prefab = "PW_Effect_LockOther", num = 2, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_LockOther.prefab"},
+
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_1", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_1.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_2", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_2.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_3", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_3.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_4", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_4.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Split", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Split.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Crit", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Crit.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Speedup", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Speedup.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Light", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Light.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_SplitAndLight", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_SplitAndLight.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Link", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Link.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Explosion", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Explosion.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Prop1", num = 5, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Prop1.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Prop2", num = 5, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Prop2.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Prop4", num = 5, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Prop4.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_BallDie", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_BallDie.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Prop5", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Prop5.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Hit_Prop6", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Hit_Prop6.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Trigger_Light", num = 5, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Trigger_Light.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Trigger_Split", num = 5, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Trigger_Split.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Explosion_1", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_1.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Explosion_2", num = 5, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_2.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Explosion_3", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_3.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Explosion_Dragon", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_Dragon.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Explosion_Coin_2", num = 5, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_Coin_2.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Explosion_Coin_3", num = 5, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_Coin_3.prefab"},
+
+    -- 短暂的特效 位置、删除时间和回调接口
+    {type = "MonentaryEffect", prefab = "PW_Effect_Explosion_Scorpion", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_Scorpion.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Scorpion_Out", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Scorpion_Out.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Scorpion_Born", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Scorpion_Born.prefab"},
+    {type = "MonentaryEffect", prefab = "PW_Effect_Scorpion_Attack", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Scorpion_Attack.prefab"},
+    {type = "RocketExplosionEffect", prefab = "PW_Effect_Explosion_Rocket", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_Rocket.prefab"},
+    {type = "RocketExplosionEffect_Batch", prefab = "PW_Effect_Explosion_Rocket_Batch", num = 1, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Explosion_Rocket_Batch.prefab"},
+    {type = "FlyCoinEffect", prefab = "PW_Effect_CoinSelf", num = 20, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_CoinSelf.prefab"},
+    {type = "FlyCoinEffect", prefab = "PW_Effect_CoinOther", num = 20, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_CoinOther.prefab"},
+    {type = "FreeDropItemEffect", prefab = "PW_Effect_FreeDropItem", num = 3, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FreeDropItem.prefab"},
+    {type = "FreeGushItemEffect", prefab = "PW_Effect_FreeDropItem", num = 9, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FreeDropItem.prefab"},
+    {type = "HoleLinkEffect", prefab = "PW_Effect_HoleLink", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_HoleLink.prefab"},
+    {type = "HoleLinkEffect", prefab = "PW_Effect_HoleLink_Crit", num = 10, path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_HoleLink_Crit.prefab"},
+    {type = "FreeDropCardEffect", prefab = "PW_Effect_FreeDropChip", num = 11, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FreeDropChip.prefab"},
+
+    --十连抽特效
+    {type = "DropTenCardEffect", prefab = "PW_Effect_DropTenChip", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_DropTenChip.prefab"},
+    {type = "FreeItemEffect", prefab = "PW_Effect_FreeItem", num = 5, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FreeItem.prefab"},
+    {type = "TextEffect", prefab = "PW_Effect_Text_Self", num = 20, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_Text_Self.prefab"},
+    {type = "TextEffect", prefab = "PW_Effect_Text_Other", num = 30, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_Text_Other.prefab"}, 
+    {type = "NormalEffect", prefab = "PW_Effect_FullScreen_FreeMode", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_FreeMode.prefab"},
+    {type = "NormalEffect", prefab = "PW_Effect_FullScreen_DialWeapon1", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_DialWeapon1.prefab"},
+    {type = "NormalEffect", prefab = "PW_Effect_FullScreen_DialWeapon2", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_DialWeapon2.prefab"},
+    {type = "NormalEffect", prefab = "PW_Effect_FullScreen_DialWeapon3", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_DialWeapon3.prefab"},
+    {type = "NormalEffect", prefab = "PW_Effect_FullScreen_DialWeapon4", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_DialWeapon4.prefab"},
+    {type = "NormalEffect", prefab = "PW_Effect_FullScreen_DialWeapon5", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_DialWeapon5.prefab"},
+    {type = "LocationEffect", prefab = "PW_Effect_Battery_Location", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Battery_Location.prefab"},
+    {type = "FreeEffectText", prefab = "PW_Effect_FreeText_1", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_FreeText_1.prefab"},
+    {type = "FreeEffectText", prefab = "PW_Effect_FreeText_2", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_FreeText_2.prefab"},
+    {type = "FreeEffectText", prefab = "PW_Effect_FreeText_3", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_FreeText_3.prefab"},
+    {type = "FreeEffectText", prefab = "PW_Effect_FreeText_4", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_FreeText_4.prefab"},
+    {type = "FreeEffectText", prefab = "PW_Effect_FreeText_5", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_FreeText_5.prefab"},
+    {type = "CritTextEffect", prefab = "PW_Effect_TextCrit_Self", num = 15, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_TextCrit_Self.prefab"},
+    {type = "CritTextEffect", prefab = "PW_Effect_TextCrit_Other", num = 15, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Text/PW_Effect_TextCrit_Other.prefab"},
+    {type = "WheelEffect", prefab = "PW_Effect_Wheel", num = 10, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Wheel.prefab"},
+    {type = "CommonAwardFrameEffect", prefab = "PW_Effect_AwardFrame_Common", num = 2, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_Common.prefab"}, 
+    {type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_Free", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_Free.prefab"},
+    {type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_Hole", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_Hole.prefab"},
+    {type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_Shark", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_Shark.prefab"},
+    {type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_DialWeapon1", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_DialWeapon1.prefab"},
+    {type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_DialWeapon2", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_DialWeapon2.prefab"},
+    {type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_DialWeapon3", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_DialWeapon3.prefab"},
+    {type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_DialWeapon4", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_DialWeapon4.prefab"},
+    {type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_DialWeapon5", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_DialWeapon5.prefab"},
+    {type = "PokerAwardFrameEffect", prefab = "PW_Effect_AwardFrame_Poker", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_Poker.prefab"},
+    {type = "DialAwardFrameEffect", prefab = "PW_Effect_AwardFrame_Dial", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_Dial.prefab"},
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_Free", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Free.prefab"}; 
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_Hole", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Hole.prefab"}; 
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_Poker", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Poker.prefab"}; 
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_Dial", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Dial.prefab"}; 
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_DialWeapon", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_DialWeapon.prefab"};  
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_NvShen", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_NvShen.prefab"}; 
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_BaoFu", num = 3, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_BaoFu.prefab"}; 
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_FuJiaTianXia", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_FuJiaTianXia.prefab"}; 
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_Rocket", num = 2, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Rocket.prefab"}; 
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_Rocket_Big", num = 2, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Rocket_Big.prefab"}; 
+
+    -- 蝎子十连抽之后展示基础分
+    {type = "SettleEffect", prefab = "PW_Effect_Settle_Scorpion", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Scorpion.prefab"};
+    {type = "EnemyAppearEffect", prefab = "PW_Effect_Enemy_Appear", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Enemy_Appear.prefab"}; 
+    {type = "EnemyAppearEffect", prefab = "PW_Effect_Boss_Appear", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Boss_Appear.prefab"}; 
+    {type = "MonentaryEffect", prefab = "PW_Effect_Firework", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Firework.prefab"},
+    {type = "ScratchCardEffect", prefab = "PW_Effect_ScratchCardAward", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_ScratchCardAward.prefab"}; 
+    {type = "MagicEmotionEffect", prefab = "PW_Effect_MagicEmotion", num = 2, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_MagicEmotion.prefab"}; 
+    {type = "FreeLotteryTipEffect", prefab = "PW_Effect_FreeLottery_Tip", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FreeLottery_Tip.prefab"};
+    {type = "PiggybankTipEffect", prefab = "PW_Effect_Piggybank_Tip", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Piggybank_Tip.prefab"};
+    {type = "DialWeaponTipEffect", prefab = "PW_Effect_DialWeapon_Tip", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_DialWeapon_Tip.prefab"};
+    {type = "DropChipTipEffect", prefab = "PW_Effect_DropChip_Tip", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_DropChip_Tip.prefab"};
+
+    --金币爆发特效
+    { type = "NormalEffect", prefab = "PW_Effect_FullCoin", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullCoin.prefab"  },
+
+    -- 破坏球
+    { type = "NormalEffect", prefab = "PW_Effect_FullScreen_WreckingBall", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_WreckingBall.prefab" },
+    { type = "NormalEffect", prefab = "PW_Effect_WreckingBall_Entry", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_WreckingBall_Entry.prefab" },
+    { type = "NormalEffect", prefab = "PW_Effect_WreckingBall_Bullet_Hole", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_WreckingBall_Bullet_Hole.prefab" },
+    { type = "NormalEffect", prefab = "PW_Effect_WreckingBall_AttackShow", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_WreckingBall_AttackShow.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_WreckingBall_Self", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_WreckingBall_Self.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_WreckingBall_Other", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_WreckingBall_Other.prefab" },
+    { type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_WreckingBall", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_WreckingBall.prefab" },
+    
+    -- 幸运轮
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_FortuneWheel_Self", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_FortuneWheel_Self.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_FortuneWheel_Other", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_FortuneWheel_Other.prefab" },
+    { type = "FortuneWheelTipEffect", prefab = "PW_Effect_FortuneWheel_Tip", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FortuneWheel_Tip.prefab" },
+
+    -- 烈焰风暴
+    { type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_FlameStrike", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_FlameStrike.prefab"},
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_FlameStrike_Self", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_FlameStrike_Self.prefab"},
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_FlameStrike_Other", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_FlameStrike_Other.prefab"},
+
+    -- 星际巡航
+    { type = "AppearProp", prefab = "PW_Effect_Appear_Prop", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Appear_Prop.prefab" },
+    { type = "NormalEffect", prefab = "PW_Effect_FullScreen_GammaStorm", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_GammaStorm.prefab" },
+    { type = "NormalEffect", prefab = "PW_Effect_FullScreen_IronFist", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_IronFist.prefab" },
+    { type = "NormalEffect", prefab = "PW_Effect_FullScreen_Symmetra", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_FullScreen_Symmetra.prefab" },
+    { type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_GammaStorm", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_GammaStorm.prefab" },
+    { type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_IronFist", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_IronFist.prefab" },
+    { type = "AwardFrameEffect", prefab = "PW_Effect_AwardFrame_Symmetra", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_AwardFrame_Symmetra.prefab" },
+    { type = "GammaStormCritFrame", prefab = "PW_Effect_Crit_GammaStorm", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Crit_GammaStorm.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_GammaStorm_Other", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_GammaStorm_Other.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_GammaStorm_Self", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_GammaStorm_Self.prefab" },
+    -- { type = "GeneralSettle", prefab = "PW_Effect_Settle_AdAstra_Other", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_AdAstra_Other.prefab" },
+    -- { type = "GeneralSettle", prefab = "PW_Effect_Settle_AdAstra_Self", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_AdAstra_Self.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_Symmetra_Other", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Symmetra_Other.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_Symmetra_Self", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_Symmetra_Self.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_IronFist_Self", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_IronFist_Self.prefab" },
+    { type = "GeneralSettle", prefab = "PW_Effect_Settle_IronFist_Other", num = 1, parent = "ui", path = "Assets/Bundles/PW/PW_Prefab/Game/Effect/PW_Effect_Settle_IronFist_Other.prefab" },
+}
+
+function PW_EffectMgr.Preload()
+    EffectPool = {};
+
+    for _, v in ipairs(PreloadList) do 
+        EffectPool[v.type] = EffectPool[v.type] or {};
+        EffectPool[v.type][v.prefab] = {maxNum = v.num, parent = v.parent, path = v.path};
+    end
+
+    PreloadFinish = false;
+    PreloadIndex = 1;
+    PreloadUpdateKey = GC.Extend.StartTimer(function()
+	    PW_EffectMgr.Preloading();
+	end);
+end
+
+function PW_EffectMgr.IsPreloadFinish()
+    return PreloadFinish;
+end
+
+function PW_EffectMgr.PreloadFinish()
+	PreloadFinish = true;
+	GC.Extend.StopTimer(PreloadUpdateKey);
+end
+
+function PW_EffectMgr.Preloading()
+    if PreloadIndex > #PreloadList then 
+        PW_EffectMgr.PreloadFinish();
+    else
+        local data = PreloadList[PreloadIndex];
+        local type = data.type;
+        local path = data.path;
+        local prefab = data.prefab;
+
+        for i = 1, data.num, 1 do 
+            local effect = GC.Effect.New(type);
+            local parent = data.parent == "ui" and GC.GameMgr.GetUiEffectLayer() or GC.GameMgr.GetGameEffectLayer();
+            effect:Init(prefab, parent, path);
+            table.insert(EffectPool[type][prefab], effect);
+        end
+        PreloadIndex = PreloadIndex + 1;
+    end
+end
+
+function PW_EffectMgr.DestroyEffectPool()
+    for _,typeList in pairs(EffectPool) do 
+        for _,list in pairs(typeList) do 
+            for _,item in ipairs(list) do 
+                item:Release();
+            end
+        end
+    end
+    EffectPool = {};
+end
+
+function PW_EffectMgr.GetEffectFromPool(type, prefab, chairId, id, data)
+    if not EffectPool[type][prefab] then
+        GC.HallUtils.LogError("没有" .. type .. "类型" .. prefab .. "特效预设缓存池");
+    end
+
+    -- 有可能一些敌人是同步出来的, 并且创建的时候有特效, 这个时候还没有收到ready包, 就没有chairId
+    if not EffectList[chairId] then return end
+
+    local effect = nil;
+    if #EffectPool[type][prefab] > 0 then 
+        effect = table.remove(EffectPool[type][prefab]);
+    else
+        effect = GC.Effect.New(type);
+        local parent = EffectPool[type][prefab].parent == "ui" and GC.GameMgr.GetUiEffectLayer() or GC.GameMgr.GetGameEffectLayer();
+
+        local path = EffectPool[type][prefab].path
+        effect:Init(prefab, parent, path);
+    end	
+    EffectList[chairId][id] = effect;
+
+    effect:Ctor(chairId, id);
+    effect:OnCreate(data);
+    
+    return effect;
+end
+
+function PW_EffectMgr.RemoveEffectToPool(effect)
+    local type = effect.type;
+    local prefab = effect.name;
+    local id = effect.id;
+    local chairId = effect.chairId;
+    EffectList[chairId][id] = nil;
+
+    if #EffectPool[type][prefab] == EffectPool[type][prefab].maxNum then
+        effect:Dtor();
+        effect:OnDestroy();
+		effect:Release();
+    else
+        effect:Dtor();
+        effect:OnDestroy();
+		table.insert(EffectPool[type][prefab],effect);
+	end
+end
+
+----------预加载部分完结----------
+function PW_EffectMgr.EnterGame()
+    EffectId = 0;
+    EffectList = {
+        [1] = {},
+        [2] = {},
+    };
+    PW_EffectMgr.RegisterEvent();
+end
+
+function PW_EffectMgr.ExitGame()
+    PW_EffectMgr.DestroyAllEffect();
+    PW_EffectMgr.DestroyEffectPool();
+    PW_EffectMgr.UnregisterEvent();
+end
+
+function PW_EffectMgr.RegisterEvent() 
+    -- 释放核弹
+    GC.Notification.GameRegister(PW_EffectMgr, "UseMissile", function(_, data)
+        if data.err == 0 then
+            PW_EffectMgr.CreateMissileEffect(data);
+        else
+            if data.err == 1 then
+                GC.HallShowTip("弹头功能维护中, 暂时无法使用");
+            elseif data.err == 2 then
+                GC.HallShowTip("使用弹头错误");
+            elseif data.err == 3 then
+                GC.HallShowTip("弹头数量不足");
+            end
+        end
+    end);
+    
+    --一键释放核弹
+    GC.Notification.GameRegister(PW_EffectMgr, "UseMissileBatch", function(_, data)
+        if data.err == 0 then
+            PW_EffectMgr.CreateMissileBatchEffect(data);
+        else
+            if data.err == 1 then
+                GC.HallShowTip("弹头功能维护中, 暂时无法使用");
+            elseif data.err == 2 then
+                GC.HallShowTip("使用弹头错误");
+            elseif data.err == 3 then
+                GC.HallShowTip("弹头数量不足");
+            end
+        end
+    end);
+
+    GC.Notification.GameRegister(PW_EffectMgr,"Interaction",function(_,data)
+        -- GC.HallUtils.LogWarn("Interaction:"..tostring(data))
+        PW_EffectMgr.CreateMagicEmotionEffect(data);
+    end);
+end
+
+
+function PW_EffectMgr.UnregisterEvent()
+	GC.Notification.UnregisterAll(PW_EffectMgr);
+end
+
+function PW_EffectMgr.AllocateEffectId()
+    EffectId = EffectId + 1;
+	return EffectId;
+end
+
+function PW_EffectMgr.CreateEffect(type, prefab, chairId, data)
+    local id = PW_EffectMgr.AllocateEffectId();
+    local effect = PW_EffectMgr.GetEffectFromPool(type, prefab, chairId, id, data)
+    return effect;
+end
+
+function PW_EffectMgr.DestroyEffect(chairId,id)
+	local effect = EffectList[chairId][id];
+    if effect then 
+        PW_EffectMgr.RemoveEffectToPool(effect);
+	end
+end
+
+function PW_EffectMgr.DestroyPlayerEffect(chairId)
+    if EffectList[chairId] then 
+        for _, v in pairs(EffectList[chairId]) do 
+            PW_EffectMgr.RemoveEffectToPool(v);
+        end
+        EffectList[chairId] = {};
+    end
+end
+
+function PW_EffectMgr.DestroyAllEffect()
+    for i, v in pairs(EffectList) do
+		PW_EffectMgr.DestroyPlayerEffect(i);
+    end
+    EffectList = {
+        [1] = {},
+        [2] = {},
+    };
+end
+
+function PW_EffectMgr.DropScratchCardEffect(chairId,pos,num)
+    local aimPos = GC.BatteryMgr.GetAprkPos(chairId);
+    local compose = {"ScratchCard"};
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    PW_EffectMgr.CreateEffect("FreeGushItemEffect","PW_Effect_FreeDropItem",chairId,{
+        gushPos = Vector3(pos.x,pos.y,0),
+        pos = Vector3(pos.x,pos.y,0),
+        aimPos = aimPos,
+        compose = compose,
+        isSelf = isSelf,
+        callBack = function()
+            if isSelf then 
+                GC.Data.AddScratchCardNum(num);
+            end
+        end
+    })
+end
+
+function PW_EffectMgr.DropFreeItemEffect(chairId, pos, data)
+    local ratio = data.ratio;
+    local crit = #data.multipleList > 0;
+    local buffNum = #data.dropBuffList;
+    local aimPos = GC.BatteryMgr.GetAprkPos(chairId);
+    if buffNum == 1 then 
+        local buff = data.dropBuffList[1];
+        PW_EffectMgr.CreateEffect("FreeDropItemEffect", "PW_Effect_FreeDropItem", chairId, {
+            pos = Vector3(pos.x, pos.y, 0),
+            aimPos = aimPos,
+            compose = buff.compose,
+            isSelf = GC.Data.CheckIsSelf(chairId),
+            callBack = function()
+                GC.BatteryMgr.CreateAwardFrame(chairId, data.originUID, "Free");
+                GC.BatteryMgr.SetFreeMode(chairId, buff, ratio, crit);
+            end
+        })
+    else
+        for i = 1, buffNum, 1 do
+            local delta = 10;
+            local buff = data.dropBuffList[i];
+            PW_EffectMgr.CreateEffect("FreeGushItemEffect", "PW_Effect_FreeDropItem", chairId, {
+                gushPos = Vector3(pos.x, pos.y - 5, 0),
+                pos = Vector3(-((buffNum + 1) * 0.5 - i) * delta, 0, 0),
+                aimPos = aimPos,
+                compose = buff.compose,
+                isSelf = GC.Data.CheckIsSelf(chairId),
+                delay = 0.3 + i * 0.2,
+                callBack = function()
+                    GC.BatteryMgr.CreateAwardFrame(chairId,data.originUID, "Free");
+                    GC.BatteryMgr.SetFreeMode(chairId, buff, ratio, crit);
+                end
+            })
+        end  
+    end
+end
+
+--[[
+    @desc: 掉落转盘武器碎片【掉落多张分开掉，一次加1】
+    --@chairId:玩家座位号
+	--@pos:飞机位置
+	--@dropInfo: 掉落信息
+]]
+function PW_EffectMgr.DropDialWeaponChipEffect(chairId,pos,dropInfo,data)
+    local waitingTime = 1;
+    local bombPos = pos;
+    local aimPos = GC.BatteryMgr.GetAprkPos(chairId);
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+
+    local isAddEarn = false;
+    local earn = 0;
+    for i,v in ipairs(dropInfo) do
+        if v.rewardType == 1 then
+            earn = earn + v.num;
+        end
+    end
+    local finishData = {
+        chair = data.chair,
+        earn = earn,
+        originUID = data.originUID,
+        bulletType = data.bulletType,
+    }
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(finishData);
+    
+    for i,v in ipairs(dropInfo) do
+        local waitingTime1 = 0.5;
+        local waitingTime2 = 1;
+        PW_EffectMgr.CreateEffect("FreeDropCardEffect","PW_Effect_FreeDropChip",chairId,{
+            aniIdx = i,
+            pos = pos,
+            bombPos = pos,
+            treasureInfo = v,
+            multipleList = data.multipleList,
+            aimPos = Vector3(aimPos.x,aimPos.y,0),
+            isSelf = isSelf,
+            delay1 = waitingTime1;
+            delay2 = waitingTime2,
+            callBack = function()
+                if v.rewardType == 1 and not isAddEarn then
+                    isAddEarn = true
+                    finishConfig.callBack();    --翻到金币，走免费子弹流程
+                elseif isSelf then
+                    if v.rewardType == 2 then
+                        local arenaIdx = GC.Data.CurrentArenaId > 4 and 4 or GC.Data.CurrentArenaId; --4场和5场公用碎片4
+                        local rewardIndex = GC.Config.WeaponIndex[v.rewardID]
+                        if rewardIndex == arenaIdx then
+                            --添加转盘武器碎片
+                            GC.Data.AddDialWeaponPieces(v.num);
+                        else
+                            GC.Data.AddOtherDialWeaponPieces(v.rewardID, v.num);
+                        end
+                    elseif v.rewardType == 3 then
+                        --添加火箭炮
+                        GC.Data.AddMissileNum(v.rewardID, v.num);
+                    end
+                end
+            end
+        }):SetEffectFrom(finishConfig.effectFrom);
+    end
+end
+
+--十连抽掉落
+function PW_EffectMgr.DropDialWeaponTenCardEffect(chairId, pos, dropInfo, data)
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local fakeDelayTime = 0; --同桌等待时间
+    local fakeTime = 0;
+    local bombTime = 0;
+
+    local isAddEarn = false;
+    local earn = 0;
+    for _, v in ipairs(dropInfo) do
+        if v.fakeInfo then
+            fakeTime = 2.3;
+        else
+            if v.type == 3 or v.type == 4 then
+                bombTime = bombTime + 1.6;
+            else
+                bombTime = bombTime + 0.3;
+            end
+        end
+
+        if v.rewardType == 1 then
+            earn = earn + v.num;
+        end
+    end
+
+    local finishData = {
+        chair = data.chair,
+        earn = earn,
+        originUID = data.originUID,
+        bulletType = data.bulletType,
+    }
+
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(finishData);
+    local otherTime = 2.5;
+    local showTime = 1.7;
+    local endTime = 0.5;
+    fakeDelayTime = showTime + endTime + fakeTime + bombTime - otherTime;
+
+    PW_EffectMgr.CreateEffect("DropTenCardEffect", "PW_Effect_DropTenChip", chairId, {
+        chairId = chairId,
+        pos = pos,
+        isSelf = isSelf,
+        fakeDelayTime = fakeDelayTime,
+        dropInfo = dropInfo,
+        dataInfo = data,
+        callBack = function(info)
+            if info.rewardType == 1 and not isAddEarn then
+                isAddEarn = true;   --走免费子弹模式，只可添加一次总金币
+                -- finishConfig.callBack();    --翻到金币，走免费子弹流程
+            elseif isSelf then
+                if info.rewardType == 2 then
+                    local arenaIdx = GC.Data.CurrentArenaId > 4 and 4 or GC.Data.CurrentArenaId;
+                    local arenaID = GC.Config.WeaponIndex[info.rewardID]
+                    if arenaID == arenaIdx then
+                        --添加转盘武器碎片
+                        GC.Data.AddDialWeaponPieces(info.num);
+                    else
+                        GC.Data.AddOtherDialWeaponPieces(info.rewardID, info.num);
+                    end
+                elseif info.rewardType == 3 then
+                    --添加火箭炮
+                    GC.Data.AddMissileNum(info.rewardID, info.num);
+                end
+            end
+        end,
+    }):SetEffectFrom(finishConfig.effectFrom);
+end
+
+function PW_EffectMgr.GetFinishEffectConfig(data)
+    local chairId = data.chair;
+    local earn = data.earn;
+    local originUid = data.originUID;
+    local config = {};
+    config.effectFrom = originUid;        --结算特效必须等待他所产生的特效都消失, effectFrom就是这个作用
+
+    if data.bulletType == GC.Config.BulletType.Normal and originUid == 0  then 
+        config.aimPos = GC.BatteryMgr.GetCoinPos(chairId);
+        config.callBack = function()
+            -- print("Normal AddScore "..earn)
+            GC.Data.AddScore(chairId, earn);
+            PW_EffectMgr.ColumnEffect(chairId, earn); 
+        end
+    else
+        --被特殊子弹击中必定有个来源
+        config.aimPos = GC.BatteryMgr.GetAwardNumPos(chairId, originUid);
+        config.callBack = function()
+            GC.BatteryMgr.AddAwardNum(chairId, originUid, earn);
+        end
+        if data.bulletType == GC.Config.BulletType.Shark then 
+            config.extendShow = true;
+        end
+    end
+    return config;
+end
+
+-- 小飞机被击杀特效
+function PW_EffectMgr.UseNormalEffect(chairId, pos, data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(data);
+
+    if #data.multipleList > 0 then
+        PW_EffectMgr.CreateEffect("CritTextEffect","PW_Effect_TextCrit_"..(isSelf and "Self" or "Other"),chairId,{
+            pos = Vector3(pos.x,pos.y + 1,0),
+            num = earn,
+            isSelf = isSelf,
+            multipleList = data.multipleList,
+            extendShow = finishConfig.extendShow,
+        })
+    else
+        PW_EffectMgr.CreateEffect("TextEffect","PW_Effect_Text_"..(isSelf and "Self" or "Other"),chairId,{
+            pos = Vector3(pos.x,pos.y + 1,0),
+            num = earn,
+            extendShow = finishConfig.extendShow,
+        })
+    end
+    for i = 1, 2, 1 do    
+        PW_EffectMgr.CreateEffect("FlyCoinEffect", "PW_Effect_Coin" .. (isSelf and "Self" or "Other"), chairId, {
+            pos = Vector3(pos.x - 1.5 + i, pos.y, 0),
+            aimPos = finishConfig.aimPos,
+            delay = i * 0.1,
+            callBack = i == 1 and finishConfig.callBack,
+            isSelf = isSelf,
+        }):SetEffectFrom(finishConfig.effectFrom);   
+    end
+
+    if isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.FlyCoin)
+    end
+end
+
+function PW_EffectMgr.UseFuJiaTianXiaEffect(chairId,pos,prefab,data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(data);
+
+    if pos then 
+        if #data.multipleList > 0 then
+            PW_EffectMgr.CreateEffect("CritTextEffect", "PW_Effect_TextCrit_" .. (isSelf and "Self" or "Other"), chairId, {
+                pos = Vector3(pos.x, pos.y + 1,0),
+                num = earn,
+                isSelf = isSelf,
+                multipleList = data.multipleList,
+            })
+        else
+            PW_EffectMgr.CreateEffect("TextEffect", "PW_Effect_Text_" .. (isSelf and "Self" or "Other"), chairId, {
+                pos = Vector3(pos.x, pos.y + 1,0),
+                num = earn
+            })
+        end
+    end
+
+    PW_EffectMgr.CreateEffect("SettleEffect", "PW_Effect_Settle_FuJiaTianXia", chairId, {
+        pos = isSelf and Vector3(0, 0, 0) or GC.BatteryMgr.GetSettlePos(chairId),
+        num = earn,
+        multipleList = data.multipleList,
+        callBack = finishConfig.callBack,
+        isSelf = isSelf,
+        prefab = prefab,
+        diffCoinEffect = true,
+        scale = isSelf and 1.5 or 1,
+    }):SetEffectFrom(finishConfig.effectFrom);
+
+    if isSelf then 
+        SoundMgr:PlaySound(GC.SoundConfig.Settle_FuJiaTianXia1);  
+        SoundMgr:PlaySound(GC.SoundConfig.Settle_FuJiaTianXia2); 
+    end
+end
+
+function PW_EffectMgr.UseBaoFuEffect(chairId,pos,prefab,data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(data);
+ 
+    if pos then 
+        if #data.multipleList > 0 then
+            PW_EffectMgr.CreateEffect("CritTextEffect","PW_Effect_TextCrit_"..(isSelf and "Self" or "Other"),chairId,{
+                pos = Vector3(pos.x,pos.y + 1,0),
+                num = earn,
+                isSelf = isSelf,
+                multipleList = data.multipleList,
+            })
+        else
+            PW_EffectMgr.CreateEffect("TextEffect","PW_Effect_Text_"..(isSelf and "Self" or "Other"),chairId,{
+                pos = Vector3(pos.x,pos.y + 1,0),
+                num = earn
+            })
+        end
+    end
+
+    PW_EffectMgr.CreateEffect("SettleEffect","PW_Effect_Settle_BaoFu",chairId,{
+        pos = GC.BatteryMgr.GetSettlePos(chairId),
+        num = earn,
+        multipleList = data.multipleList,
+        callBack = finishConfig.callBack,
+        isSelf = isSelf,
+        prefab = prefab,
+        existTime = 2
+    }):SetEffectFrom(finishConfig.effectFrom);
+
+    if isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.Settle_BaoFu1)
+        SoundMgr:PlaySound(GC.SoundConfig.Settle_BaoFu2)
+    end
+end
+
+function PW_EffectMgr.UseNvShenEffect(chairId,pos,prefab,data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(data);
+ 
+    if pos then 
+        if #data.multipleList > 0 then
+            PW_EffectMgr.CreateEffect("CritTextEffect","PW_Effect_TextCrit_"..(isSelf and "Self" or "Other"),chairId,{
+                pos = Vector3(pos.x,pos.y + 1,0),
+                num = earn,
+                isSelf = isSelf,
+                multipleList = data.multipleList,
+            })
+        else
+            PW_EffectMgr.CreateEffect("TextEffect","PW_Effect_Text_"..(isSelf and "Self" or "Other"),chairId,{
+                pos = Vector3(pos.x,pos.y + 1,0),
+                num = earn
+            })
+        end
+    end
+
+    PW_EffectMgr.CreateEffect("SettleEffect","PW_Effect_Settle_NvShen",chairId,{
+        pos = GC.BatteryMgr.GetSettlePos(chairId),
+        num = earn,
+        multipleList = data.multipleList,
+        callBack = finishConfig.callBack,
+        isSelf = isSelf,
+        prefab = prefab,
+        tip = GC.Config.Text["NvShenAwardText"..math.random(1,15)],
+        existTime = 2
+    }):SetEffectFrom(finishConfig.effectFrom);
+
+    if isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.Settle_NvShen)
+    end
+end
+
+function PW_EffectMgr.UseScorpionEffect(chairId, pos, prefab, data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(data);
+ 
+    if pos then 
+        if #data.multipleList > 0 then
+            PW_EffectMgr.CreateEffect("CritTextEffect","PW_Effect_TextCrit_"..(isSelf and "Self" or "Other"),chairId,{
+                pos = Vector3(pos.x,pos.y + 1,0),
+                num = earn,
+                isSelf = isSelf,
+                multipleList = data.multipleList,
+            })
+        else
+            PW_EffectMgr.CreateEffect("TextEffect","PW_Effect_Text_"..(isSelf and "Self" or "Other"),chairId,{
+                pos = Vector3(pos.x,pos.y + 1,0),
+                num = earn
+            })
+        end
+    end
+
+    PW_EffectMgr.CreateEffect("SettleEffect","PW_Effect_Settle_Scorpion",chairId,{
+        pos = GC.BatteryMgr.GetSettlePos(chairId),
+        num = earn,
+        multipleList = data.multipleList,
+        callBack = finishConfig.callBack,
+        isSelf = isSelf,
+        tip = GC.Config.Text["NvShenAwardText"..math.random(1,15)],
+    }):SetEffectFrom(finishConfig.effectFrom);
+
+    if isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.Settle_BaoFu1)
+    end
+end
+
+function PW_EffectMgr.UseWheelEffect(chairId,pos,prefab,data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(data);
+
+    PW_EffectMgr.CreateEffect("WheelEffect", "PW_Effect_Wheel", chairId, {
+        pos = Vector3(pos.x, pos.y, 0),
+        num = earn,
+        aimPos = finishConfig.aimPos,
+        multipleList = data.multipleList,
+        isSelf = isSelf,
+        callBack = finishConfig.callBack,
+        prefab = prefab,
+    }):SetEffectFrom(finishConfig.effectFrom);
+end
+
+function PW_EffectMgr.UsePokerEffect(chairId, dropPos, prefab, data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(data);
+    local dropPoker = data.dropPoker;
+
+    if isSelf then
+        PW_EffectMgr.CreateEffect("PokerAwardFrameEffect", "PW_Effect_AwardFrame_Poker", chairId, {
+            pos = Vector3(dropPos.x, dropPos.y, 0),
+            settlePos = GC.BatteryMgr.GetSettlePos(chairId),
+            earn = earn,
+            dropPoker = dropPoker,
+            multipleList = data.multipleList,
+            callBack = finishConfig.callBack,
+        }):SetEffectFrom(finishConfig.effectFrom);
+    else
+        local baseScore = dropPoker.kindMultiple;
+        local mulNum1 = dropPoker.pokerList[1].multiple;
+        local mulNum2 = dropPoker.pokerList[2].multiple;
+        local mulNum3 = dropPoker.pokerList[3].multiple;
+        local diceMul = dropPoker.dice;
+        PW_EffectMgr.CreateEffect("CommonAwardFrameEffect", "PW_Effect_AwardFrame_Common", chairId, {
+            pos = GC.BatteryMgr.GetSettlePos(chairId),
+            earn = earn,
+            flag = "Poker",
+            prefab = prefab,
+            baseScore = baseScore,
+            mulList = {mulNum1 * mulNum2 * mulNum3, diceMul},
+            multipleList = data.multipleList,
+            callBack = finishConfig.callBack,
+        });
+    end
+end
+
+function PW_EffectMgr.UseDialEffect(chairId, dropPos, prefab, data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local finishConfig = PW_EffectMgr.GetFinishEffectConfig(data);
+
+    if isSelf then
+        PW_EffectMgr.CreateEffect("DialAwardFrameEffect", "PW_Effect_AwardFrame_Dial", chairId, {
+            pos = Vector3(dropPos.x, dropPos.y, 0),
+            settlePos = GC.BatteryMgr.GetSettlePos(chairId),
+            earn = earn,
+            roulette = data.roulette,
+            multipleList = data.multipleList,
+            callBack = finishConfig.callBack,
+        }):SetEffectFrom(finishConfig.effectFrom);
+    else
+        local roulette = data.roulette;
+        for k, v in ipairs(roulette.innerRound) do
+            roulette.innerRound[k] = math.floor(v)
+        end
+    
+        for k, v in ipairs(roulette.outerRound) do
+            roulette.outerRound[k] = math.floor(v)
+        end
+
+        local innerIndex = roulette.innerIndex + 1;
+        local outerIndex = roulette.outerIndex + 1;
+
+        local baseScore = roulette.innerRound[innerIndex] / 100;
+        local mul = roulette.outerRound[outerIndex] / 100;
+        PW_EffectMgr.CreateEffect("CommonAwardFrameEffect", "PW_Effect_AwardFrame_Common", chairId, {
+            pos = GC.BatteryMgr.GetSettlePos(chairId),
+            earn = earn,
+            flag = "Dial",
+            prefab = prefab,
+            baseScore = baseScore,
+            mulList = {mul},
+            multipleList = data.multipleList,
+            callBack = finishConfig.callBack,
+        });
+    end
+end
+
+--附加特效, 比如烟花
+function PW_EffectMgr.FireworkEffect(chairId, earn)
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    if isSelf and GC.Config.CheckUseFirework(earn / GC.Data.GetRatio(chairId)) then 
+        local pos = GC.BatteryMgr.GetAprkPos(chairId);
+        PW_EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Firework", chairId, {
+            pos = Vector3(pos.x, pos.y - 1, 0),
+            time = 6,
+        })
+        SoundMgr:PlaySound(GC.SoundConfig.Firework)
+    end
+end
+
+--附加特效, 比如金币柱
+function PW_EffectMgr.ColumnEffect(chairId, earn)
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    GC.GoldColumnMgr.InsertColumn(chairId, {
+        prefab = "PW_GoldColumn_" .. (isSelf and "Self" or"Other"),
+        moveType = chairId,
+        num = earn,
+    });
+end
+
+--飞机爆炸的时候应该使用什么特效
+function PW_EffectMgr.UseEffect(chairId, pos, prefab, data)
+    if data.roulette then
+        -- 幸运飞碟
+        PW_EffectMgr.UseDialEffect(chairId, pos, prefab, data);
+    elseif data.dropPoker then
+        -- 小丑扑克
+        PW_EffectMgr.UsePokerEffect(chairId, pos, prefab, data);
+    elseif GC.Config.CheckUseFuJiaTianXia(data.baseValue) then
+        PW_EffectMgr.UseFuJiaTianXiaEffect(chairId,pos,prefab,data);
+    elseif GC.Config.CheckUseBaoFu(data.baseValue) then
+        PW_EffectMgr.UseBaoFuEffect(chairId,pos,prefab,data);
+    elseif GC.Config.CheckUseNvShen(data.baseValue) then
+        PW_EffectMgr.UseNvShenEffect(chairId,pos,prefab,data);
+    elseif GC.Config.CheckUseWheel(data.baseValue) then
+        -- 转盘得分效果
+        PW_EffectMgr.UseWheelEffect(chairId, pos, prefab, data);
+    else
+        PW_EffectMgr.UseNormalEffect(chairId, pos, data);
+    end
+end
+
+function PW_EffectMgr.HadEffectFrom(chairId,from)
+    if not EffectList[chairId] then return end
+    for _, effect in pairs(EffectList[chairId]) do 
+        if effect:GetEffectFrom() == from then 
+            return true
+        end
+    end
+end
+
+function PW_EffectMgr.CreateMagicEmotionEffect(data)
+    if GC.Data.MinusScore(data.sourceChair,GC.Data.GetMagicEmotionCost(data.type)) then 
+        PW_EffectMgr.CreateEffect("MagicEmotionEffect","PW_Effect_MagicEmotion",data.sourceChair,{
+            target = data.targetChair,
+            index = data.type,
+        })
+    end
+end
+
+-- 创建核弹
+function PW_EffectMgr.CreateMissileEffect(data)
+    local chairId = data.chair;
+    local config = GC.Config.GetRocketItemIdById(data.id);
+    local earn = data.reward;
+
+    if GC.Data.CheckIsSelf(chairId) then 
+        -- PW_EffectMgr.CreateEffect("RocketExplosionEffect", "PW_Effect_Explosion_Rocket", chairId, {
+        --     id = config.clientId,
+        --     imagePath = config.imagePath,
+        --     earn = earn,
+        --     callBack = function()
+        --         GC.Data.AddScore(chairId,earn);
+        --     end
+        -- })
+        PW_EffectMgr.CreateEffect("SettleEffect", "PW_Effect_Settle_Rocket", chairId, {
+            pos = Vector3(0, 0, 0),
+            num = earn,
+            imagePath = config.imagePath,
+            isSelf = true,
+            hideFireWork = true,
+            callBack = function() 
+                -- GC.Data.AddScore(chairId, earn);
+            end
+        })
+    else
+        PW_EffectMgr.CreateEffect("SettleEffect", "PW_Effect_Settle_Rocket", chairId, {
+            pos = GC.BatteryMgr.GetSettlePos(chairId),
+            num = data.reward,
+            isSelf = false,
+            imagePath = config.imagePath,
+            scale = 0.6,
+        })
+    end
+end
+
+-- 创建一键核弹
+function PW_EffectMgr.CreateMissileBatchEffect(data)
+    local chairId = data.chair;
+    local earn = data.totalReward;
+    if GC.Data.CheckIsSelf(chairId) then 
+        PW_EffectMgr.CreateEffect("RocketExplosionEffect_Batch", "PW_Effect_Explosion_Rocket_Batch", chairId, {
+            earn = earn,
+            callBack = function()
+                GC.Data.AddScore(chairId,earn);
+            end
+        })
+    else
+        PW_EffectMgr.CreateEffect("SettleEffect","PW_Effect_Settle_Rocket_Big", chairId, {
+            pos = GC.BatteryMgr.GetSettlePos(chairId),
+            num = data.totalReward,
+            isSelf = false,
+            scale = 0.6,
+        })
+    end
+end
+
+function PW_EffectMgr.CheckPlayFullCoinEffect(num, chairId)
+    local LimitPlayFullCoin = 20000000
+    if num >= LimitPlayFullCoin and GC.Data.CheckIsSelf(chairId) then
+        PW_EffectMgr.CreateEffect("NormalEffect", "PW_Effect_FullCoin", chairId, {
+            delay = 8
+        })
+    end
+end
+
+function PW_EffectMgr.CreatePropWeaponSettle(chairId, tag, data)
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    local belong = isSelf and "Self" or "Other";
+    local settlePos = GC.BatteryMgr.GetSettlePos(chairId);
+    settlePos.y = settlePos.y + 2;
+    local targetPos = isSelf and Vector3.zero or settlePos;
+
+    PW_EffectMgr.CreateEffect("GeneralSettle", "PW_Effect_Settle_" .. tag .. "_" .. belong, chairId, {
+        num = earn,
+        isSelf = isSelf,
+        pos = targetPos,
+        callback = function(pos)
+            GC.Data.AddScore(chairId, earn);
+            PW_EffectMgr.ColumnEffect(chairId, earn);
+        end,
+        scale = Vector3.one * (isSelf and 1 or 0.6),
+    });
+
+end
+
+return PW_EffectMgr

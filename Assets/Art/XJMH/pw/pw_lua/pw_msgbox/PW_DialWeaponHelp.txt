@@ -1,0 +1,35 @@
+local GC = require("PW_GC")
+local PW_DialWeaponHelp = GC.BoxBase.Extend("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_DialWeaponHelp.prefab", "PW_DialWeaponHelp")
+
+function PW_DialWeaponHelp:OnCreate()
+	self.super.OnCreate(self);
+    self.boxTransform = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_DialWeaponHelp.prefab", self.content, "PW_DialWeaponHelp");
+
+    self:InitUI();
+end
+
+function PW_DialWeaponHelp:InitUI()
+    local mTextTitle = GetTransform(self.boxTransform, "Title/mTextTitle")
+    mTextTitle:SetText(GC.Config.DialWeapon.Title1);
+
+    local mGOItems = GetTransform(self.boxTransform, "ScrollView/Viewport/Content/mGOItems")
+    local mTextItem = GetTransform(mGOItems, "mTextItem")
+    mTextItem:SetActive(false);
+    
+    local helpTextList = GC.Config.DialWeapon.Help1;
+    for i, v in ipairs(helpTextList) do
+        local tempText = GC.Extend.CloneNewPrefab(mTextItem, mGOItems, i)
+        tempText:SetText(v.str);
+        tempText:SetActive(true)
+        tempText.localPosition = Vector3(v.x - 40, v.y + 50, 0);
+    end
+
+    local mBtnBack = GetTransform(self.boxTransform, "mBtnBack")
+    self:AddClick(mBtnBack, function()
+		self:ExitAction();
+    end);
+
+    self:EnterAction();
+end
+
+return PW_DialWeaponHelp;

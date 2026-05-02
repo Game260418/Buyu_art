@@ -1,0 +1,66 @@
+--@RefType Assets._GameModule.PlaneWar.Script.PW_GC#M
+local GC = require("PW_GC")
+
+local Box = {}
+--@SuperType Assets._GameModule.PlaneWar.Script.BH_Common.BH_View.BH_BoxBase#Box
+Box = GC.BoxBase.Extend("PW_MatchHelp")
+
+local itemNum = 20;
+
+function Box:OnCreate(data)
+	self.super.OnCreate(self);
+
+	self.box = GC.Extend.LoadPrefab("PW_MatchHelp",self.content);
+
+    self:Init();
+
+	self:AddClick(self.box:FindChild("BtnBack"),function()
+		self:ExitAction();
+    end);
+    
+    -- self:ChangeCount(data.type);
+    self:ChangeCount(1);
+
+	self:EnterAction();
+end
+
+function Box:Init()
+    self.box:FindChild("Title/Text"):SetText(GC.FishMatchConfig.TitleHelp);
+
+    -- self.match = {};
+    self.itemList = {}
+
+    -- for i = 1,2 do
+    --     local match = self.box:FindChild("MatchName/"..i);
+    --     -- match:SetActive(false)
+    --     match:FindChild("off/Text"):SetText(GC.FishMatchConfig.MatchHelp[i].name);
+    --     match:FindChild("on/Text"):SetText(GC.FishMatchConfig.MatchHelp[i].name);
+    --     self:AddClick(match,function()
+    --         self:ChangeCount(i);
+    --     end)
+    --     self.match[i] = match;
+    -- end
+    for i=1,itemNum do
+        local item = self.box:FindChild("Rank/Scroll View/Viewport/Content/"..i);
+        self.itemList[i] = item;
+    end
+end
+
+function Box:ChangeCount(type)
+    -- for i ,v in ipairs(self.match) do
+    --     v:FindChild("on"):SetActive(i == type)
+    --     v:FindChild("off"):SetActive(not (i == type))
+    -- end
+    local info =GC.FishMatchConfig.MatchHelp[type]; 
+    for i=1,itemNum do
+        if i <= info.textNum then
+            local text = info["text"..i];
+            self.itemList[i]:FindChild("Text"):SetText(text);
+            self.itemList[i]:SetActive(true);
+        else
+            self.itemList[i]:SetActive(false);
+        end
+    end
+end
+
+return Box;

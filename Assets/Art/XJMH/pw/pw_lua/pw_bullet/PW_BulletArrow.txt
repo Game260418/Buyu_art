@@ -1,0 +1,108 @@
+-- 轮盘武器: 毁天灭地子弹, 没有碰撞, 全屏攻击, 没有爆点
+local GC = require("PW_GC")
+local Arrow = {};
+
+function Arrow.New()
+    local t = {};
+    setmetatable(t, {
+        __index = Arrow;
+    })
+    return t;
+end
+
+function Arrow:Init(name, parent, path)
+    self.name = name;
+    self.cam = GC.GameMgr.GetGameCam();
+
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bulletEff = GetTransform(self.bullet, "Eff")
+    self.bullet:SetActive(false);
+end
+
+function Arrow:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function Arrow:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.bulletType = data.bulletType;
+    self.sourceUID = data.sourceUID;
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+    self.bulletAngles = data.angles;
+    self.batteryPos = data.batteryPos;
+    self.shootPos = data.pos;
+    self.sendHitDelay = 0.3;
+    self.sendHitTime = 0;
+    self.effTime = 0;
+    self.effDelay = 2.2;
+    self.effEnd = false;
+    self.stopUpate = false;
+    if self.isSelf then 
+        self.arrowHit = SoundMgr:PlayLoopSound(GC.SoundConfig.Blast);
+        self.canHit = true;
+    else
+        self.canHit = false;
+    end
+    self.updateKey = GC.Extend.StartTimer(function()
+		self:Update();
+    end);
+    self.bullet:SetActive(true);
+end
+
+function Arrow:Update()
+    if self.stopUpate then return end
+    local dt = Time.deltaTime;
+    self.sendHitTime = self.sendHitTime - dt;
+    self.effTime = self.effTime - dt;
+    if self.sendHitTime < 0 then
+        self.sendHitTime = self.sendHitDelay;
+        if not self.canHit then return end
+        self:SendHitMsg();
+        -- local enemyList = GC.EnemyMgr.GetEnemyList(); 
+        -- for _, v in pairs(enemyList) do 
+        --     GC.EnemyMgr.OnHit(v.id);
+        --     if self.isSelf then
+        --         self:SendHitMsg(v.id);
+        --     end
+		-- end
+    end
+    if self.effTime < 0 then
+        self.effTime = self.effDelay;
+        if self.effEnd then
+            self.stopUpate = true;
+            self.endFun();
+            GC.BulletMgr.DestroyBullet(self.chairId,self.id);
+        else
+            self.bulletEff:SetActive(false);
+            self.bulletEff:SetActive(true);
+        end
+    end
+end
+
+function Arrow:SendHitMsg()
+    local fishs = GC.EnemyMgr.GetInScreenEnemy()
+    GC.Request.Hit(self.ratio, 0, self.bulletType, self.sourceUID, 0, fishs)
+end
+
+function Arrow:Disappear(fun)
+    self.canHit = false;
+    self.effEnd = true;
+    self.endFun = function()
+        fun();
+    end;
+end
+
+function Arrow:OnDestroy()
+    if self.isSelf then
+        if self.arrowHit ~= nil then 
+            SoundMgr:StopLoopSound(self.arrowHit)
+        end
+    end
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+    self.bullet:SetActive(false);
+end
+
+return Arrow

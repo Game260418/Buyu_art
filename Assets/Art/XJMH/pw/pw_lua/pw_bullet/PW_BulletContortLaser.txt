@@ -1,0 +1,266 @@
+-- 轮盘武器: 扭曲激光子弹
+local GC = require("PW_GC")
+local ContortLaser = {};
+
+function ContortLaser.New()
+    local t = {};
+    setmetatable(t, {
+        __index = ContortLaser;
+    })
+    return t;
+end
+
+function ContortLaser:Init(name, parent, path)
+    self.name = name;
+
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:SetActive(false);
+
+    --当线的X超过30或者Y超过20就已经不在界面
+    self.colliderMaxX = 32;
+    self.colliderMaxY = 22;
+    self.bulletAngles = 0;
+    self.posList = {};
+    self.laserPoslist = {};
+    self.laserPointList = {};
+    
+    self.lineRender = self.bullet:GetComponent("LineRenderer");
+    self.lightRender = GetTransform(self.bullet, "Light"):GetComponent("LineRenderer");
+    self.laserPoint = GetTransform(self.bullet, "point")
+    self.activeCollider = false;
+    self.count = 15;
+    self.delta = 2.5;
+    for i = 1, self.count ,1 do 
+        self.posList[i] = Vector3(0,(i - 1) * self.delta, 0);
+        self.laserPoslist[i] = {};
+        self.laserPoslist[i].basePos = self.posList[i];
+
+        local point = GC.Extend.CloneNewPrefab(self.laserPoint, self.bullet, i);
+        point.gameObject:GetComponent("CollisionTriggerUtility").onTriggerStay2D = function(_, other)
+            if not self.activeCollider then return end
+            self:Collider(tonumber(other.transform.parent.name))
+        end
+        point.gameObject:GetComponent("CircleCollider2D").enabled = false;
+        table.insert(self.laserPointList, point);
+    end
+end
+
+function ContortLaser:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function ContortLaser:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.bulletType = data.bulletType;
+    self.sourceUID = data.sourceUID;
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+    self.bulletAngles = data.angles;
+    self.batteryPos = data.batteryPos;
+    self.shootPos = data.pos;
+    self.shootLen = math.sqrt((self.shootPos.x - self.batteryPos.x) ^ 2 + (self.shootPos.x - self.batteryPos.x) ^ 2)
+    for _, v in ipairs(self.laserPointList) do
+        v:GetComponent("CircleCollider2D").enabled = true;
+    end
+    self.activeCollider = true;
+    if self.isSelf then
+        self.contortLaser = SoundMgr:PlayLoopSound(GC.SoundConfig.ContinuousLaser);
+    end
+    self.colliderPlaneList = {};
+
+    self.updateKey = GC.Extend.StartTimer(function()
+		self:Update();
+    end);
+    self:SetPosition(data.batteryPos);
+    self.bullet:SetActive(true);
+
+    self.lineRender.widthMultiplier = 13;
+    self.lightRender.widthMultiplier = 5;
+    self.showTime = 0
+    self.laserDelay = 0.3
+    self.bulletMaxTime = 0.2;
+    self.bulletMinTime = 0.05;
+    self.attackDelay = 0.3  --改成15个子物体触发后，策划要求加快爆点时间
+    self.actionKey = {};
+end
+
+function ContortLaser:SetAngles(angles)
+    self.bulletAngles = angles;
+end
+
+function ContortLaser:SetPosition(pos)
+    self.pos = Vector3(pos.x, pos.y, 0);
+	self.bullet.position = self.pos; 
+end
+
+function ContortLaser:SetLaserPoslist()
+    self.lineCount = math.modf((self.showTime / self.laserDelay) * (#self.posList - 3) + 3);
+
+    self.lineRender.positionCount = self.lineCount;
+    self.lineRender:SetPositions(self.posList);
+
+    self.lightRender.positionCount = self.lineCount;
+    self.lightRender:SetPositions(self.posList);
+
+    local endColliderPos = false;
+    for i, v in ipairs(self.posList) do
+        local x = v.x;
+        local y = v.y;
+        if (x > self.colliderMaxX) or (y > self.colliderMaxY) or (y < (-1 * self.colliderMaxY)) then
+            if endColliderPos then
+                x = endColliderPos.x;
+                y = endColliderPos.y;
+            else
+                endColliderPos = self.posList[i - 1]
+            end
+        end
+        self.laserPointList[i].localPosition = Vector2(x, y);
+    end
+end
+
+function ContortLaser:Update()
+    local dt = Time.deltaTime;
+    self.showTime = self.showTime + dt;
+    if self.showTime > self.laserDelay then
+        self.showTime = self.laserDelay
+    end
+    if self.colliderPlaneList then
+        for i, v in pairs(self.colliderPlaneList) do
+            v = v - 0.02;
+            self.colliderPlaneList[i] = v;
+        end
+    end
+
+    self.posList[1] = self.laserPoslist[1].basePos;
+    local aimPos = GC.Extend.RoundPoint(Vector3(0, 0, 0), self.laserPoslist[2].basePos, self.bulletAngles);
+    self.posList[2] = aimPos;
+
+    local angles = nil;
+    for i = 3, self.count do
+        angles =  GC.Extend.CalcAngles(self.posList[i - 1],Vector3(0, 0, 0)) + 90;
+        local x = self.posList[i - 1].x + self.delta * Mathf.Sin(-angles * Mathf.Deg2Rad);
+        local y = self.posList[i - 1].y + self.delta * Mathf.Cos(-angles * Mathf.Deg2Rad);
+        self.laserPoslist[i].basePos = Vector3.Lerp(self.laserPoslist[i].basePos, Vector3(x, y, 0), 0.6);
+        self.posList[i] = self.laserPoslist[i].basePos;
+    end
+    self:SetLaserPoslist();
+end
+---------激光碰撞检测---------------------
+function ContortLaser:Collider(id)
+    if self.colliderPlaneList[id] then
+        if self.colliderPlaneList[id] > 0 then
+            return;
+        else
+            self.colliderPlaneList[id] = self.attackDelay;
+        end
+    else
+        self.colliderPlaneList[id] = self.attackDelay;
+    end
+
+    GC.EnemyMgr.OnHit(id);
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Hit_Prop1", self.chairId, {
+        pos = GC.EnemyMgr.GetEnemyPos(id),
+        time = 1,
+    })
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function ContortLaser:SendHitMsg(id)
+    -- local fishs = GC.EnemyMgr.GetInScreenEnemy()
+    local fishs = {id};
+    GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, 0, fishs)
+end
+
+-- function ContortLaser:SendHitMsgList(id)
+--     if (#self.colliderList) > 0 then 
+--         print(self.colliderList[1]);
+--         GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, 0, self.colliderList);
+--         self.colliderList = {};
+--     end
+-- end
+
+function ContortLaser:Disappear(fun)
+    self.activeCollider = false;
+    for i, v in pairs(self.colliderPlaneList) do
+        self.colliderPlaneList[i] = nil;
+    end
+    self.colliderPlaneList = nil;
+
+    if self.isSelf then
+        if self.contortLaser ~= nil then 
+            SoundMgr:StopLoopSound(self.contortLaser)
+        end
+    end
+    local key = GC.Extend.RunAction(self.effect, {
+        {"to", 0, 100, 1, function(value)
+            local lineRenderWidth = 13 * (1 - value * 0.01);
+            self.lineRender.widthMultiplier = lineRenderWidth;
+            local lightRenderWidth = 5 * (1 - value * 0.01);
+            self.lightRender.widthMultiplier = lightRenderWidth;
+        end, ease = GC.Action.EInSine, onEnd = function()
+            fun();
+            GC.BulletMgr.DestroyBullet(self.chairId, self.id);
+        end},
+    })
+    table.insert(self.actionKey, key);
+end
+
+function ContortLaser:OnDestroy()
+    for _, v in ipairs(self.actionKey) do 
+        GC.Extend.StopAction(v);
+    end
+    if self.contortLaser ~= nil then 
+        SoundMgr:StopLoopSound(self.contortLaser)
+    end
+    self.actionKey = nil;
+    if self.colliderPlaneList then
+        for i, v in pairs(self.colliderPlaneList) do
+            self.colliderPlaneList[i] = nil;
+        end
+        self.colliderPlaneList = nil;
+    end
+
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+
+    self.bullet:SetActive(false);
+end
+
+function ContortLaser:CCTweenBackEaseOut(time)
+    if (time >= 1) then return 1 end
+    local overshoot = 1.70158;
+    time = time - 1;
+    return time * time * ((overshoot + 1) * time + overshoot) + 1;
+end
+
+function ContortLaser:CCTweenQuintEaseInOut(time)
+    time = time * 2;
+    if (time < 1) then
+        return 0.5 * time * time * time * time * time;
+    end
+    time = time - 2;
+    return 0.5 * (time * time * time * time * time + 2);
+end
+
+function ContortLaser:CCTweenQuadEaseInOut(time)
+    time = time * 2;
+    if (time < 1) then
+        return 0.5 * time * time;
+    end
+    time = time - 1;
+    return -0.5 * (time * (time - 2) - 1);
+end
+
+function ContortLaser:CCTweenCircEaseInOut(time)
+    time = time * 2;
+    if (time < 1) then
+        return -0.5 * (Mathf.Sqrt(1 - time * time) - 1);
+    end
+    time = time - 2;
+    return 0.5 * (Mathf.Sqrt(1 - time * time) + 1);
+end
+
+return ContortLaser;

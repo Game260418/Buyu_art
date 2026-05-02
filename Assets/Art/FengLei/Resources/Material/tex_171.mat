@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: tex_171
+  m_Shader: {fileID: 4800000, guid: da112b9ddd348cc49bc053d3c3c50d57, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 5
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _MainMaskTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTex:
+        m_Texture: {fileID: 2800000, guid: 13d7daa70bdcc9f4eb73f43344983255, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Normals:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _WaveMaskTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _WaveTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _Alpha: 1
+      _AlphaClip: 1
+      _CLIP_HIDE: 0
+      _DarkCorRange: 2
+      _LightDensity: 1
+      _Light_Dir_X: -0.62
+      _Light_Dir_Y: 1
+      _Light_Dir_Z: -0.78
+      _Specular: 500
+      _Test: 0
+      _WaveAlpha: 0.75
+      _WaveRange: 2
+    m_Colors:
+      _AmbientColor: {r: 0.20436852, g: 0.2332359, b: 0.25735295, a: 0.604}
+      _DarkCor: {r: 0.19824672, g: 0.26237097, b: 0.5188679, a: 0}
+      _LightColor: {r: 1, g: 1, b: 1, a: 1}
+      _OverlayColor: {r: 0, g: 0, b: 0, a: 0}
+      _SpecCor: {r: 1, g: 1, b: 1, a: 0.45490196}
+      _WaveColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []

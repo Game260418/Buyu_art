@@ -1,0 +1,417 @@
+local GC = require("PW_GC")
+local PW_Extend = {};
+
+local Object = UnityEngine.Object;
+local tblInsert = table.insert;
+
+local actionMap = {};
+local actionKey = 0;
+local urlCancel = {}
+
+function PW_Extend.LoadPrefab(assertPath, parent, nodeName)
+    local trans = ResMgr:LoadAssets(assertPath);
+    if trans then
+        trans.name = nodeName or "NoName"
+        trans:SetParent(parent.transform)
+        trans.localPosition = Vector3(0, 0, 0)
+        trans.localScale = Vector3(1, 1, 1)
+
+        return trans
+    end
+   
+    return nil
+end
+
+function PW_Extend.LoadSprite(assetName)
+    return ResMgr:LoadSprite(assetName);
+end
+
+--把value分成设定好位数的字符串(例如1000000, 分割成"1,000,000")
+--@value:要分割的字符
+--@splitDigit: 要分割的长度
+function PW_Extend.GoldNumberFormat(value, splitDigit)
+    --分割的位数
+    local splitDigit = splitDigit or 3;
+    --分割符的个数
+    local splitMark = math.floor(string.len(value) / splitDigit);
+    if splitMark == 0 then
+        return value;
+    end
+
+    local numberList = {};
+    for i = splitMark + 1, 1, -1  do
+        local number = string.sub(value, -splitDigit * i, -splitDigit * (i - 1) - 1);
+        if number ~= "" then
+            table.insert(numberList, number);
+        end
+    end
+    
+    local formatValue = numberList[1];
+    for i = 2, #numberList do
+        formatValue = formatValue .. "," .. numberList[i];
+    end
+
+    return formatValue;
+end
+
+--复制一个预制体
+--@prefab:复制的预制体
+--@parent:父节点
+--@name: 名称
+function PW_Extend.CloneNewPrefab(prefab, parent, name)
+    if not prefab then return end;
+    local object = GameObject.Instantiate(prefab);
+    if parent then
+        object.transform:SetParent(parent.transform, false);
+    end
+    if name then
+        object.name = name;
+    end
+    return object;
+end
+
+--随机角度
+--@pos1:位置1
+--@pos2:位置2
+--@angles: 角度
+function PW_Extend.RoundPoint(pos1, pos2, angles)
+    local rad = angles * Mathf.Deg2Rad;
+    local x, y;
+    local dx = pos2.x - pos1.x;
+    local dy = pos2.y - pos1.y;
+    x = dx * math.cos(rad) - dy * math.sin(rad) + pos1.x;
+    y = dx * math.sin(rad) + dy * math.cos(rad) + pos1.y;
+    return Vector3(x, y, 0);
+end
+
+function PW_Extend.AddClick(node, func, clickSound, ...)
+	func = GC.HallUtils.MakeFunc(func, PW_Extend, ...)
+
+	local funcT = function(obj, eventData)
+		local path = GC.SoundConfig.Button
+		if (clickSound) then
+			path = clickSound
+		end 
+		
+		SoundMgr:PlaySound(path)
+		GC.HallUtils.DelayRun(0, func, obj, eventData)
+	end
+
+	local btn = node:GetComponent("Button")
+	if (btn == nil) then
+		btn = btn:AddComponent("Button")
+	end
+
+	btn.onClick:RemoveAllListeners()
+	btn.onClick:AddListener(function ()
+		funcT()
+	end)
+end
+
+function PW_Extend.LoadEditorPrefab(prefabName,parent,nodeName)
+    return ResMgr.LoadPrefab("Editor",prefabName, parent,nodeName or prefabName, nil);
+end
+
+--[[
+    @desc: 读取资源as UObject(所有unity对象基类)
+]]
+function PW_Extend.LoadAsset(bundleName,assetName)
+    return ResMgr.LoadAsset(bundleName,assetName);
+end
+
+function PW_Extend.RunAction(target, action)
+	actionKey = actionKey + 1;
+	actionMap[actionKey] = GC.Action.Run(target, action);
+	return actionKey;
+end
+
+function PW_Extend.StopAction(actionKey)
+    local action = actionMap[actionKey];
+    if action then
+	   action:Kill(false);
+	   actionMap[actionKey] = nil;
+    end
+end
+
+function PW_Extend.StopAllAction()
+	for _, v in pairs(actionMap) do 
+		v:Kill(false);
+	end
+	actionKey = 0;
+	actionMap = {};
+end
+
+local timerMap = {};
+local timerKey = 0;
+
+function PW_Extend.StartTimer(func, interval, times)
+    timerKey = timerKey + 1;
+	local timer = Timer.New(func, interval or 0, times or -1);
+    timer:Start();
+    timerMap[timerKey] = timer;
+    return timerKey;
+end
+
+function PW_Extend.StopTimer(timerKey)
+	local timer = timerMap[timerKey];
+    if timer then
+       timer:Stop();
+       timerMap[timerKey] = nil;
+    end
+end
+
+function PW_Extend.StopAllTimer()
+	for _,timer in pairs(timerMap) do 
+        timer:Stop();
+	end
+	timerMap = {};
+	timerKey = 0;
+end
+
+function PW_Extend.DelayRun(interval,func)
+	return PW_Extend.StartTimer(func,interval,1);
+end
+
+function PW_Extend.Release()
+    PW_Extend.StopAllAction();
+    PW_Extend.StopAllTimer();
+end
+
+function PW_Extend.FadeAllIn(node,time)
+    local children = node.gameObject:GetComponentsInChildren(typeof(UnityEngine.UI.Graphic));
+    for i = 0 ,children.Length - 1 do 
+        children[i]:CrossFadeAlpha(0,0,true);
+        children[i]:CrossFadeAlpha(1,time,true);
+    end
+end
+
+function PW_Extend.FadeAllOut(node,time)
+    local children = node.gameObject:GetComponentsInChildren(typeof(UnityEngine.UI.Graphic));
+    for i = 0 ,children.Length - 1 do 
+        children[i]:CrossFadeAlpha(0,time,true);
+    end
+end
+    
+function PW_Extend.RendererFadeIn(node,time,callback)
+    node:GetComponent("Renderer").material:SetColor("_Color",Color(1,1,1,0));
+    PW_Extend.RunAction(node,{"to",0,100,time,function(value)
+        local t = value / 100;
+        node:GetComponent("Renderer").material:SetColor("_Color",Color(1,1,1,t));
+    end,    
+    onEnd = function()
+        if callback then 
+            callback();
+        end
+    end});
+end
+
+function PW_Extend.RendererFadeOut(node,time,callback)
+    node:GetComponent("Renderer").material:SetColor("_Color",Color(1,1,1,1));
+    local key;
+    key = PW_Extend.RunAction(node,{"to",0,100,time,function(value)
+        local t = 1 - value / 100;
+        node:GetComponent("Renderer").material:SetColor("_Color",Color(1,1,1,t));
+    end,    
+    onEnd = function()
+        if callback then 
+            callback();
+        end
+        PW_Extend.StopAction(key);
+    end});
+end
+
+function PW_Extend.Destroy(node)
+    Object.Destroy(node);
+end
+
+function PW_Extend.CalcAngles(pos1,pos2)
+    return Mathf.Atan2((pos2.y - pos1.y),(pos2.x - pos1.x)) * Mathf.Rad2Deg;
+end
+
+function PW_Extend.Lerp(a,b,t)
+    local x = a.x + (b.x - a.x) * t;
+    local y = a.y + (b.y - a.y) * t
+    return Vector2(x,y);
+end
+
+function PW_Extend.Repeat(t,L)
+	return t / L - math.floor(t / L);
+end
+
+function PW_Extend.PingPong(t,L)
+	local t = PW_Extend.Repeat(t, 2 * L) * 2;
+	return 1 - math.abs(t - 1);
+end
+
+function PW_Extend.GetTouchCount()
+    if GC.HallPlatform.isWin32 then 
+        return 1;
+    else
+        return Input.touchCount;
+    end
+end
+
+--触碰相关
+function PW_Extend.IsTouchDown(index)
+    if GC.HallPlatform.isWin32 then 
+        return Input.GetMouseButtonDown(0);
+    elseif Input.touchCount > index then
+        return Input.GetTouch(index).phase == 0;
+    end
+    return false;
+end
+
+function PW_Extend.IsTouch(index)
+    if GC.HallPlatform.isWin32 then 
+        return Input.GetMouseButton(0);
+    elseif Input.touchCount > index then
+        return Input.GetTouch(index).phase == 1;
+    end
+    return false;
+end
+
+function PW_Extend.IsTouchUp(index)
+    if GC.HallPlatform.isWin32 then 
+        return Input.GetMouseButtonUp(0);
+    elseif Input.touchCount > index then
+        return Input.GetTouch(index).phase == 4;
+    end
+    return false;
+end
+
+function PW_Extend.GetTouchPos(index)
+    if GC.HallPlatform.isWin32 then 
+        return Input.mousePosition;
+    else
+        return Input.GetTouch(index).position;
+    end
+end
+
+function PW_Extend.BuglyReport(name,message,traceback)
+    --在android平台下，name跟message有用，ios只有traceback可以出现想要的信息，打印在网站的格式如下
+    --Error#name
+    --message
+    --trackback
+    BuglyAgen.ReportException(name,message,traceback);
+end
+
+--[[
+    @desc: 根据传的时间戳返回具体时间
+    --@unixTime: 时间戳
+    @return: data包含year month day hour minute second
+]]
+function PW_Extend.GetTimeData(unixTime)
+    if unixTime and unixTime >= 0 then
+        local tb = {}
+        tb.year = tonumber(os.date("%Y",unixTime))
+        tb.month =tonumber(os.date("%m",unixTime))
+        tb.day = tonumber(os.date("%d",unixTime))
+        tb.hour = tonumber(os.date("%H",unixTime))
+        tb.minute = tonumber(os.date("%PW_Extend",unixTime))
+        tb.second = tonumber(os.date("%S",unixTime))
+        return tb
+    end
+end
+
+
+--这里需要将传给服务器的body设置成json格式  大厅没有接口处理，需要自己写一个
+function PW_Extend.HttpPost(url, wwwForm, onResponse, onError)
+    if nil == url or "" == url then
+        GC.Halluu.SafeCallFunc(onError, "HttpGet Url is null")
+        return nil, nil
+    end
+    local www = WWWEx()
+    www:SetFormData(wwwForm)
+    www:SetHeaders('Content-Type','application/json')
+    www:StartPost(url,onResponse,onError)
+    return www, co
+end
+
+function PW_Extend.SetUrlImage(url,icon,group)
+    if url ~= "" then
+        local www,co = GC.Halluu.HttpGet(url,function(www)
+                            if(icon) then
+                                icon:SetImage(www.texture)
+                            end
+                        end)
+        if urlCancel[group] then
+            tblInsert( urlCancel[group], co)
+        else
+            urlCancel[group] = {};
+            tblInsert( urlCancel[group], co)
+        end
+    else
+        GC.Halluu.setImage(icon,"yxdt_tx1")
+    end
+end
+
+function PW_Extend.ClearUrl(group)
+    if urlCancel[group] then
+        for _, co in pairs(urlCancel[group]) do
+            GC.Halluu.CancelDelayRun(co)
+        end
+    end
+end
+
+function PW_Extend.GetRandNum(minNum,maxNum,lastNum)
+	local rand = math.random(minNum,maxNum)
+	if(rand == lastNum) then
+		rand = rand % maxNum + 1
+	end
+
+	return rand
+end
+
+--ticket转换成： 00:00:00这种格式
+function PW_Extend.TicketFormat(nTicket,noHour)
+    local nHour = math.modf(nTicket / 3600);
+    local nMin = math.modf((nTicket - nHour * 3600) / 60);
+    local nSec = math.modf(nTicket % 60);
+    local szHourText = tostring(nHour);
+    local szMinText = tostring(nMin);
+    local szSecText = tostring(nSec);
+    if (nHour < 10) then
+        szHourText = "0" .. szHourText;
+    end
+    if (nMin < 10) then
+        szMinText = "0" .. szMinText;
+    end
+    if (nSec < 10) then
+        szSecText = "0" .. szSecText;
+    end
+    return (noHour and "" or szHourText..":")..szMinText..":"..szSecText;
+end
+
+---根据颜色的十六进制获取对应的Color对象
+---@param color string
+function PW_Extend.GetHexToColor(color)
+    local len = string.len(color);
+    if len ~= 7 and len ~= 9 then
+        return Color.black;
+    end
+    local toNumber = tonumber;
+    local modf = math.modf;
+    local r = modf(toNumber(string.sub(color, 2, 3), 16) * 100 / 255) * 0.01;
+    local g = modf(toNumber(string.sub(color, 4, 5), 16) * 100 / 255) * 0.01;
+    local b = modf(toNumber(string.sub(color, 6, 7), 16) * 100 / 255) * 0.01;
+    local a = len == 9 and modf(toNumber(string.sub(color, 8, 9), 16) * 100 / 255) * 0.01 or 1;
+    return Color.New(r, g, b, a);
+end
+
+---根据T值，计算贝塞尔曲线上面相对应的点
+---@param t number T值 
+---@param p0 Vector3 起始点 
+---@param p1 Vector3 控制点 
+---@param p2 Vector3 目标点 
+---@return Vector3 根据T值计算出来的贝赛尔曲线点
+function PW_Extend.CalculateCubicBezierPoint(t, p0, p1, p2)
+    local u = 1 - t;
+    local tt = t * t;
+    local uu = u * u;
+    local p = Vector3(p0.x * uu, p0.y * uu, p0.z * uu);
+    p = p + Vector3(p1.x * (2 * u * t), p1.y * (2 * u * t), p1.z * (2 * u * t));
+    p = p + Vector3(p2.x * tt, p2.y * tt, p2.z * tt);
+    return p
+end
+
+return PW_Extend

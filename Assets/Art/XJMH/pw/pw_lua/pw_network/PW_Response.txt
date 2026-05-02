@@ -1,0 +1,565 @@
+local CC = require("CC")
+local GC = require("PW_GC")
+local PW_Response = {};
+PW_Response.RespMap = {}
+
+--忽略服务器回包
+PW_Response.Filter = {
+    ["2_102"] = true;           -- 用户信息 -> 用户分数(用户分数的改变, 全部改为游戏内通知)
+    ["4_101"] = true;           -- 配置信息 -> 游戏属性
+    ["4_110"] = true;           -- 配置信息 -> 配置完成
+    ["5_201"] = true;           -- 桌子信息 -> 桌子信息列表(扯旋使用, 其他游戏不处理)
+    ["5_202"] = true;           -- 桌子信息 -> 桌子信息列表完成(扯旋使用, 其他游戏不处理)
+    ["11_107"] = true;          -- 列表信息 -> 道具配置列表(大厅服处理, 游戏服不处理)
+    ["24_100"] = true;          -- 状态信息 -> 桌子信息
+    ["24_101"] = true;          -- 状态信息 -> 桌子状态
+    ["24_102"] = true;          -- 状态信息 -> 桌子规则
+    ["24_103"] = true;          -- 状态信息 -> 桌子规则接收完成
+    ["101_100"] = true;         -- 框架消息 -> 框架配置(扯旋使用, 其他游戏不处理)
+    ["101_106"] = true;         -- 框架消息 -> 桌主变更
+    ["101_300"] = true;         -- 框架消息 -> 全局消息
+    ["200_8"] = true;           -- 道具消息 -> 清空道具
+    ["200_10"] = true;          -- 道具消息 -> 用户大喇叭消息(大厅服处理, 游戏服不处理)
+}
+
+function PW_Response.Disptach(main, sub, buffer)
+    local respName = main .. "_" .. sub
+    local msg = PW_Response.RespMap[respName]
+    if not msg then
+        if main == 0 and sub == 1 then
+            GC.Request.SendHallPingReq()
+        elseif not PW_Response.Filter[respName] then
+            GC.HallUtils.LogWarn("打飞机消息 " .. main .. "  " .. sub .. "   未处理")
+        end
+
+        return
+    end
+
+    if msg.Pack == "" then
+        msg.Func()
+    else
+        local resp = GC.Message.ParseBuffer(msg.Pack, buffer, sub, main, msg.PackSub)
+        msg.Func(resp)
+    end
+end
+
+function PW_Response.Regist(main, sub, fn)
+    local mainName = GC.MessageDefine.MainID[main]
+    local subName = GC.MessageDefine.RespSubID[sub].ID
+
+    local mainID, subID = GC.Message.GetMainIDAndSubID(mainName, subName)
+    if not mainID or not subID then
+        GC.HallUtils.LogWarn("打飞机消息不存在 [" .. main .. "," .. sub .."]")
+        return
+    end
+
+    local respName = mainID .. "_" .. subID
+    if PW_Response.RespMap[respName] then
+        GC.HallUtils.LogWarn("打飞机消息已注册 " .. respName)
+        return
+    end
+
+    PW_Response.RespMap[respName] = {
+        Pack = GC.MessageDefine.RespSubID[sub].Pack,
+        PackSub = GC.MessageDefine.RespSubID[sub].PackSub,
+        Func = fn
+    }
+end
+
+-- 登录成功
+PW_Response.Regist("GameLogin", "LoginSuccess", function(resp)
+    GC.ViewMgr.CloseWaitTip()
+    GC.HallPlayer.RestLockServer()
+end)
+
+-- 登录失败
+PW_Response.Regist("GameLogin", "LoginError", function(resp)
+    GC.ViewMgr.CloseWaitTip()
+    GC.HallPlayer.RestLockServer()
+
+    if resp.lErrorCode == 2 then
+        local gameID = resp.wKindID
+        local gameName = GC.HallGameConfig.Game[gameID].GameName
+        local serverName = ""
+
+        if GC.HallClientCfg.CheckServerIdList(gameID) then
+            local serverIndex = string.sub(resp.wServerID, 3, 3)
+            local server = GC.HallGameConfig.Server[gameID][tonumber(serverIndex)]
+
+            if server then
+                serverName = server.ServerName
+            end
+        else
+            if gameID ~= GC.HallClientCfg.GameID.ChnChess then
+                serverName = GC.HallGameConfig.Server[gameID][resp.wServerID].ServerName
+            end
+        end
+
+        GC.NetworkManager.ForceCloseSocket()
+        GC.HallViewMgr.ShowTip("你已经在游戏[" .. gameName .. "][" .. serverName .. "]房间了, 请退出后重试")
+    elseif resp.lErrorCode == 4 or resp.lErrorCode == 1 then
+        GC.HallViewMgr.ShowTip(resp.szErrorDescribe)
+    end
+end)
+
+-- 登录完成
+PW_Response.Regist("GameLogin", "LoginFinish", function(resp)
+    GC.Notification.GamePost("LoginGameFinish");
+end)
+
+-- 在线人数
+PW_Response.Regist("GameServerInfo", "OnlineCount", function(resp)
+    -- TODO 不做处理
+end)
+
+-- 房间配置
+PW_Response.Regist("GameInfo", "ServerInfo", function(resp)
+    GC.Data.ArenaIndex = resp.stServiceOption.wServerLevel
+    GC.TableMgr.SetTableInfo(resp.wTableCount, resp.wChairCount)
+end)
+
+-- 服务器时间
+PW_Response.Regist("GameInfo", "ServerTime", function(resp)
+    GC.TableMgr.SaveServerTime(resp.timeServer)
+end)
+
+-- 用户进入
+PW_Response.Regist("GameUser", "UserCome", function(resp)
+    GC.TableMgr.DealUserCome(resp)
+end)
+
+-- 用户状态改变
+PW_Response.Regist("GameUser", "UserStatus", function(resp)
+    GC.TableMgr.DealUserStatus(resp)
+end)
+
+-- 用户起立
+PW_Response.Regist("GameUser", "UserStandup", function(resp)
+    -- TODO 在UserStatus里面处理
+end)
+
+-- 用户离开
+PW_Response.Regist("GameUser", "UserExit", function(resp)
+    -- TODO 在UserStatus里面处理
+end)
+
+-- 用户获得桌子参数
+PW_Response.Regist("GameUser", "UserTableInfo", function(resp)
+    GC.Request.ClientGameInfo()
+end)
+
+-- 游戏配置
+PW_Response.Regist("GameMsg", "SyncConfigs", function(resp)
+    GC.Notification.GamePost("SyncConfigs", resp)
+end)
+
+-- 玩家准备
+PW_Response.Regist("GameMsg", "Ready", function(resp)
+    for _, v in ipairs(resp.playerList) do
+        v.chair = v.chair + 1
+    end
+
+    GC.Notification.GamePost("Ready", resp)
+end)
+
+-- 坐下失败
+PW_Response.Regist("GameUser", "SitFailed", function(resp)
+    GC.Notification.GamePost("SitFailed", resp);
+end)
+
+-- 坐下成功
+PW_Response.Regist("GameUser", "SitSuccess", function(resp)
+    GC.Notification.GamePost("SitSuccess", resp);
+end)
+
+-- 新创建飞机
+PW_Response.Regist("GameMsg", "MonsterSpawn", function(resp)
+    GC.Notification.GamePost("MonsterSpawn", resp)
+end)
+
+-- 射击
+PW_Response.Regist("GameMsg", "Shot", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("Shot", resp)
+end)
+
+-- 击杀飞机
+PW_Response.Regist("GameMsg", "Hit", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("Hit", resp)
+end)
+
+-- 飞机起飞或回位置
+PW_Response.Regist("GameMsg", "Transform", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("Transform", resp)
+end)
+
+-- 切换飞机
+PW_Response.Regist("GameMsg", "SetPlane", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("SetPlane", resp)
+end)
+
+-- 设置飞机倍数
+PW_Response.Regist("GameMsg", "ModRatio", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("ModRatio", resp)
+end)
+
+-- 飞机离开场景
+PW_Response.Regist("GameMsg", "MonsterDestory", function(resp)
+    GC.Notification.GamePost("MonsterDestory", resp)
+end)
+
+-- 锁定飞机
+PW_Response.Regist("GameMsg", "Lock", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("Lock", resp)
+end)
+
+-- 同步飞机位置
+PW_Response.Regist("GameMsg", "PlanePosSync", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("PlanePosSync", resp)
+end)
+
+-- buff组结束
+PW_Response.Regist("GameMsg", "StateEnd", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("StateEnd", resp)
+end)
+
+-- 特殊状态结算
+PW_Response.Regist("GameMsg", "GainSettle", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("GainSettle", resp)
+end)
+
+-- 飞机被吸入黑洞
+PW_Response.Regist("GameMsg", "FallIntoBlackHole", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("FallIntoBlackHole", resp)
+end)
+
+-- 同步黑洞位置
+PW_Response.Regist("GameMsg", "SyncBlackHolePos", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("SyncBlackHolePos", resp)
+end)
+
+-- 爆裂金鲨结算
+PW_Response.Regist("GameMsg", "ExplodeSettle", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("ExplodeSettle", resp)
+end)
+
+-- 转盘武器信息
+PW_Response.Regist("GameMsg", "WeaponPieceInfo", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("WeaponPieceInfo", resp)
+end)
+
+-- 购买转盘武器
+PW_Response.Regist("GameMsg", "BuyWeapon", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("BuyWeapon", resp)
+end)
+
+-- 向同桌同步信息
+PW_Response.Regist("GameMsg", "UpdateBulletData", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("UpdateBulletData", resp)
+end)
+
+-- 强制结算
+PW_Response.Regist("GameMsg", "StateForceSettle", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("StateForceSettle", resp)
+end)
+
+-- 释放核弹
+PW_Response.Regist("GameMsg", "UseMissile", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("UseMissile", resp)
+end)
+
+-- 一键释放核弹
+PW_Response.Regist("GameMsg", "UseMissileBatch", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("UseMissileBatch", resp)
+end)
+
+-- 双倍奖励增加子弹
+PW_Response.Regist("GameMsg", "AddMissedBullet", function(resp)
+    resp.chair = resp.chair + 1
+    GC.Notification.GamePost("AddMissedBullet", resp)
+end)
+
+-- 同步分数
+PW_Response.Regist("GameMsg", "GainNotify", function(resp)
+    resp.chair =  resp.chair + 1
+    GC.Notification.GamePost("GainNotify", resp)
+end)
+
+-- buff结束
+PW_Response.Regist("GameMsg", "BuffFinish", function(resp)
+    resp.chair =  resp.chair + 1
+    GC.Notification.GamePost("BuffFinish", resp)
+end)
+
+-- 双倍返回
+PW_Response.Regist("GameMsg", "ExtraMul", function(resp)
+
+end)
+
+-- 双倍通知
+PW_Response.Regist("GameMsg", "ExtraMulNotify", function(resp)
+    resp.chair_idx = resp.chair_idx + 1
+    GC.Data.SetBulletMulti(resp.chair_idx, resp.extra_mul == 1 and 2 or 1)
+
+    if resp.chair_idx == GC.Data.SelfChairId then
+        GC.Notification.GamePost("ExtraMulNotify", resp)
+    end
+end)
+
+-- 攻击前摇
+PW_Response.Regist("GameMsg", "PreHit", function(resp)
+    GC.Notification.GamePost("PreHit", resp)
+end)
+
+-- 同步动画
+PW_Response.Regist("GameMsg", "SyncAnimation", function(resp)
+    GC.Notification.GamePost("SyncAnimation", resp)
+end)
+
+-- 打开或关闭免费奖池界面
+PW_Response.Regist("GameMsg", "FreePoolInfo", function(resp)
+    GC.FreeLotteryMgr:OnUserFreePoolInfo(resp)
+end)
+
+-- 免费奖池抽奖
+PW_Response.Regist("GameMsg", "FreePoolLottery", function(resp)
+    if GC.Data.CheckIsSelf(resp.chair_idx + 1) then
+        GC.FreeLotteryMgr:OnFreeLotteryDraw(resp)
+    end
+end)
+
+-- 玩家开启或关闭免费奖池
+PW_Response.Regist("GameMsg", "FreePoolOpen", function(resp)
+    if GC.Data.CheckIsSelf(resp.chair_idx + 1) then
+        GC.FreeLotteryMgr:UpdateUserOpenState(resp.OpenFreePool)
+    end
+end)
+
+-- 玩家免费奖池分数同步
+PW_Response.Regist("GameMsg", "FreePoolScoreSync", function(resp)
+    if GC.Data.CheckIsSelf(resp.chair_idx + 1) then
+        GC.FreeLotteryMgr:UpdateScoreDataByLevel(resp.score)
+    end
+end)
+
+-- 消息限流通知
+PW_Response.Regist("GameSystem", "MsgRateLimit", function(resp)
+    GC.HallViewMgr.ShowTip(resp.desc)
+end)
+
+-- 房间消息
+PW_Response.Regist("GameSystem", "RoomMsg", function(resp)
+    GC.Notification.GamePost("Room_Message", resp)
+end)
+
+-- 游戏提示
+PW_Response.Regist("FrameMsg", "GamePrompt", function(resp)
+    -- TODO 暂不处理
+end)
+
+-- 系统消息
+PW_Response.Regist("FrameMsg", "SysMessage", function(resp)
+    if (resp and resp.wMessageType == 16) then
+        -- 显示在默认跑马灯
+        if resp.szContent ~= "" and (GC.HallPlayer.GetTempArenaId() ~= 0 or Util.subGameMode) then
+            GC.HallRollMsgMgr.AddRollMessage(GC.HallClientCfg.ROLLBAR_TYPE.Kind, resp.szContent);
+        end
+    end
+end)
+
+-- 道具初始化
+PW_Response.Regist("Prop", "ClearMyProp", function()
+    -- TODO 无需处理
+end)
+
+-- 道具列表
+PW_Response.Regist("Prop", "MyProp", function(resp)
+    if resp and resp.items and #resp.items > 0 then
+        local missileList = {}
+        local weaponNumList = {}
+        for _, v in ipairs(resp.items) do
+            local prop = GC.HallPropsConfig.Prop[v.wItemID]
+            if prop then
+                for _, gameID in ipairs(prop.GameList) do
+                    if gameID == GC.HallClientCfg.GameID.PW then
+                        if v.wItemID >= 1000 and v.wItemID <= 1003 then
+                            -- 弹头道具
+                            table.insert(missileList, {id = v.wItemID, num = v.wAmount})
+                        elseif v.wItemID >= 3001 and v.wItemID <= 3004 then
+                            -- body
+                            table.insert(weaponNumList, {id = v.wItemID, num = v.wAmount})
+                        end
+                    end
+                end
+            end
+        end
+
+        -- 设置弹头数据
+        GC.Data.SetTempMissileList(missileList)
+
+        -- 设置武器碎片数据
+        if GC.Data.GetDialWeaponPiecesInfo() then
+            GC.Data.SyncFrameWeaponNumInfo()
+        else
+            GC.Data.SetFrameWeaponNumInfo(weaponNumList)
+        end
+    end
+end)
+
+-- 用户升级
+PW_Response.Regist("FrameMsg", "UserLevelUp", function(resp)
+    if resp.dwUserID == CC.PlayerData.GetDbId() then
+        do
+            local oldItems = {}
+            local newItems = {}
+            for id = 1000, 1003, 1 do
+                local oldNum = GC.Data.GetMissileNum(id)
+                oldItems[id] = oldNum
+                newItems[id] = oldNum
+            end
+            local rewards = GC.HallUtils.FormatRewards(resp.szItemList)
+            local addScore = 0
+            local addDiamond = 0
+            local addTicket = 0
+            for _, v in pairs(rewards) do
+                if v.id == GC.HallClientCfg.DAIBI_ID.DAIBI_ID_GOLD then
+                    addScore = v.num
+                end
+
+                if v.id == GC.HallClientCfg.DAIBI_ID.DAIBI_ID_DIAMOND then
+                    addDiamond = v.num
+                end
+
+                if v.id == GC.HallClientCfg.DAIBI_ID.DAIBI_ID_TICKET then
+                    addTicket = v.num
+                end
+                if v.id >= 1000 and v.id <= 1003 then
+                    newItems[v.id] = newItems[v.id] + v.num
+                end
+            end
+            local oldItem = ""
+            for id, num in pairs(oldItems) do
+                oldItem = oldItem .. string.format("%s_%s", id, num) .. ";"
+            end
+            oldItem = oldItem ..
+                string.format("%s_%s;%s_%s;%s_%s", GC.HallClientCfg.DAIBI_ID.DAIBI_ID_GOLD, GC.Data.ClientScore,
+                    GC.HallClientCfg.DAIBI_ID.DAIBI_ID_DIAMOND, GC.HallPlayer.GetDiamond(),
+                    GC.HallClientCfg.DAIBI_ID.DAIBI_ID_TICKET, GC.HallPlayer.GetTicket())
+
+            local newItem = ""
+            for id, num in pairs(newItems) do
+                newItem = newItem .. string.format("%s_%s", id, num) .. ";"
+            end
+            newItem = newItem .. string.format("%s_%s;%s_%s;%s_%s", GC.HallClientCfg.DAIBI_ID.DAIBI_ID_GOLD, addScore,
+                GC.HallClientCfg.DAIBI_ID.DAIBI_ID_DIAMOND, addDiamond, GC.HallClientCfg.DAIBI_ID.DAIBI_ID_TICKET,
+                addTicket)
+            GC.DataReport.UserLevelUp({
+                RewardItem = resp.szItemList,
+                OldItem = oldItem,
+                NewItem = newItem,
+                Lv = GC.HallPlayer.GetLevel(),
+                NewLv = resp.wUserLevel,
+            })
+        end
+        GC.HallViewMgr.OpenUserLevelUpInGame(resp, function()
+            local rewards = GC.HallUtils.FormatRewards(resp.szItemList)
+            for _, v in pairs(rewards) do
+                -- 增加弹头
+                if v.id >= 1000 and v.id <= 1003 then
+                    GC.Data.AddMissileNum(v.id, v.num);
+                end
+            end
+        end)
+    end
+end)
+
+------------------------------------------ pc大厅开始 ------------------------------------------
+
+-- 用户信息
+PW_Response.Regist("IPC_MAIN_USER", "IPC_SUB_USER_COME", function(resp)
+    print("IPC_SUB_USER_COME")
+    if resp.dwUserID == GC.Data.PlayerId then
+        CC.PlayerData.SetIPCUserInfo(resp);
+    end
+    GC.TableMgr.DealUserCome(resp);
+end)
+
+-- 用户积分
+PW_Response.Regist("IPC_MAIN_USER", "IPC_SUB_USER_SCORE", function(resp)
+    print("IPC_SUB_USER_SCORE")
+
+    GC.BatteryMgr.SetScore(GC.TableMgr.GetUserByUserID(resp.UserScore.dwUserID).wChairID, resp.UserScore.lGold);
+end)
+
+-- 用户状态
+PW_Response.Regist("IPC_MAIN_USER", "IPC_SUB_USER_STATUS", function(resp)
+    print("IPC_SUB_USER_STATUS")
+    GC.TableMgr.DealUserStatus(resp)
+end)
+
+-- 房间信息
+PW_Response.Regist("IPC_MAIN_CONFIG", "IPC_SUB_SERVER_INFO", function(resp)
+    print("IPC_SUB_SERVER_INFO")
+    GC.Data.PlayerId = resp.dwUserID;
+    -- print(resp.dwUserID);
+    -- print(CC.PlayerData.userID);
+    GC.HallPlayer.SetDbId(resp.dwUserID);
+    -- CC.PlayerData.userID = resp.dwUserId;
+    -- GC.TableMgr.SetCurrentServerID(resp.wServerID)
+    GC.TableMgr.SetTableInfo(resp.wTableCount, resp.wChairCount)
+    GC.Data.CurrentServerId = resp.wServerID
+end)
+
+-- 道具配置信息
+PW_Response.Regist("IPC_MAIN_CONFIG", "IPC_SUB_SERVICE_PROPLIST", function(resp)
+    print("IPC_SUB_SERVICE_PROPLIST")
+end)
+
+-- 回放
+PW_Response.Regist("IPC_MAIN_CONFIG", "IPC_SUB_SERVICE_OPTION", function(resp)
+    print("IPC_SUB_SERVICE_OPTION")
+    GC.FreeLotteryMgr.currentLevel = resp.wServerLevel
+    GC.Data.CurrentArenaId = resp.wServerLevel
+end)
+
+-- 道具信息开始
+PW_Response.Regist("IPC_MAIN_CONCTROL", "SUB_GF_PROP_GET_HEAD", function(resp)
+    print("SUB_GF_PROP_GET_HEAD")
+end)
+
+-- 道具信息
+PW_Response.Regist("IPC_MAIN_CONCTROL", "SUB_GF_PROP_GET", function(resp)
+    print("SUB_GF_PROP_GET")
+end)
+
+-- 关闭框架
+PW_Response.Regist("IPC_MAIN_CONCTROL", "IPC_SUB_CLOSE_FRAME", function(resp)
+    print("IPC_SUB_CLOSE_FRAME")
+    Application.Quit();
+end)
+
+-- 初始化消息完成
+PW_Response.Regist("IPC_MAIN_CONCTROL", "IPC_SUB_START_FINISH", function(resp)
+    print("IPC_SUB_START_FINISH")
+    GC.Notification.GamePost("IPC_SUB_START_FINISH", resp)
+end)
+
+------------------------------------------ pc大厅结束 ------------------------------------------
+return PW_Response;

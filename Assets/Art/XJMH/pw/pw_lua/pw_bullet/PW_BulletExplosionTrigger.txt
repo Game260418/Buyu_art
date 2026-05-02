@@ -1,0 +1,116 @@
+--爆炸鲨子弹类
+local GC = require("PW_GC")
+local PW_BulletExplosionTrigger = {};
+
+function PW_BulletExplosionTrigger.New()
+    local t = {};
+    setmetatable(t,{
+        __index = PW_BulletExplosionTrigger;
+    })
+    return t;
+end
+
+function PW_BulletExplosionTrigger:Init(name, parent, path)
+    self.name = name;
+
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:SetActive(false);
+
+    self.collider = self.bullet:FindChild("Collider");
+    self.collider.gameObject:GetComponent("CollisionTriggerUtility").onTriggerEnter2D = function(_, other)
+        if not self.activeCollider then return end
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+end
+
+function PW_BulletExplosionTrigger:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function PW_BulletExplosionTrigger:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+
+    self.delay = data.delay or 0;
+    self.pos = data.pos;
+    self.bullet.position = self.pos; 
+    self.actionKey = {};
+
+    self.updateKey = GC.Extend.StartTimer(function()
+		self:Update();
+	end);
+
+    self.sourceUID = data.sourceUID;
+    self.bulletType = data.bulletType;
+    if self.delay > 0 then 
+        self.activeCollider = false;
+        self.bullet:SetActive(false);
+    else
+        self:Active();
+    end
+end
+
+function PW_BulletExplosionTrigger:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, 0)
+end
+
+function PW_BulletExplosionTrigger:Active()
+    self.bullet:SetActive(true);
+    self.activeCollider = true;
+    self.collider.localScale = Vector3(0, 0, 0);
+    local key = GC.Extend.RunAction(self.collider, {
+        {"delay", 0.3, onEnd = function()
+            self.activeCollider = true;
+        end},
+        {"scaleTo", 10, 10, 1.8, onEnd = function()
+            self.activeCollider = false;
+        end},
+        {"delay", 1, onEnd = function()
+            GC.BulletMgr.DestroyBullet(self.chairId, self.id);
+        end}
+    })
+    table.insert(self.actionKey, key);
+end
+
+function PW_BulletExplosionTrigger:Update()
+    local dt = Time.deltaTime;
+    if self.delay > 0 then
+        self.delay = self.delay - dt;
+        if self.delay <= 0 then
+            self:Active();
+        end
+    end
+end
+
+function PW_BulletExplosionTrigger:Collider(id)  
+    GC.EnemyMgr.OnHit(id);
+
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Explosion_1", self.chairId, {
+        pos = GC.EnemyMgr.GetEnemyPos(id),
+        time = 1,
+    })
+
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function PW_BulletExplosionTrigger:OnDestroy()
+    if self.isSelf then
+        GC.Request.ExplodeSettle(self.sourceUID)
+    end
+
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+
+    for _, v in ipairs(self.actionKey) do 
+        GC.Extend.StopAction(v);
+    end
+    self.actionKey = nil;
+
+    self.bullet:SetActive(false);
+end
+
+return PW_BulletExplosionTrigger;

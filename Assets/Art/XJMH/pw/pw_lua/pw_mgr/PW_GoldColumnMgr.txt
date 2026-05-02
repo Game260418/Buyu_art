@@ -1,0 +1,184 @@
+local GC = require("PW_GC")
+
+local PW_GoldColumnMgr = {};
+local ColumnList;
+local ColumnType;
+local SeqUpdate;
+local DataSequence;
+local ColumnOffset;
+
+----------预加载部分----------
+local ColumnPool;
+local PreloadIndex;
+local PreloadFinish;
+local PreloadUpdateKey;
+
+local PreloadList = {
+    {prefab = "PW_GoldColumn_Self", num = 4, path = "Assets/Bundles/PW/PW_Prefab/Game/Goldcolumn/PW_GoldColumn_Self.prefab"},
+    {prefab = "PW_GoldColumn_Other", num = 4, path = "Assets/Bundles/PW/PW_Prefab/Game/Goldcolumn/PW_GoldColumn_Other.prefab"},
+}
+
+function PW_GoldColumnMgr.Preload()
+    ColumnPool = {};
+
+    for _, v in ipairs(PreloadList) do 
+        ColumnPool[v.prefab] = {maxNum = v.num, path = v.path};
+    end
+
+    PreloadFinish = false;
+    PreloadIndex = 1;
+    PreloadUpdateKey = GC.Extend.StartTimer(function()
+	    PW_GoldColumnMgr.Preloading();
+	end);
+end
+
+function PW_GoldColumnMgr.IsPreloadFinish()
+    return PreloadFinish;
+end
+
+-- 特效预加载完成
+function PW_GoldColumnMgr.PreloadFinish()
+	PreloadFinish = true;
+	GC.Extend.StopTimer(PreloadUpdateKey);
+end
+
+function PW_GoldColumnMgr.Preloading()
+    if PreloadIndex > #PreloadList then 
+        PW_GoldColumnMgr.PreloadFinish();
+    else
+        local data = PreloadList[PreloadIndex];
+        local prefab = data.prefab;
+        local path = data.path;
+
+        for i = 1, data.num, 1 do 
+            local column = GC.GoldColumn.New();
+            local parent = GC.GameMgr.GetUiEffectLayer();
+            column:Init(prefab, parent, path);
+            table.insert(ColumnPool[prefab], column);
+        end
+        PreloadIndex = PreloadIndex + 1;
+    end
+end
+
+function PW_GoldColumnMgr.DestroyColumnPool()
+    for _, typeList in pairs(ColumnPool) do 
+        for _, item in ipairs(typeList) do 
+            item:Release();
+        end
+    end
+    ColumnPool = {};
+end
+
+function PW_GoldColumnMgr.GetColumnFromPool(prefab, chairId, data)
+    local column = nil;
+    ColumnType[chairId] = not ColumnType[chairId];
+    if #ColumnPool[prefab] > 0 then 
+        column = table.remove(ColumnPool[prefab]);
+    else
+        column = GC.GoldColumn.New();
+        local parent = GC.GameMgr.GetUiEffectLayer();
+        local path = ColumnPool[prefab].path
+        column:Init(prefab, parent, path);
+    end	
+    table.insert(ColumnList[chairId], column);
+    column:OnCreate(chairId, ColumnType[chairId], #ColumnList[chairId], data);
+    return column;
+end
+
+function PW_GoldColumnMgr.RemoveColumnToPool(column)
+    local prefab = column.enemyId;
+
+    if #ColumnPool[prefab] == ColumnPool[prefab].maxNum then
+        column:OnDestroy();
+		column:Release();
+    else
+        column:OnDestroy();
+		table.insert(ColumnPool[prefab], column);
+	end
+end
+
+----------预加载部分完结----------
+function PW_GoldColumnMgr.EnterGame()
+    ColumnList = {
+        [1] = {},
+        [2] = {},
+    };
+    ColumnType = {
+        [1] = true,
+        [2] = true,
+    }
+    DataSequence = {
+        [1] = {},
+        [2] = {},
+    }
+    SeqUpdate = GC.Extend.StartTimer(function()
+        PW_GoldColumnMgr.CheckData();
+    end)
+end
+
+function PW_GoldColumnMgr.ExitGame()
+    GC.Extend.StopTimer(SeqUpdate);
+    PW_GoldColumnMgr.DestroyAllColumn();
+    PW_GoldColumnMgr.DestroyColumnPool();
+end
+
+function PW_GoldColumnMgr.CheckData()
+    for i = 1, 2, 1 do 
+        if DataSequence[i][1] and #ColumnList[i] < 5 then 
+            local data = table.remove(DataSequence[i], 1);
+            PW_GoldColumnMgr.CreateColumn(i, data);
+        end
+    end
+end
+
+function PW_GoldColumnMgr.InsertColumn(chairId, data)
+    table.insert(DataSequence[chairId], data);
+end
+
+function PW_GoldColumnMgr.CreateColumn(chairId, data)
+    local column = PW_GoldColumnMgr.GetColumnFromPool(data.prefab, chairId, data)
+    return column;
+end
+
+function PW_GoldColumnMgr.DestroyColumn(chairId, column)
+    for i, v in ipairs(ColumnList[chairId]) do 
+        if v == column then 
+            PW_GoldColumnMgr.RemoveColumnToPool(column);
+            table.remove(ColumnList[chairId], i);
+            return
+        end
+    end
+end
+
+function PW_GoldColumnMgr.Move(chairId)
+    local delay = #ColumnList[chairId] > 3 and 0 or 1;
+    for _, v in ipairs(ColumnList[chairId]) do 
+        v:Move(delay);
+    end   
+end
+
+function PW_GoldColumnMgr.DestroyPlayerColumn(chairId)
+    if ColumnList[chairId] then 
+        for _, v in ipairs(ColumnList[chairId]) do 
+            PW_GoldColumnMgr.RemoveColumnToPool(v);
+        end
+        ColumnList[chairId] = {};
+        DataSequence[chairId] = {};
+    end
+end
+
+function PW_GoldColumnMgr.DestroyAllColumn()
+    for i, v in pairs(ColumnList) do
+		PW_GoldColumnMgr.DestroyPlayerColumn(i);
+    end
+    ColumnList = {
+        [1] = {},
+        [2] = {},
+    };
+    DataSequence = {
+        [1] = {},
+        [2] = {},
+    }
+end
+
+return PW_GoldColumnMgr

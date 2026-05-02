@@ -1,0 +1,8 @@
+local GC = require("PW_GC")
+local PW_ViewAdapter = {};
+
+function PW_ViewAdapter.OpenShoppingView(type)
+    GC.HallViewMgr.OpenShoppingView(type, GC.HallClientCfg.GameID.PW, GC.Data.ClientScore or GC.Data.ServerScore)
+end
+
+return PW_ViewAdapter

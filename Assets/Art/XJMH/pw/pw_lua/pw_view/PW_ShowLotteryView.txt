@@ -1,0 +1,303 @@
+local GC = require("PW_GC")
+
+local View = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_ShowLotteryView.prefab", "PW_ShowLotteryView")
+local Unit = {
+    [1] = "个",
+    [2] = "十",
+    [3] = "百",
+    [4] = "千",
+    [5] = "万",
+    [6] = "十万",
+    [7] = "百万",
+    [8] = "千万",
+    [9] = "亿",
+    [10] = "十亿",
+    [11] = "百亿",
+};
+
+function View:OnCreate(data)
+    SoundMgr:PlaySound(GC.SoundConfig.ShowLottery);
+
+    self.countDownText = self:FindChild("Text");
+    self.countDownText:SetActive(false);
+
+    self.data = data
+    self.awardList = {};
+    self.radius = 350;
+    self.angle = 90;
+    self.delta = 60
+    for i = 1, 6, 1 do
+        local award = self:FindChild(i);
+        award:FindChild("Effect"):SetActive(false);
+        award:FindChild("NameFrame"):SetActive(false);
+        award:FindChild("Box"):GetComponent("Button").interactable = true;
+        self:AddClick(award:FindChild("Box"), function()
+            self:RequestAward(i);
+        end)
+        self.awardList[i] = award;
+        self:SetAwardPosition(i);
+    end
+
+    self.updateKey = self:StartTimer(function()
+        self:Rotate();
+    end)
+
+    self.clickIndex = 1;
+
+    self:RegisterEvent();
+end
+
+function View:SetAwardPosition(i)
+    local rad = (self.angle + self.delta * (i - 1)) * Mathf.Deg2Rad;
+    local pos = Vector3(self.radius * Mathf.Cos(rad) * 1.1, self.radius * Mathf.Sin(rad));
+    self.awardList[i].localPosition = pos;
+end
+
+function View:Rotate()
+    self.angle = self.angle - 8;
+    self.radius = self.radius - 8;
+    if self.radius <= 0 then
+        self.radius = 0;
+        self:StopTimer(self.updateKey);
+        self:Move();
+    end
+    for i = 1, 6, 1 do
+        self:SetAwardPosition(i);
+    end
+end
+
+function View:Move()
+    for i = 1, 6, 1 do
+        self:RunAction(self.awardList[i], {
+            { "delay", i * 0.2 },
+            {
+                "localMoveTo",
+                (i - 1) % 3 * 240 - 240,
+                Mathf.Floor((i - 1) / 3) * -250 + 145,
+                0.2,
+                ease = GC.Action.EInSine,
+                onEnd = function()
+                    if i == 6 then
+                        self:CanOpen();
+                    end
+                end
+            },
+        })
+    end
+end
+
+function View:CanOpen()
+    self.time = 10;
+    self.countDownText:SetActive(true);
+    self.countDownText:SetText(self.time .. GC.Config.Text.FreeLotteryCountDown);
+
+    self.countDownUpdatekey = self:StartTimer(function()
+        self.time = self.time - 1;
+        self.countDownText:SetText(self.time .. GC.Config.Text.FreeLotteryCountDown);
+        if self.time <= 0 then
+            self:RequestAward(1);
+            return
+        end
+    end, 1);
+end
+
+function View:RequestAward(index)
+    self:StopTimer(self.countDownUpdatekey);
+    self.countDownText:SetActive(false);
+
+    self.clickIndex = index;
+
+    for i = 1, 6, 1 do
+        self.awardList[i]:FindChild("Box"):GetComponent("Button").interactable = false;
+    end
+
+    self:ShowResult()
+end
+
+function View:ShowResult()
+    local data = self.data
+    local chairId = data.chair_idx + 1;
+    SoundMgr:PlaySound(GC.SoundConfig.FreeLotteryBox);
+
+    local configData = GC.FreeLotteryMgr:GetConfigData(data.level)
+    local goods = configData.awardList
+
+    self:RandomSort(goods);
+
+    local lotteryAward = nil
+    for k, v in ipairs(goods) do
+        if v.awardType == data.item.awardType and v.awardNum == data.item.awardNum then
+            lotteryAward = table.remove(goods, k)
+            break
+        end
+    end
+    if lotteryAward then
+        table.insert(goods, self.clickIndex, lotteryAward)
+    end
+
+    for i, v in ipairs(goods) do
+        local isAward = i == self.clickIndex;
+        local award = self.awardList[i];
+        local awardConfig = GC.Config.FreeLotteryAwardConfig[v.awardType]
+        award:FindChild("NameFrame/Name"):SetText(string.format("%sx%s", awardConfig.name, v.awardNum))
+        local NameFrame = award:FindChild("NameFrame")
+
+        self:RunAction(NameFrame, {
+            { "fadeToAll", 0, 0 }
+        });
+
+        self:RunAction(award, {
+            {
+                "delay",
+                isAward and 0 or 2,
+                onEnd = function()
+                    award:FindChild("Box"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0, "stand02",
+                        false);
+                end
+            },
+            {
+                "delay",
+                0.65,
+                onEnd = function()
+                    NameFrame:SetActive(true)
+                    self:RunAction(NameFrame, {
+                        { "fadeToAll", 1, 0.4 }
+                    });
+                    self:ShowAward(award, awardConfig.clientId);
+                    award:FindChild("Effect"):SetActive(isAward);
+                end
+            }
+        })
+
+        if isAward then
+            self:ShowUnit(self.awardList[i], v);
+        end
+    end
+
+    local aimPos = GC.BatteryMgr.GetAprkPos(chairId);
+    self:RunAction(self.transform, {
+        {
+            'delay',
+            4,
+            onEnd = function()
+                for i = 1, 6, 1 do
+                    local award = self.awardList[i];
+                    if i ~= self.clickIndex then
+                        self:RunAction(award, { "fadeToAll", 0, 0.5 });
+                    else
+                        self:RunAction(award, { "localMoveTo", 0, 0, 0.55 });
+                    end
+                end
+            end
+        },
+        { 'delay', 2 },
+        {
+            "to",
+            0,
+            100,
+            0.4,
+            function(value)
+                local t = value / 100;
+                self.awardList[self.clickIndex].position = Vector3(aimPos.x * t, aimPos.y * t, 0);
+                local scale = 1 - t;
+                self.awardList[self.clickIndex].localScale = Vector3(scale, scale, scale);
+            end,
+            onEnd = function()
+                self:CheckGetAward(chairId, data.item);
+                self:Destroy();
+            end
+        }
+    })
+end
+
+function View:ShowAward(award, awardIndex)
+    awardIndex = tonumber(awardIndex);
+    for i = 1, 7, 1 do
+        local node = award:FindChild("ItemList/" .. i);
+        if i == awardIndex then
+            self:RunAction(node, {
+                {
+                    "fadeToAll",
+                    0,
+                    0,
+                    onEnd = function()
+                        node:SetActive(true);
+                    end
+                },
+                { "fadeToAll", 1, 0.3 }
+            });
+        else
+            node:SetActive(false);
+        end
+    end
+end
+
+function View:RandomSort(t)
+    local len = #t;
+    for i = 1, 5, 1 do
+        local data = table.remove(t, math.random(1, len));
+        table.insert(t, data);
+    end
+end
+
+function View:CheckIsCoin(awardType)
+    return awardType == 1;
+end
+
+function View:CheckIsRocket(awardType)
+    return awardType >= 1000 and awardType <= 1003;
+end
+
+function View:CheckIsTicket(awardType)
+    return awardType == 3;
+end
+
+function View:ShowUnit(award, data)
+    if self:CheckIsCoin(data.type) or self:CheckIsTicket(data.type) then
+        local digitCount = string.len(tostring(data.num))
+        local unitText = award:FindChild("NameFrame/Name/Unit");
+        if Unit[digitCount] then
+            unitText:SetText(Unit[digitCount]);
+            unitText:SetActive(true);
+        else
+            unitText:SetActive(false);
+        end
+    end
+end
+
+function View:CheckGetAward(chairId, data)
+    if self:CheckIsCoin(data.awardType) then
+        -- GC.HallUtils.LogWarn("玩家抽中金币，数量:"..data.awardNum);
+        if GC.Data.CheckIsSelf(chairId) then
+            GC.Data.SetServerScore(GC.Data.ServerScore + data.awardNum)
+        end
+        GC.Data.AddScore(chairId, data.awardNum)
+    end
+
+    if self:CheckIsRocket(data.awardType) then
+        -- GC.HallUtils.LogWarn("玩家抽中火箭炮"..data.awardType.."，数量:"..data.awardNum);
+        GC.Data.AddMissileNum(data.awardType, data.awardNum);
+    end
+end
+
+function View:RegisterEvent()
+    ---切后台
+    GC.HallNotificationCenter:Register(self, function()
+        self:Destroy();
+    end, GC.HallNotifications.OnGamePause)
+    ---断线
+	GC.Notification.GameRegister(self, "Game_Disconnect", function()
+		self:Destroy()
+	end)
+end
+
+function View:UnregisterEvent()
+    GC.HallNotificationCenter:UnregisterAll(self)
+    GC.Notification.UnregisterAll(self)
+end
+
+function View:OnDestroy()
+    self:UnregisterEvent();
+end
+
+return View;

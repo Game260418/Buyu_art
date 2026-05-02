@@ -1,0 +1,487 @@
+local GC = require("PW_GC");
+local Prop = GC.HallClass("IronFist", GC.PropBase);
+local limitT, limitB, limitL, limitR = GC.GameMgr.GetLayerLimit();
+
+--攻击方式权重
+local StateWeight = { 50, 50 }; --轻击，重击
+local AttackState = {
+    None = 0, --无攻击
+    Tap = 1, --轻击
+    Knock = 2 --重击
+}
+local DurationList = { 1, 1.5, 1.5, 2 };
+local RotationLimit = { 0, 90 };
+local MoveToOriginSpeed = 1;
+local AttackInterval = 1.5;
+local BulletRadius = 10;
+local AttackDuration = 1;
+local ShakeScreenTime = 1;
+local HandAttackDelay = 0.6;
+
+function Prop:OnInit()
+    local holeNode = self.prop:FindChild("Hole");
+    self.hole = {
+        node = holeNode,
+        skAnim = holeNode:FindChild("Spine"):GetComponent("SkeletonAnimation"),
+        stand1 = holeNode:FindChild("Spine/RootBone/stand1"),
+        stand2 = holeNode:FindChild("Spine/RootBone/stand2"),
+        stand3 = holeNode:FindChild("Spine/RootBone/stand3"),
+    }
+    local handNode = self.prop:FindChild("Hand");
+    self.hand = {
+        node = handNode,
+        skAnim = handNode:FindChild("Spine"):GetComponent("SkeletonAnimation"),
+        eTapBeat = handNode:FindChild("Spine/palmBone/effect_tap_beat"),
+        eKnockBeat = handNode:FindChild("Spine/palmBone/effect_knock_beat"),
+        eKnockPoise = handNode:FindChild("Spine/palmBone/effect_knock_poise"),
+        eSweepLight = handNode:FindChild("Spine/palmBone/effect_sweep_light"),
+        eSweepShadow = handNode:FindChild("Spine/rootBone/effect_sweep_shadow"),
+    }
+    local colliderObj = handNode:FindChild("Spine/palmBone/collider");
+    self.collider = colliderObj:GetComponent("CircleCollider2D");
+    local utility = colliderObj:GetComponent("CollisionTriggerUtility");
+    utility.onTriggerEnter2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end;
+    local handColliderObj = handNode:FindChild("Spine/palmBone/handCollider");
+    self.handCollider = handColliderObj:GetComponent("BoxCollider2D");
+    local handUtility = handColliderObj:GetComponent("CollisionTriggerUtility");
+    handUtility.onTriggerEnter2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+
+    local tipNode = self.prop:FindChild("Tip");
+    self.tips = {
+        node = tipNode,
+        knockTip = tipNode:FindChild("knock_tip"),
+        tapTip = tipNode:FindChild("tap_tip"),
+    }
+end
+
+function Prop:OnRelease()
+    self.hole = nil;
+    self.hand = nil;
+    self.tips = nil;
+end
+
+function Prop:OnCreate(data)
+    self.prop:Hide();
+    self.ratio = data.info and data.info.ratio or 0;
+    self.direction = self.chairId == 1 and -1 or 1;
+    self.hand.node.localScale = Vector3(self.direction, 1, 1);
+    self.hole.node:Show();
+    self.hole.stand1:Show();
+    self.hole.stand2:Hide();
+    self.hole.stand3:Hide();
+    self:PlayAnim(self.hole.skAnim, "None", false);
+    self.hand.node:Hide();
+    self.hand.eTapBeat:Hide();
+    self.hand.eKnockBeat:Hide();
+    self.hand.eKnockPoise:Hide();
+    self.hand.eSweepLight:Hide();
+    self.hand.eSweepShadow:Hide();
+    self.prop.position = (data and data.pos) or Vector3.zero;
+    self.hand.node.eulerAngles = Vector3.zero;
+    self.prop.localScale = Vector3(0.3, 0.3, 1);
+    self.actionList = {};
+    self.canAttack = false;
+    self.canExit = false;
+    self:SetColliderEnabled(false);
+    self:SetHandColliderEnabled(false);
+    self:ShowAttackTip(AttackState.None);
+
+    GC.Notification.GameRegister(self, "PreHit", function(_, _data)
+        -- GC.HallUtils.LogWarn("返回攻击\n"..tostring(data).."\n唯一id:"..tostring(self.sourceUID));
+        if _data.weaponUID == self.sourceUID then
+            self:DoAttack(_data.hitMode);
+        end
+    end)
+
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end)
+end
+
+function Prop:OnDestroy()
+    self.actionList = nil;
+    self.direction = nil;
+    self.canAttack = nil;
+    self.canExit = nil;
+    --self.activeCollider = nil;
+    GC.Notification.UnregisterAll(self);
+    if self.updateKey then
+        GC.Extend.StopTimer(self.updateKey);
+        self.updateKey = nil;
+    end
+end
+
+function Prop:Update()
+    if self.canExit then
+        --GC.HallUtils.LogWarn("等待结束");
+        if self.canAttack then
+            GC.Extend.StopTimer(self.updateKey);
+            self.updateKey = nil;
+            self:DoExit();
+        end
+        return ;
+    end
+end
+
+function Prop:Continue(data)
+    local step, pos;
+    local info = data.info;
+    if info.weaponState then
+        local weaponState = info.weaponState;
+        step = weaponState.step;
+        pos = Vector3(weaponState.position.x, weaponState.position.y, 0);
+    else
+        step = GC.PropsMgr.PropStep.Flying;
+        pos = Vector3.zero;
+    end
+
+    self.prop:Show();
+    if step == GC.PropsMgr.PropStep.Flying then
+        self.prop.localScale = Vector3(0.6, 0.6, 1);
+        self.prop.position = pos;
+        self:MoveToPoint();
+    elseif step == GC.PropsMgr.PropStep.Attack then
+        local targetX, targetY = (limitR - 7) * self.direction, limitB + 5;
+        self.prop.localScale = Vector3.one;
+        self.prop.position = Vector3(targetX, targetY);
+        self.hand.node:Show();
+        self:PlayAnim(self.hole.skAnim, "stand03", false);
+        self:PlayAnim(self.hand.skAnim, "stand2", false);
+        self.hole.stand1:Hide();
+        self.hole.stand2:Hide();
+        self.hole.stand3:Show();
+        self.tips.node.position = Vector3.zero;
+        self.canAttack = true;
+        self:RequestAttack();
+    elseif step == GC.PropsMgr.PropStep.Destroy then
+    else
+        self.prop:Hide();
+    end
+end
+
+function Prop:Execute()
+    self.state = GC.PropsMgr.PropState.Using;
+    self.prop:Show();
+    self:PlayAnim(self.hole.skAnim, "None")
+    self:PlayAnim(self.hand.skAnim, "stand", false);
+    self:RunAction(self.prop, {
+        "spawn",
+        { "scaleTo", 0.6, 0.6, 0.2, ease = GC.Action.EInQuad },
+        {
+            { "localMoveBy", 0, 0.5, 0.2 },
+            { "localMoveBy", 0, -0.5, 0.2 }
+        },
+        onEnd = function()
+            self:MoveToPoint();
+        end
+    });
+    GC.EffectMgr.CreateEffect("AppearProp", "PW_Effect_Appear_Prop", self.chairId, {
+        tag = "IronFist",
+        duration = 2.3,
+        isSelf = self.isSelf,
+    });
+    if self.isSelf then
+        self:RequestPropState(GC.PropsMgr.PropStep.Flying);
+        GC.PropsMgr.ShowFullEffect(self.chairId,self.id);
+    end
+    
+end
+
+function Prop:MoveToPoint()
+    --GC.HallUtils.LogWarn("飞到目标")
+    local delay = 0;
+    local targetX, targetY = (limitR - 7) * self.direction, limitB + 5;
+    local V3 = Vector3.zero;
+    local startPos = self.prop.position;
+    local index = Vector3.Distance(self.prop.position, Vector3(targetX, targetY, 0));
+    index = Mathf.Clamp(Mathf.Ceil(index / 5), 0, 4);
+    local duration = DurationList[index];
+    self:PlayAnim(self.hole.skAnim, "stand01", true);
+    self:RunAction(self.prop, {
+        { "spawn",
+          { "scaleTo", 1.2, 1.2, 1 },
+          { "to", 0, 1000, duration, function(value)
+              V3.x = Mathf.Lerp(startPos.x, targetX, value * 0.001);
+              V3.y = Mathf.Lerp(startPos.y, targetY, value * 0.001);
+              self.prop.position = V3;
+          end },
+          { "update", duration, function()
+              if self.isSelf then
+                  delay = delay + 0.1;
+                  if delay > 1 then
+                      delay = 0;
+                      self:RequestPropState(GC.PropsMgr.PropStep.Flying);
+                  end
+              end
+          end }
+        },
+        {
+            "scaleTo", 1, 1, 0.1, ease = GC.Action.EInBack, onEnd = function()
+            self:PlayAnim(self.hole.skAnim, "stand02", false);
+            self.hole.stand1:Hide();
+            self.hole.stand2:Show();
+            if self.isSelf then
+                SoundMgr:PlaySound(GC.SoundConfig.Prop_Hole_Open)
+                SoundMgr:PlaySound(GC.SoundConfig.Prop_Hole_Rotate)
+            end
+            self.hand.node:Show();
+            self:PlayAnim(self.hand.skAnim, "stand", true);
+            --把攻击提示设到屏幕中间
+            self.tips.node.position = Vector3.zero;
+        end
+        },
+        {
+            "delay", 4, onEnd = function()
+            if self.isSelf then
+                SoundMgr:PlaySound(GC.SoundConfig.Prop_IronFist_Show)
+            end
+            self:PlayAnim(self.hand.skAnim, "shengshou", false, function()
+                if self.isSelf then
+                    self:RequestPropState(GC.PropsMgr.PropStep.Attack);
+                end
+                --等待同桌也到位
+                self:RunAction(self.prop, {
+                    "delay", 0.3, onEnd = function()
+                        self.canAttack = true;
+                        self:RequestAttack();
+                    end
+                })
+            end);
+        end
+        },
+    })
+end
+
+function Prop:DoAttack(hitMode)
+    self.canAttack = false;
+    local state = hitMode.hitType;
+    local rotation = hitMode.hitDirection * (self.chairId == 1 and -1 or 1);
+    -- GC.HallUtils.LogWarn("进行攻击 "..(state == AttackState.Knock and "重拳" or "轻拳"));
+    --self:ShowAttackTip(state);
+    local V3 = Vector3.zero;
+    local startZ = self.hand.node.eulerAngles.z;
+    startZ = startZ > 90 and startZ - 360 or startZ;
+    if state == AttackState.Knock then
+        local duration = (math.abs(startZ) / 90) / MoveToOriginSpeed;
+        self:RunAction(self.hand.node, {
+            {
+                "to", 0, 100, duration, function(value)
+                V3.z = Mathf.Lerp(startZ, 0, value * 0.01);
+                self.hand.node.eulerAngles = V3;
+            end,
+                onEnd = function()
+                    self.hand.eSweepLight:Hide();
+                    self.hand.eSweepLight:Show();
+                    self.hand.eSweepShadow:Hide();
+                    self.hand.eSweepShadow:Show();
+                    self:PlayAnim(self.hand.skAnim, "henshao", false);
+                    self:SetHandColliderEnabled(true);
+                end
+            },
+            {
+                "delay", 1, onEnd = function()
+                self:SetHandColliderEnabled(false);
+                if self.isSelf then
+                    SoundMgr:PlaySound(GC.SoundConfig.Prop_IronFist_Knock_Poise)
+                end
+                self.hand.eSweepLight:Hide();
+                self.hand.eSweepShadow:Hide();
+                self.hand.eKnockPoise:Hide();
+                self.hand.eKnockPoise:Show();
+                self:PlayAnim(self.hand.skAnim, "zadizhongji", false);
+                startZ = self.hand.node.eulerAngles.z;
+                startZ = startZ > 90 and startZ - 360 or startZ;
+            end
+            },
+            { "delay", 0.3 },
+            { "to", 0, 100, 0.6, function(value)
+                V3.z = Mathf.Lerp(startZ, rotation, value * 0.01);
+                self.hand.node.eulerAngles = V3;
+            end },
+            { "delay", 0.3, onEnd = function()
+                if self.isSelf then
+                    SoundMgr:PlaySound(GC.SoundConfig.Prop_IronFist_Glass_Broken)
+                    SoundMgr:PlaySound(GC.SoundConfig.Prop_IronFist_Knock_Beat)
+                end
+                self.hand.eKnockPoise:Hide();
+                self.hand.eKnockBeat:Hide();
+                self.hand.eKnockBeat:Show();
+                self:SetColliderEnabled(true);
+                GC.GameMgr.ShakeScreen(ShakeScreenTime);
+            end },
+            {
+                "spawn",
+                { "delay", AttackInterval },
+                { "to", 0, 100, AttackDuration, function(value)
+                    self.collider.radius = BulletRadius * value * 0.01;
+                end }
+            },
+            {
+                "delay", HandAttackDelay
+            },
+            onEnd = function()
+                self:SetColliderEnabled(false);
+                self.canAttack = true;
+                self:RequestAttack();
+            end
+        })
+    else
+        self:RunAction(self.hand.node, {
+            { "delay", HandAttackDelay, onEnd = function()
+                startZ = self.hand.node.eulerAngles.z;
+                startZ = startZ > 90 and startZ - 360 or startZ;
+                self:PlayAnim(self.hand.skAnim, "zadi", false);
+            end },
+            { "delay", 0.2 },
+            { "to", 0, 100, 0.4, function(value)
+                V3.z = Mathf.Lerp(startZ, rotation, value * 0.01);
+                self.hand.node.eulerAngles = V3;
+            end },
+            { "delay", 0.2, onEnd = function()
+                if self.isSelf then
+                    SoundMgr:PlaySound(GC.SoundConfig.Prop_IronFist_Tap_Beat)
+                end
+                self.hand.eTapBeat:Hide();
+                self.hand.eTapBeat:Show();
+                self:SetColliderEnabled(true);
+            end },
+            {
+                "spawn",
+                { "delay", AttackInterval },
+                { "to", 0, 100, AttackDuration, function(value)
+                    self.collider.radius = BulletRadius * value * 0.01;
+                end }
+            },
+            onEnd = function()
+                self:SetColliderEnabled(false);
+                self.canAttack = true;
+                self:RequestAttack();
+            end
+        })
+    end
+
+end
+
+function Prop:SetStateEnd()
+    --GC.HallUtils.LogWarn("设置了结束");
+    self.canExit = true;
+end
+
+function Prop:DoExit()
+    self:PlayAnim(self.hand.skAnim, "suoshou", false, function()
+        self.state = GC.PropsMgr.PropState.Death;
+        --GC.HallUtils.LogWarn("铁拳消失")
+        GC.PropsMgr.HideFullEffect(self.chairId,self.id);
+    end);
+end
+
+function Prop:GetAttackStateAndRotation()
+    local agg = StateWeight[1] + StateWeight[2];
+    local random = math.random(0, agg);
+    local state = random <= StateWeight[1] and AttackState.Tap or AttackState.Knock;
+    local rotation = math.random(RotationLimit[1], RotationLimit[2]);
+    return state, rotation;
+end
+
+function Prop:Collider(id)
+    if not GC.EnemyMgr.GetEnemy(id).inScreen then
+        return ;
+    end
+    GC.EnemyMgr.OnHit(id);
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Hit_Prop6", self.chairId, {
+        pos = GC.EnemyMgr.GetEnemyPos(id),
+        time = 1,
+    });
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function Prop:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, GC.Config.BulletType.PropBullet, self.sourceUID, 0)
+end
+
+function Prop:SetColliderEnabled(enabled)
+    --self.activeCollider = enabled;
+    self.collider.enabled = enabled;
+    if not enabled then
+        self.collider.radius = 0;
+    end
+end
+
+function Prop:SetHandColliderEnabled(enabled)
+    self.handCollider.enabled = enabled;
+end
+
+function Prop:ShowAttackTip(state, callback)
+    if state == AttackState.None then
+        self.tips.knockTip:Hide();
+        self.tips.tapTip:Hide();
+        if callback then
+            callback();
+        end
+        return ;
+    end
+
+    self.tips.knockTip:SetActive(state == AttackState.Knock);
+    self.tips.tapTip:SetActive(state == AttackState.Tap);
+    self:RunAction(self.prop, {
+        "delay", HandAttackDelay, onEnd = function()
+            self.tips.knockTip:Hide();
+            self.tips.tapTip:Hide();
+            if callback then
+                callback();
+            end
+        end
+    })
+end
+
+function Prop:PlayAnim(skAnim, animName, loop, callback)
+    local state = skAnim.AnimationState;
+    local entry;
+    if animName ~= "None" then
+        entry = state:SetAnimation(0, animName, loop or false);
+    else
+        entry = state:SetEmptyAnimation(0, 0);
+        return ;
+    end
+
+    if callback then
+        if self.actionList[animName] then
+            self:StopAction(self.actionList[animName]);
+            self.actionList[animName] = nil;
+        end
+        self.actionList[animName] = self:RunAction(self.prop, {
+            "delay", entry.AnimationEnd, onEnd = function()
+                callback();
+                self.actionList[animName] = nil;
+            end
+        })
+    end
+end
+
+function Prop:RequestPropState(step)
+    GC.Request.SyncWeaponState(self.id, self.chairId, self.sourceUID, {
+        step = step,
+        position = {
+            x = self.prop.position.x,
+            y = self.prop.position.y,
+        }
+    })
+end
+
+function Prop:RequestAttack()
+    if not self.isSelf then return end
+    GC.Request.PreHit(self.ratio, GC.Config.BulletType.PropBullet, self.sourceUID)
+
+    -- function(err)
+    --     if err == 1103 then
+    --         self.canExit = true;
+    --     end
+end
+
+return Prop;

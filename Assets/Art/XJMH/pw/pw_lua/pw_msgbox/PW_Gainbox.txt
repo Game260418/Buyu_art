@@ -1,0 +1,73 @@
+local GC = require("PW_GC")
+local Box = GC.BoxBase.Extend("PW_Gainbox",0)
+
+function Box:OnCreate(data)
+	self.super.OnCreate(self);
+	self:EnterAction();
+	self.box = GC.Extend.LoadPrefab("PW_Gainbox",self.content);
+
+	self.callBack = data.callBack;
+
+	self:AddClick(self:FindChild("Bg"),function()
+		if self.callBack then 
+			self.callBack();
+			self.callBack = nil;
+		end
+		self:ExitAction();
+	end);
+
+	--游戏暂停(这个界面在切后台的时候需要删除, 因为回调有可能出现增加金币, 不删除切后台回来之后执行回调会多加金币)
+	GC.Notification.GameRegister(self, "OnGamePause", function(_, data)
+		self:Destroy();
+	end);
+
+	self.box:FindChild("Text"):SetText(GC.Config.Text.TouchClose);
+
+	self:InitItem(data)
+	SoundMgr:PlaySound(GC.SoundConfig.Gainbox);
+end
+
+function Box:InitItem(data)
+	local parent = self.box:FindChild("ItemParent");
+	local image = self.box:FindChild("Text_huode"):GetComponent("Image");
+	if data.type == 1 then
+		image.sprite = GC.Extend.LoadSprite("Gainbox","tyhd_gx");
+		for i,v in ipairs(data.items) do 
+			local item = GC.Extend.LoadPrefab("PW_GainItem",parent);
+			item:FindChild("Image"):SetActive(true);
+
+			item:FindChild("Name"):SetActive(true);
+			item:FindChild("Name"):SetText(v.name);
+			item:FindChild("Count"):SetActive(true);
+			item:FindChild("Count"):GetComponent("NumberRoller").text = v.count;
+		end
+	elseif data.type == 2 then
+		image.sprite = GC.Extend.LoadSprite("Gainbox","ggk_xzsj");
+		for i,v in ipairs(data.items) do 
+			local item = GC.Extend.LoadPrefab("PW_GainItem",parent);
+			item:FindChild("Image"):SetActive(false);
+			item:FindChild("Name"):SetActive(false);
+			item:FindChild("Count"):SetActive(false);
+			item:GetComponent("Image").sprite = GC.Extend.LoadSprite("UserInfo",GC.Config.MedalConfig[v.medal].image);
+			item:GetComponent("Image"):SetNativeSize();
+		end
+	elseif data.type == 3 then
+		image.sprite = GC.Extend.LoadSprite("Gainbox","tyhd_gx");
+		for i,v in ipairs(data.items) do 
+			local item = GC.Extend.LoadPrefab("PW_GainItem",parent);
+			item:FindChild("Image"):GetComponent("Image").sprite = GC.Extend.LoadSprite(v.folder,v.image);
+			item:FindChild("Image"):GetComponent("Image"):SetNativeSize();
+			item:FindChild("Image"):SetActive(true);
+			item:FindChild("Name"):SetActive(true);
+			item:FindChild("Name"):SetText(v.name);
+			item:FindChild("Count"):SetActive(false);
+		end
+	end
+	image:SetNativeSize();
+end
+
+function Box:OnDestroy()
+	GC.Notification.UnregisterAll(self);
+end
+
+return Box;

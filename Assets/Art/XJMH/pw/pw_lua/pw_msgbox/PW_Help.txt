@@ -1,0 +1,165 @@
+local GC = require("PW_GC")
+local PW_Help = GC.BoxBase.Extend("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Help.prefab", "PW_Help")
+
+function PW_Help:OnCreate()
+	self.super.OnCreate(self);
+	self.boxTransform = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Help.prefab", self.content, "PW_Help");
+
+	self:InitData()
+	self:InitUI()
+	self:InitView()
+end
+
+function PW_Help:InitData()
+	self.view1 = nil;
+	self.view2 = nil;
+	self.view3 = nil;
+
+	self.curShowView = nil;
+end
+
+function PW_Help:InitUI()
+	local mBtnBack = GetTransform(self.boxTransform, "mBtnBack")
+	self:AddClick(mBtnBack, function()
+		GC.Data.SetCanShoot(GC.Data.SelfChairId, true);
+		self:ExitAction();
+	end);
+
+	for i = 1, 3, 1 do 
+		local mBtnItem = GetTransform(self.boxTransform, "mBtnItem" .. i)
+		self:AddClick(mBtnItem, function()
+			self:ChangeItem(i);
+		end)
+	end
+end
+
+function PW_Help:InitView()
+	self:ChangeItem(1);
+
+	GC.Data.SetCanShoot(GC.Data.SelfChairId, false);
+	self:EnterAction();
+end
+
+function PW_Help:InitItem1()
+	self.view1 = GetTransform(self.boxTransform, "mScrollView1")
+	local scrollViewContent = GetTransform(self.view1, "Viewport/Content")
+	local enemyNum = #GC.Config.Enemy;
+	if enemyNum <= 10 then 
+		scrollViewContent.sizeDelta = Vector3(130, 0);
+	else
+		local extra = math.ceil((enemyNum - 10) * 0.5);
+		scrollViewContent.sizeDelta = Vector3(130 + extra * 196, 0);
+	end
+	local parent1 = GetTransform(scrollViewContent, "1")
+	local parent2 = GetTransform(scrollViewContent, "2")
+	for i, v in ipairs(GC.Config.Enemy) do 
+	    local helpItem = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Item/PW_HelpItem1.prefab", (i % 2 == 1) and parent1 or parent2, "PW_HelpItem1");
+
+		local _imgIcon = GetTransform(helpItem, "_imgIcon")
+	    _imgIcon:SetSprite(v.image)
+
+		local _textScore = GetTransform(helpItem, "_textScore")
+		_textScore:SetText(v.score or "未设置");
+
+		local _textName = GetTransform(helpItem, "_textName")
+		_textName:SetText(v.name or "未设置");
+
+		local _flag = GetTransform(helpItem, "_flag")
+		_flag:SetActive(v.special);
+
+		local _bonus = GetTransform(helpItem, "_bonus")
+		_bonus:SetActive(v.isBonus);
+
+		local _textBonus = GetTransform(_bonus, "_textBonus")
+		_textBonus:SetText(GC.Config.Text.BonusPlane);
+	end
+end
+
+function PW_Help:InitItem2()
+	self.view2 = GetTransform(self.boxTransform, "mScrollView2")
+	local scrollViewContent = GetTransform(self.view2, "Viewport/Content")
+	for _, v in ipairs(GC.Config.Operation) do 
+		local helpItem = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Item/PW_HelpItem2.prefab", scrollViewContent, "PW_HelpItem2");
+
+		local layout = helpItem:GetComponent("LayoutElement")
+		layout.minWidth = v.w;
+		layout.minHeight = v.h;
+
+		local _textName = GetTransform(helpItem, "_textName")
+		_textName.localPosition = Vector3(v.name.x, v.name.y);
+		_textName:SetText(v.name.str);
+		for i = 1, 11, 1 do 
+			local _textDes = GetTransform(helpItem, "_textDes" .. i)
+			if v["des" .. i] then
+				local textConfig = v["des" .. i];
+				_textDes:SetText(textConfig.str);
+				_textDes.localPosition = Vector3(textConfig.x, textConfig.y);
+			else
+				_textDes:SetActive(false);
+			end
+		end
+
+		for i = 1, 5, 1 do 
+			local _imgIcon = GetTransform(helpItem, "_imgIcon" .. i)
+			if v["image" .. i] then 
+				local imageConfig = v["image" .. i];
+				_imgIcon:SetSprite(imageConfig.name);
+				_imgIcon.localPosition = Vector3(imageConfig.x, imageConfig.y);
+				_imgIcon.localScale = Vector3(imageConfig.scale, imageConfig.scale, imageConfig.scale);
+			else
+				_imgIcon:SetActive(false);
+			end
+		end
+	end
+end
+
+function PW_Help:InitItem3()
+	self.view3 = GetTransform(self.boxTransform, "mScrollView3")
+	local scrollViewContent = GetTransform(self.view3, "Viewport/Content")
+	for i, v in ipairs(GC.Config.PlayMethod) do 
+		local helpItem = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Item/PW_HelpItem2.prefab", scrollViewContent, "PW_HelpItem2");
+		local layout = helpItem:GetComponent("LayoutElement")
+		layout.minWidth = v.w;
+		layout.minHeight = v.h;
+
+		local _textName = GetTransform(helpItem, "_textName")
+		_textName.localPosition = Vector3(v.name.x, v.name.y);
+		_textName:SetText(v.name.str);
+		for i = 1, 11, 1 do 
+			local _textDes = GetTransform(helpItem, "_textDes" .. i)
+			if v["des" .. i] then
+				local textConfig = v["des" .. i];
+				_textDes:SetText(textConfig.str);
+				_textDes.localPosition = Vector3(textConfig.x, textConfig.y);
+			else
+				_textDes:SetActive(false);
+			end
+		end
+
+		for i = 1, 5, 1 do 
+			local _imgIcon = GetTransform(helpItem, "_imgIcon" .. i)
+			if v["image" .. i] then 
+				local imageConfig = v["image" .. i];
+				_imgIcon:SetSprite(imageConfig.name);
+				_imgIcon.localPosition = Vector3(imageConfig.x, imageConfig.y);
+				_imgIcon.localScale = Vector3(imageConfig.scale, imageConfig.scale, imageConfig.scale);
+			else
+				_imgIcon:SetActive(false);
+			end
+		end
+	end
+end
+
+function PW_Help:ChangeItem(index)
+	if self.curShowView == index then return end
+	if not self["view"..index] then 
+		self["InitItem"..index](self);
+	end
+	if self.curShowView then 
+		self["view"..self.curShowView]:SetActive(false);
+	end
+	self.curShowView = index;
+	self["view"..self.curShowView]:SetActive(true);
+end
+
+return PW_Help;

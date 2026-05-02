@@ -1,0 +1,300 @@
+-- 双倍奖励炮台
+local GC = require("PW_GC")
+local Battery = {};
+
+function Battery.New()
+    local t = {};
+    setmetatable(t, {
+        __index = Battery;
+    })
+    return t;
+end
+
+function Battery:OnCreate(data)
+    self.chairId = data.chairId;
+    self.ratioNum = data.ratioNum;
+    self.scoreNum = data.scoreNum;
+    self.ticketNum = data.ticketNum;
+    self.level = data.proplevel;
+    self.shootAngles = data.shootAngles;
+    self.sourceUID = data.sourceUID;
+    -- self.bulletNum = data.bulletRemainNum;
+    self.bulletNum = 1;
+
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+    -- self.autoShoot = GC.Data.AutoShoot;
+    -- 轮盘武器都设置为不能自动发射
+    self.autoShoot = false;
+    self.scatter = GC.Data.ScatterShoot;
+    self.canShoot = false;
+    self.canUpdate = true;
+    self.actionKey = {};
+
+    self:InitBattery();
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end);
+end
+
+function Battery:InitBattery()
+    self.battery = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Game/Battery/PW_Battery_Prop5.prefab", GC.GameMgr.GetGameCanvas(), "PW_Battery_Prop5");
+    self.shootInterval = 0;
+    self.shootLimitTime = GC.Config.Shoot.shootLimitTime;
+
+
+    self.battery.anchoredPosition = GC.Config.Position[self.chairId].batteryPos;
+    self.bottom = GetTransform(self.battery, "Bottom")
+    self.bottomSkeleton = self.bottom:GetComponent("SkeletonGraphic");
+
+    self.gun = GetTransform(self.battery, "Gun")
+    self.gunShow = false;
+    self.gun:SetActive(self.gunShow);
+    self.gunSkeleton = GetTransform(self.gun, "Body"):GetComponent("SkeletonGraphic");
+
+    self.shootPos = GetTransform(self.gun, "ShootPos")
+    self.shootPos:SetActive(false);
+    self:SetAngles(self.shootAngles);
+
+    self.board = GetTransform(self.battery, "Board")
+    self.boardSkeleton = self.board:GetComponent("SkeletonGraphic");
+    self.boardCount = GetTransform(self.board, "Count")
+    self.boardShow = true;
+    self.boardCount:SetActive(self.boardShow);
+
+    local _score = GetTransform(self.boardCount, "Score")
+    self.score = _score:GetComponent("NumberRoller");
+    self.scorePos = _score.position;
+    self.coin = GetTransform(self.boardCount, "Coin")
+    self.coinPos = self.coin.position;
+    self.scoreNum = self.scoreNum or 0;
+    self:SetScore(self.scoreNum);
+
+    self.ratio = GetTransform(self.boardCount, "Ratio")
+    self.ratioNum = self.ratioNum or 1;
+    self.ratio:SetText(self.ratioNum)
+
+    self.ticket = GetTransform(self.battery, "Ticket/num"):GetComponent("NumberRoller");
+    self.ticketPos = _score.position;
+    self.ticketNum = self.ticketNum or 0;
+    self.ticket.text = self.ticketNum;
+
+    self.giftAdd = GetTransform(self.battery, "GiftAdd")
+    self.giftAddState = self.giftAddState;
+
+    self.bullet = GetTransform(self.battery, "BulletNum/Num")
+    self.bullet:SetText(self.bulletNum)
+    GetTransform(self.battery, "BulletNum").anchoredPosition = Vector2((-1) ^ (self.chairId + 1) * 180, 80)
+
+    self.hintEff = GetTransform(self.bottom, "HintEff")
+    self:EnterAction();
+end
+
+-- 设置炮台金币
+--@score:金币数量
+--@anim: 是否播放动画
+function Battery:SetScore(score, anim)
+    self.scoreNum = score;
+    self.score.text = score;
+    if anim then
+        local key = GC.Extend.RunAction(self.coin, {
+            {"scaleTo", 1, 1, 0.1},
+            {"scaleTo", 0.8, 0.8, 0.1}}
+        );
+        table.insert(self.actionKey, key);
+    end
+end
+
+-- 设置礼包加成提示
+function Battery:SetGiftAddState(state)
+    self.giftAddState = state;
+    self.giftAdd:SetActive(state);
+end
+
+-- 设置礼包加成文字
+function Battery:SetGiftAddText(text)
+    self.giftAddText = text;
+    self.giftAdd:FindChild("Text"):GetComponent("Text").text = text;
+end
+
+-- 设置自动发射
+function Battery:SetAutoShoot(flag)
+    -- self.autoShoot = flag;
+
+    -- 轮盘武器都设置为不能自动发射
+    self.autoShoot = false;
+end
+
+-- 设置散射
+function Battery:SetScatter(flag)
+    self.scatter = flag;
+end
+
+-- 根据位置调整炮口方向
+function Battery:AdjustAnglesByPos(pos)
+    local angles = Mathf.Atan2((pos.y - self.gun.position.y), (pos.x - self.gun.position.x)) * Mathf.Rad2Deg;
+    self:SetAngles(angles - 90);
+end
+
+-- 设置炮台角度
+function Battery:SetAngles(angles)
+    angles = Mathf.Clamp(angles, -75, 75);
+	self.shootAngles = angles;
+	self.gun.localEulerAngles = Vector3(0, 0, angles);
+end
+
+-- 子弹数增加
+--@num: 增加数量
+function Battery:AddBulletNum(num)
+    self.bulletNum = self.bulletNum + num;
+    self.bullet:SetText(self.bulletNum)
+end
+
+function Battery:MinusBulletNum(num)
+    self.bulletNum = self.bulletNum - num;
+    if self.bulletNum < 0 then
+        self.bulletNum = 0;
+    end
+    self.bullet:SetText(self.bulletNum)
+end
+
+function Battery:Update()
+    if not self.canUpdate then return end
+    local dt = Time.deltaTime;
+    if self.isSelf then
+        self:ShootUpdate(dt);
+    end
+end
+
+-- 发射update
+function Battery:ShootUpdate(dt)
+    if self:CanShoot() then
+        local lockEnemy = GC.EnemyMgr.GetLockEnemy(self.chairId);
+        if lockEnemy then
+            self:AdjustAnglesByPos(lockEnemy:GetLockPos(self.chairId));
+        end
+        if self.shootInterval <= 0 then
+            self.shootInterval = self.shootInterval + self.shootLimitTime /  1;
+            if self.canShoot then
+                self.canShoot = false;
+                self:Shoot();
+                self.timerKey = GC.Extend.StartTimer(function()
+                    GC.Extend.StopTimer(self.timerKey);
+                    GC.Request.StateForceSettle(self.sourceUID);
+                end, 1, 1);
+            end
+        end
+    end
+
+    if self.shootInterval > 0 then
+        self.shootInterval = self.shootInterval - dt;
+    end
+end
+
+-- 是否可以发射
+function Battery:CanShoot()
+    return self.canShoot and (self.bulletNum > 0) and (GC.BgMgr.IsPress() or self.autoShoot or GC.EnemyMgr.GetLockEnemy(self.chairId));
+end
+
+function Battery:Shoot(data)
+    if data then
+        self:SetAngles(data.angle);
+        self:SetScatter(data.scatter == 3);
+    end
+
+    if self.canUpdate then
+        self.gunSkeleton.AnimationState:SetAnimation(0, "shot", false);
+        self.shootPos:SetActive(false);
+        self.shootPos:SetActive(true);
+    end
+    -- local bulletNum = (self.scatter and self.bulletNum >= 3) and 3 or 1
+    local bulletNum = 1;
+    self:MinusBulletNum(bulletNum)
+    GC.BulletMgr.CreatePropBullet(self.chairId, {
+        ratio = self.ratioNum,
+        pos = self.shootPos.position,
+        angles = self.shootAngles,
+        bulletNum = bulletNum,
+        level = self.level,
+        bulletType = GC.Config.BulletType.DialWeapon,
+        sourceUID = self.sourceUID,
+        batteryPos = self.gun.position
+    })
+
+    if self.isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.Shoot);
+        self.hintEff:SetActive(false);
+    end
+end
+
+-- 同步同桌炮台状态
+--@data: isShooting 是否已经发射，发射的话需要重新走发射流程
+function Battery:OtherUpdateState(data)
+    --不需要, 所以没有发送
+end
+
+--  出场动画
+function Battery:EnterAction()
+    self.bottomSkeleton.AnimationState:SetAnimation(0, "out", false);
+    self.bottomSkeleton:Update(0.1);
+    self.boardSkeleton.AnimationState:SetAnimation(0, "out", false);
+    self.boardSkeleton:Update(0.1);
+
+    self.gunSkeleton.AnimationState:SetAnimation(0, "out", false);
+    self.gunSkeleton:Update(0.1);
+    self.gunShow = true;
+    self.gun:SetActive(self.gunShow);
+    self.boardShow = true;
+    self.boardCount:SetActive(self.boardShow);
+
+    if self.isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.LaserBattery)
+        self.fullScreenEffect = GC.EffectMgr.CreateEffect("NormalEffect", "PW_Effect_FullScreen_DialWeapon" .. self.level, self.chairId, {
+            pos = Vector3(0, 0, 0);
+            scale = 1;
+        })
+        self.fullScreenEffect.effect:GetComponent("RectTransform").offsetMin = Vector2(0, 0);
+        self.fullScreenEffect.effect:GetComponent("RectTransform").offsetMax = Vector2(0, 0);
+        self.hintEff:SetActive(true);
+        self.canShoot = true;
+    else
+        self.hintEff:SetActive(false);
+        self.canShoot = false;
+    end
+end
+
+-- 退场动画
+function Battery:BackAction(fun)
+    if self.fullScreenEffect then
+        self.fullScreenEffect:DestroySelf();
+        self.fullScreenEffect = nil;
+    end
+    self.shootPos:SetActive(false);
+    local key = GC.Extend.RunAction(self.battery, {
+        "localMoveBy", 0, -100, 0.5, onEnd = function()
+            self.gunShow = false;
+            self.gun:SetActive(self.gunShow);
+            self.boardShow = false;
+            self.boardCount:SetActive(self.boardShow);
+            self:OnDestroy();
+            fun();
+        end
+    })
+    table.insert(self.actionKey, key);
+end
+
+-- 使用结束
+function Battery:OnDestroy()
+    for _, v in ipairs(self.actionKey) do
+        GC.Extend.StopAction(v);
+    end
+    self.actionKey = nil;
+
+    if self.battery then
+        GC.Extend.Destroy(self.battery.gameObject);
+        self.battery = nil;
+    end
+
+    GC.Extend.StopTimer(self.updateKey);
+end
+
+return Battery;

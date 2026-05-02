@@ -1,0 +1,94 @@
+local GC = require("PW_GC")
+
+local View = GC.ViewBase.Extend("PW_PhoneSecuritiesView",'Top')
+
+local FishMatchConfig = GC.FishMatchConfig
+
+function View:OnCreate(data)
+    self.itemInfoList = {};
+    self:Init();
+    self:PhoneSecuritiesRestlt(data);
+    self:EnterAction()
+end
+
+function View:EnterAction()
+	if self.actionPlaying then return end
+    self.actionPlaying = true;
+	self.Root.localScale = Vector3(0.01,0.01,0.01);
+	self:RunAction(self.Root, {"scaleTo", 1, 1, 0.3, ease = GC.Action.EOutBack,function()
+		self.actionPlaying = false;
+	end})
+end
+
+function View:ExitAction()
+	if self.actionPlaying then return end
+	self.actionPlaying = true;
+    self:RunAction(self.Root, {"scaleTo", 0.01, 0.01, 0.3, ease = GC.Action.EInBack,function()
+		self:Destroy();
+	end})
+end
+
+function View:Init()
+    self.Root = self:FindChild("Root");
+    self.Content = self.Root:FindChild("ItemList/Scroll View/Viewport/Content");
+    
+    self.Root:FindChild("Title"):SetText(FishMatchConfig.PhoneSecuritiesTitle);
+    self.Root:FindChild("Tips"):SetText(FishMatchConfig.PhoneSecuritiesTips);
+
+    self:AddClick(self.Root:FindChild("CloseBtn"),function()
+        self:ExitAction();
+    end)
+end
+
+function View:PhoneSecuritiesRestlt(data)
+    local rewardList = data.rewardList;
+    for i,v in ipairs(rewardList) do
+        local item = GC.Extend.LoadPrefab("PW_PhoneSecuritiesItem",self.Content);
+        local info = {};
+        info.item = item;
+        info.Icon = item:FindChild("BG/Icon");
+        info.Time = item:FindChild("BG/Time");
+        info.Goods = item:FindChild("BG/Goods");
+        info.GetBtn = item:FindChild("BG/GetBtn");
+        info.NotBtn = item:FindChild("BG/NotBtn");
+
+        info.GetBtn:SetActive(true);
+        info.NotBtn:SetActive(false);
+        
+        info.index = i;
+        info.id = v.id;
+        FishMatchConfig.RefreshAwardImage(info.Icon:GetComponent("Image"),info.Icon,v.value);
+        
+        local time = GC.Extend.GetTimeData(v.time);
+        local timeStr = string.format("%02d-%02d-%02d",time.year,time.month,time.day);
+        info.Time:SetText(string.format(FishMatchConfig.PhoneSecuritiesTime,timeStr));
+        info.Goods:SetText(FishMatchConfig.GetAwardName(v.value))
+        
+        self:AddClick(info.GetBtn,function()
+            local info = {
+                index = info.index,
+                id = info.id,
+                callBack = function(index)
+                    self:PhoneSecuritiesCallBack(index);
+                end
+            };
+            local box = GC.ViewMgr.OpenMsgbox("PW_InputPhoneNumber");
+            box:Init(info);
+        end)
+        self.itemInfoList[i] = info;
+    end
+    self.rewardLength = #self.itemInfoList;
+end
+
+function View:PhoneSecuritiesCallBack(idx)
+    if  idx <= #self.itemInfoList then
+        self.itemInfoList[idx].item:SetActive(false);
+        
+        self.rewardLength = self.rewardLength - 1;
+        if self.rewardLength == 0 then
+            self:ExitAction();
+        end
+    end
+end
+
+return View

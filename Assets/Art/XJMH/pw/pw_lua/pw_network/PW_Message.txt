@@ -1,0 +1,136 @@
+local CC = require("CC")
+local GC = require("PW_GC")
+local pb = require "pb"
+local protoc = require "Common/Protobuf/protoc"
+local p = protoc.new()
+local PW_Message = {}
+PW_Message.ReqMap = {}
+
+local _inst = false
+function PW_Message.Init()
+	if _inst then
+		return PW_Message
+	end
+	_inst = true
+	
+	PW_Message.LoadPbFile()
+	return PW_Message
+end
+
+function PW_Message.LoadPbFile()
+	assert(protoc:loadpb("Assets/Bundles/Hall/HallLua/Model/Network/Proto/GlobalFrame.bytes"))
+	assert(protoc:loadpb("Assets/Bundles/Hall/HallLua/Model/Network/Proto/CMD_Game.bytes"))
+	assert(protoc:loadpb("Assets/Bundles/Hall/HallLua/Model/Network/Proto/GlobalDef.bytes"))
+	assert(protoc:loadpb("Assets/Bundles/PW/PW_Lua/PW_Network/Proto/PW.bytes"))
+end
+
+function PW_Message.CreatePB(name, data)
+    if not name then
+        GC.HallUtils.LogWarn("打飞机消息创建失败, pb名不存在")
+        return
+    end
+
+    local bytes = assert(pb.encode(name, data))
+    return bytes
+end
+
+function PW_Message.GetReqMessage(mainName, subName, data)
+	local main = GC.MessageDefine.MainID[mainName]
+	if not main then 
+		GC.HallUtils.LogWarn("打飞机主消息:" .. mainName .." 不存在")
+		return 
+	end
+
+	local sub = GC.MessageDefine.ReqSubID[subName]
+	if not sub then 
+		GC.HallUtils.LogWarn("打飞机子消息:" .. subName .." 不存在")
+		return 
+	end
+
+	local msgData = PW_Message.ReqMap[mainName .. "_" .. subName]
+	if not msgData then
+		msgData = {}
+		local str1 = string.split(main, ".")
+		local MainID = pb.enum("messages." .. str1[1], str1[2])
+		if not MainID then
+			MainID = pb.enum("message." .. str1[1], str1[2])
+		end
+		msgData.MainID = MainID
+
+		local str2 = string.split(sub.ID, ".")
+		local SubID = pb.enum("messages." .. str2[1], str2[2])
+		if not SubID then
+			SubID = pb.enum("message." .. str2[1], str2[2])
+		end
+		msgData.SubID = SubID
+
+		if sub.Pack ~= "" then
+			msgData.Pack = sub.Pack
+		else
+			msgData.Pack = ""
+		end
+
+		PW_Message.ReqMap[mainName .. "_" .. subName] = msgData
+	end
+
+	if not msgData or not msgData.MainID or not msgData.SubID then 
+		GC.HallUtils.LogWarn("打飞机消息:" .. subName .." 不存在msg")
+		return 
+	end
+
+	local showStr = Json.encode(data)
+	if CC.AuditMgr.IsDebug() then
+		GC.HallUtils.Log("<color=#BB0EFF>发送打飞机消息主ID " .. msgData.MainID .. "  子ID:" .. msgData.SubID .. "  内容:  " .. showStr .. "</color>")
+	end
+	local pb = ""
+	if data then
+		pb = PW_Message.CreatePB(msgData.Pack, data)
+	end
+
+	return msgData, pb
+end
+
+function PW_Message.ParseBuffer(name, data, subID, mainID, nameSub)
+    if not name then
+        GC.HallUtils.LogWarn("打飞机消息解析失败, pb名不存在 " .. mainID .. "  " .. subID)
+        return
+    end
+
+    if not data then
+        GC.HallUtils.LogWarn("打飞机消息解析失败, buffer不存在 " .. mainID .. "  " .. subID)
+        return
+    end
+
+    local str = tolua.tolstring(data)
+    local tab = assert(pb.decode(name, str))
+
+	if nameSub and nameSub ~= "" then
+		for k, v in ipairs(tab.items) do
+			tab.items[k] = assert(pb.decode(nameSub, v))
+		end
+	end
+
+	local showStr = Json.encode(tab)
+	if CC.AuditMgr.IsDebug() then
+		GC.HallUtils.Log("<color=#FF0EBD>接收打飞机消息, 主ID: " .. mainID .. "   子ID: " .. subID .. "  " .. showStr .. "</color>")
+	end
+    return tab
+end
+
+function PW_Message.GetMainIDAndSubID(mainName, subName)
+	local str1 = string.split(mainName, ".")
+	local MainID = pb.enum("messages." .. str1[1], str1[2])
+	if not MainID then
+		MainID = pb.enum("message." .. str1[1], str1[2])
+	end
+
+	local str2 = string.split(subName, ".")
+	local SubID = pb.enum("messages." .. str2[1], str2[2])
+	if not SubID then
+		SubID = pb.enum("message." .. str2[1], str2[2])
+	end
+
+	return MainID, SubID
+end
+
+return PW_Message.Init()

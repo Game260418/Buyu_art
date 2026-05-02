@@ -1,0 +1,199 @@
+--普通子弹类
+local GC = require("PW_GC")
+local Bullet = {};
+
+function Bullet.New()
+    local t = {};
+    setmetatable(t, {
+        __index = Bullet;
+    })
+    return t;
+end
+
+function Bullet:Init(name, parent, path)
+    self.name = name;
+    
+    self.bullet = GC.Extend.LoadPrefab(path, parent, name);
+    self.bullet:SetActive(false);
+    self.limitT, self.limitB, self.limitL, self.limitR = GC.GameMgr.GetLayerLimit();
+
+    self.bullet.gameObject:GetComponent(typeof(CollisionTriggerUtility)).onTriggerEnter2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name))
+    end
+
+    self.bullet.gameObject:GetComponent(typeof(CollisionTriggerUtility)).onTriggerStay2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name))
+    end
+    self.speed = 30;
+end
+
+function Bullet:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function Bullet:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.bulletType = data.bulletType;
+    self.sourceUID = data.sourceUID;
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+
+    --至少延迟一帧, 貌似是物理的update没有跟update同步导致锁定有一定的误差
+    self.delay = data.delay or 0;
+    self.bullet:SetActive(false);
+
+    local angles = data.angles;
+	local rad = Mathf.Deg2Rad * (90 + angles);
+	self.xSpeed = Mathf.Cos(rad) * self.speed;
+    self.ySpeed = Mathf.Sin(rad) * self.speed;
+    
+    self.angles = Vector3(0, 0, angles);
+    self.bullet.eulerAngles = self.angles;
+    self:SetPosition(data.pos);
+
+    if self.name == "PW_Bullet_Split" or self.name == "PW_Bullet_Light" or self.name == "PW_Bullet_Crit" or self.name == "PW_Bullet_Speedup" or self.name == "PW_Bullet_SplitAndLight" then
+        -- 免费子弹要恢复它原本的缩放
+        self.bullet.localScale = Vector3(0.25, 0.25, 0.25);
+    end
+
+    self.updateKey = GC.Extend.StartTimer(function()
+		self:Update();
+	end);
+
+    --容错锁定
+    self.lockExistTime = data.lockExistTime or 0;
+    --容错击中,当一次击中之后如果没有理解关闭碰撞器，会触发同一帧多次碰撞
+    self.hitTime = 1;
+
+    self.level = data.level;
+end
+
+-- 击中敌机
+function Bullet:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, 0)
+end
+
+function Bullet:Collider(id)
+    if self.hitTime == 0 then return end
+    if self.lockEnemy and self.lockEnemy ~= GC.EnemyMgr.GetEnemy(id) then return end
+ 
+    self.hitTime = self.hitTime - 1;
+    GC.EnemyMgr.OnHit(id);
+    GC.BulletMgr.DestroyBullet(self.chairId,self.id);
+
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Hit_" .. self.level, self.chairId, {
+        pos = self.pos,
+        time = 0.5,
+    })
+
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function Bullet:LockEnemyUpdate(dt)
+    local pos = self.lockEnemy:GetLockPos(self.chairId);
+    local worldPos = self.pos;
+
+    local angles = Mathf.Atan2((pos.y - worldPos.y),(pos.x - worldPos.x)) * Mathf.Rad2Deg - 90;
+    local curAngles = self.angles.z; 
+
+    local delta = (angles - curAngles) % 360;
+    if delta > 180 then 
+        delta = delta - 360;
+    elseif delta < -180 then
+        delta = delta + 360;
+    end
+
+    if self.lockExistTime > 0 then
+        curAngles = curAngles + Mathf.Clamp(delta,-100 * dt,100 * dt);
+    else
+        local mul = self.lockExistTime * -10;
+        curAngles = curAngles + Mathf.Clamp(delta,-100 * dt * mul,100 * dt * mul);
+    end
+
+    self.lockExistTime = self.lockExistTime - dt;
+
+    self.angles.z = curAngles;
+    self.bullet.eulerAngles = self.angles;
+
+    local rad = Mathf.Deg2Rad * (curAngles + 90);
+    self.xSpeed = Mathf.Cos(rad) * self.speed;
+    self.ySpeed = Mathf.Sin(rad) * self.speed;
+
+    self:AddPostion(self.xSpeed * dt,self.ySpeed * dt)
+end
+
+function Bullet:MoveUpdate(dt)
+    if self.pos.x < self.limitL or self.pos.x > self.limitR then
+        self.xSpeed = -self.xSpeed;
+
+        self.angles.z = 360 - self.angles.z;
+        self.bullet.eulerAngles = self.angles;
+
+        self.pos.x = Mathf.Clamp(self.pos.x,self.limitL,self.limitR);
+    end
+
+    if self.pos.y < self.limitB or self.pos.y > self.limitT then
+        self.ySpeed = -self.ySpeed;
+  
+        self.angles.z = 180 - self.angles.z;
+        self.bullet.eulerAngles = self.angles;
+
+        local curAngles = self.angles.z; 
+        if curAngles == 180 then
+            curAngles = 180 + math.random(-30,30);
+            self.angles.z = curAngles;
+            self.bullet.eulerAngles = self.angles;
+        
+            local rad = Mathf.Deg2Rad * (curAngles + 90);
+            self.xSpeed = Mathf.Cos(rad) * self.speed;
+            self.ySpeed = Mathf.Sin(rad) * self.speed;
+        end
+
+        self.pos.y = Mathf.Clamp(self.pos.y,self.limitB,self.limitT);
+    end
+
+    self:AddPostion(self.xSpeed * dt,self.ySpeed * dt)
+end
+
+function Bullet:Update()
+    local dt = Time.deltaTime;
+    if self.delay >= 0 then
+        self.delay = self.delay - dt;
+        if self.delay < 0 then
+            self.bullet:SetActive(true);  
+        end
+        return
+    end
+
+    self.lockEnemy = GC.EnemyMgr.GetLockEnemy(self.chairId);
+
+    if self.lockEnemy then
+        self:LockEnemyUpdate(dt);
+    else
+        self:MoveUpdate(dt);
+    end
+end
+
+function Bullet:AddPostion(x,y)
+    self.pos.x = self.pos.x + x;
+	self.pos.y = self.pos.y + y;
+
+	self.bullet.position = self.pos; 
+end
+
+function Bullet:SetPosition(pos)
+    self.pos = Vector3(pos.x,pos.y,0);
+	self.bullet.position = self.pos; 
+end
+
+function Bullet:OnDestroy()
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+
+    self.bullet:SetActive(false);
+end
+
+return Bullet;

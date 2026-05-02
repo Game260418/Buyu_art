@@ -1,0 +1,3427 @@
+local GC = require("PW_GC")
+local Effect = {}
+
+function Effect.Class(type)
+    local t = {
+        type = type,
+    };
+    setmetatable(t,{
+        __index = Effect;
+    })
+    t.New = function()
+        local subt = {};
+        setmetatable(subt,{
+            __index = t,
+        })
+        return subt;
+   end
+   Effect[type] = t;
+   return t;
+end
+
+function Effect.New(type)
+    return Effect[type].New();
+end
+
+--每个特效创建的时候都会执行一次
+function Effect:Init(name, parent, path)
+    self.name = name;
+    self.parent = parent
+    self.path = path
+
+    --- 双重保护，禁止进行二次销毁
+    self.destroyed = false
+
+    self.effect = GC.Extend.LoadPrefab(path, parent, name);
+    self.effect:SetActive(false);
+end
+
+--每个特效删除的时候都会执行一次
+function Effect:Release()
+    if self.destroyed then return end
+    self.destroyed = true
+
+    if not tolua.isnull(self.effect) and not tolua.isnull(self.effect.gameObject) then
+        GC.Extend.Destroy(self.effect.gameObject);
+    end
+end
+
+function Effect:DestroySelf()
+    GC.EffectMgr.DestroyEffect(self.chairId, self.id);
+end
+
+--特效从缓存池拿出来之后都会调用的方法
+function Effect:Ctor(chairId,id)
+    self.chairId = chairId;
+    self.id = id;
+    self.effectFrom = nil;
+    self.actionKey = {};
+end
+
+function Effect:RestoreParent()
+    self.effect:SetParent(self.parent);
+end
+
+function Effect:GetEffectId()
+    return self.id;
+end
+
+function Effect:SetEffectFrom(from)
+    self.effectFrom = from;
+end
+
+function Effect:GetEffectFrom()
+    return self.effectFrom;
+end
+
+--特效从缓存池放回去之后都会调用的方法
+function Effect:Dtor()
+    for i,v in ipairs(self.actionKey) do 
+        GC.Extend.StopAction(v);
+    end
+    self.actionKey = nil;
+end
+
+function Effect:OnCreate(data)
+    self.effect:SetActive(true);
+end
+
+function Effect:OnDestroy()
+    self.effect:SetActive(false);
+end
+
+function Effect:RunAction(node,action)
+    local key = GC.Extend.RunAction(node,action);
+    table.insert(self.actionKey,key);
+end
+
+local NormalEffect = Effect.Class("NormalEffect");
+function NormalEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    if data.parent then
+        self.effect:SetParent(data.parent);
+    end
+
+    if data.scale then
+        local scale = data.scale;
+        self.effect.localScale = Vector3(scale, scale, scale);
+    else
+        self.effect.localScale = Vector3(1, 1, 1);  
+    end
+    
+    if data.angles then 
+        self.effect.localEulerAngles = Vector3(0, 0, data.angles);
+    end
+
+    if data.pos then 
+        self:SetPos(data.pos);
+    else
+        self:SetLocalPos(Vector3(0, 0, 0));
+    end
+end
+
+function NormalEffect:SetParent(parent)
+    self.effect.parent = parent;
+end
+
+function NormalEffect:SetLocalPos(pos)
+    self.effect.localPosition = pos;
+end
+
+function NormalEffect:GetPos()
+    return self.effect.position;
+end
+
+function NormalEffect:SetPos(pos)
+    self.effect.position = pos;
+end
+
+function NormalEffect:SetFullScreen()
+    self.effect:GetComponent("RectTransform").offsetMin = Vector2(0, 0);
+    self.effect:GetComponent("RectTransform").offsetMax = Vector2(0, 0);
+end
+
+function NormalEffect:OnDestroy()
+    self.effect:SetActive(false);
+    self:RestoreParent();
+end
+
+local MonentaryEffect = Effect.Class("MonentaryEffect");
+function MonentaryEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+
+    self:RunAction(self.effect,{
+        "delay",data.time,onEnd = function()
+            if data.callBack then
+                data.callBack()
+            end
+            self:DestroySelf();
+        end
+    })
+end
+
+local LockEffect = Effect.Class("LockEffect");
+function LockEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.localEulerAngles = Vector3(0,0,0);
+
+    if data.parent then
+        self.effect:SetParent(data.parent);
+    end
+
+    if data.scaleFrom then 
+        self.effect.localScale = Vector3(data.scaleFrom,data.scaleFrom,data.scaleFrom);
+        self:RunAction(self.effect,{
+            "scaleTo",data.scaleAim,data.scaleAim,0.3
+        });
+    else
+        self.effect.localScale = Vector3(data.scaleAim,data.scaleAim,data.scaleAim);
+    end
+
+    if data.posFrom then
+        self.effect.position = data.posFrom;
+        local baseX = data.posFrom.x;
+        local baseY = data.posFrom.y;
+        local aimX = data.posAim.x;
+        local aimY = data.posAim.y;
+        self:RunAction(self.effect,{"to",0,100,0.2,function(value)
+            local t = value * 0.01;
+            self.effect.position = Vector3(baseX + (aimX - baseX) * t,baseY + (aimY - baseY) * t,0);
+        end,onEnd = function()
+            self.effect.localPosition = Vector3(0,0,0);
+        end});
+    else
+        self.effect.position = data.posAim;
+    end
+end
+
+function LockEffect:SetParent(parent)
+    self.effect.parent = parent;
+end
+
+function LockEffect:SetPos(pos)
+    self.effect.position = pos;
+end
+
+function LockEffect:GetPos()
+    return self.effect.position;
+end
+
+function LockEffect:OnDestroy()
+    self.effect:SetActive(false);
+    self:RestoreParent();
+end
+
+local EnemyAppearEffect = Effect.Class("EnemyAppearEffect");
+function EnemyAppearEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.motionNode = self.motionNode or self.effect:FindChild("MotionNode");
+
+    self.frameEffect = self.frameEffect or self.motionNode:FindChild("Effect");
+    self.frameEffect:SetActive(false);
+
+    local config = GC.Config.EnemyMap[data.prefab];
+   
+    if data.isBoss then 
+        self:BossAppear(config);
+    else
+        self:EnemyAppear(config);
+    end
+end
+
+function EnemyAppearEffect:BossAppear(config)
+    self.image = self.image or GetTransform(self.motionNode, "Image")
+    self.image:SetSprite(config.appearTip.image);
+
+    self.mul = self.mul or GetTransform(self.motionNode, "Mul")
+    self.mul:SetText(config.appearTip.mul);
+
+    self.appearName = self.appearName or GetTransform(self.motionNode, "Name")
+    self.appearName:SetText(config.appearTip.name);
+
+    self.motionNode.localPosition = Vector3(-822, 100, 0);
+    self:RunAction(self.motionNode, {
+        {"localMoveTo", -568, 100, 0.2, ease = GC.Action.EOutSine, onEnd = function()
+            self.frameEffect:SetActive(true);
+        end},
+        {"delay", 2.5},
+        {"localMoveTo", -822, 100, 0.2, ease = GC.Action.EInSine},
+        onEnd = function()
+            self:DestroySelf();
+        end 
+    })
+end
+
+function EnemyAppearEffect:EnemyAppear(config)
+    self.image = self.image or GetTransform(self.motionNode, "Image")
+    self.image:SetSprite(config.image, false);
+
+    self.mul = self.mul or GetTransform(self.motionNode, "Mul")
+    self.mul:SetText(config.appearTip.mul);
+
+    self.appearName = self.appearName or GetTransform(self.motionNode, "Name")
+    self.appearName:SetText(config.appearTip.name);
+
+    self.motionNode.localPosition = Vector3(800, 190, 0);
+    self:RunAction(self.motionNode, {
+        {"localMoveTo", 0, 190, 0.3, ease = GC.Action.EOutBack, onEnd = function()
+            self.frameEffect:SetActive(true);
+        end},
+        {"delay", 2},
+        {"localMoveTo", -800, 190, 0.3, ease = GC.Action.EInBack},
+        onEnd = function()
+            self:DestroySelf();
+        end 
+    })
+end
+
+local TextEffect = Effect.Class("TextEffect");
+function TextEffect:OnCreate(data)
+    if data.parent then
+        self.effect:SetParent(data.parent);
+    end
+
+    if data.pos then 
+        self.effect.position = data.pos;
+    else
+        self.effect.localPosition = Vector3(0, 0, 0);
+    end
+
+    self.extendShow = data.extendShow;
+    self.effect:SetActive(true);
+   
+    self.text = self.text or self.effect:FindChild("Text");
+    self.roller = self.roller or self.text:GetComponent("NumberRoller");
+    self.canvas = self.canvas or self.effect:GetComponent("Canvas");
+
+    if data.roller then 
+        self.roller.text = 0;
+        self.roller:RollTo(data.num, data.roller); 
+    else
+        self.roller.text = data.num;
+    end
+
+    if not data.isStatic then
+        self.text:SetText("+" .. self.roller.text);
+        self.canvas.overrideSorting = true;
+
+        if self.extendShow then 
+            self.effect.localEulerAngles = Vector3(0, 0, 0);
+            self.effect.localScale = Vector3(0, 0, 0);
+            local rotateDelta = math.random(-15, -20);
+            self:RunAction(self.effect,{
+                {"scaleTo", 1.2, 1.2, 0.2},
+                {"scaleTo", 1,1, 0.2,},
+                {"delay", 0.2},
+                {
+                    {'rotateBy', -rotateDelta, 0.2},
+                    {'rotateBy', rotateDelta * 2, 0.4},
+                    {'rotateBy', -rotateDelta, 0.2},
+                    loop = 2,
+                },
+                {"delay", 0.2},
+                {"scaleTo", 1.2, 1.2, 0.1},
+                {"scaleTo", 0, 0, 0.1,},
+                onEnd = function()
+                    self:DestroySelf();
+                end 
+            })
+        else
+            self.effect.localEulerAngles = Vector3(0, 0, math.random(-8, 8));
+            self.effect.localScale = Vector3(0,0 , 0);
+            self:RunAction(self.effect,{
+                {"scaleTo", 1.2, 1.2, 0.2},
+                {"scaleTo", 1,1, 0.2,},
+                {"spawn",
+                    {"localMoveBy", 0, 30, 0.5},
+                    {"fadeToAll", 0, 0.5},
+                },
+                onEnd = function()
+                    self:DestroySelf();
+                end 
+            })
+        end
+    else
+        self.effect.localEulerAngles = Vector3(0, 0, 0);
+        self.effect.localScale = Vector3(1, 1, 1);
+        self.canvas.overrideSorting = false;
+    end
+end
+
+local FreeEffectText = Effect.Class("FreeEffectText");
+function FreeEffectText:OnCreate(data)
+    if data.parent then
+        self.effect:SetParent(data.parent);
+    end
+    local delay = data.delay or 0;
+    self.effect.position = data.pos;
+    self.effect.localScale = Vector3(0,0,0);
+    self.effect:SetText(data.text);
+
+    self:RunAction(self.effect,{
+        {"delay",delay,onEnd = function()
+            self.effect:SetActive(true);
+        end},
+        {"fadeToAll",1,0},
+        {"scaleTo",1,1,0.2,ease = GC.Action.EOutBack},
+        {"localMoveBy",0,80,0.8,ease = GC.Action.EInSine},
+        {"spawn",
+            {"scaleTo",0,0,0.5},
+            {"fadeToAll",0,0.2},onEnd = function()
+                self:DestroySelf();
+            end,ease = GC.Action.EInSine
+        },
+    })
+end
+
+-- 暴击得分
+local CritTextEffect = Effect.Class("CritTextEffect");
+function CritTextEffect:OnCreate(data)
+    self.isSelf = data.isSelf
+    if self.isSelf then 
+        SoundMgr:PlaySound(GC.SoundConfig.Crit)
+    end
+
+    if data.parent then
+        self.effect:SetParent(data.parent);
+    end
+    
+    if data.scale then 
+        self.effect.localScale = Vector3(data.scale, data.scale, data.scale);
+    else
+        self.effect.localScale = Vector3(1, 1, 1);
+    end
+
+    if data.pos then 
+        self.effect.position = data.pos;
+    else
+        self.effect.localPosition = Vector3(0, 0, 0);
+    end
+
+    self.extendShow = data.extendShow;
+    self.effect:SetActive(true);
+    self.text = self.text or GetTransform(self.effect, "Text")
+    self.roller = self.roller or self.text:GetComponent("NumberRoller");
+    self.canvas = self.canvas or self.effect:GetComponent("Canvas");
+
+    self.crit = self.crit or GetTransform(self.effect, "Crit")
+    self.crit.localScale = Vector3(0, 0, 0);
+
+    self.subMulNode = self.subMulNode or {};
+    local num = data.num;
+    local mulParent = self.text;
+    local mulNum = 0;
+    for _, v in ipairs(data.multipleList) do 
+        local mul = GetTransform(mulParent, "Mul")
+        if not mul then 
+            local name = "PW_Effect_TextCrit_Mul_" .. (self.isSelf and "Self" or "Other")
+            mul = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Game/Text/" .. name .. ".prefab", mulParent, name);
+            mul.localScale = Vector3(1, 1, 1);
+            mul.anchoredPosition = Vector3(5, 0, 0);
+            table.insert(self.subMulNode, mul);
+        end
+        mul:SetActive(true);
+        mul:SetText("x" .. v);
+        mulParent = mul;
+        num = num / v;
+        mulNum = mulNum + 1;
+    end
+  
+    if data.roller then 
+        self.roller.text = 0;
+        self.roller:RollTo(num,data.roller); 
+    else
+        self.roller.text = num;
+    end
+ 
+    if not data.isStatic then
+        self.text.localScale = Vector3(0, 0, 0);
+
+        local str = self.text:GetComponent("Text").text
+        self.text:SetText("+" .. str);
+        self:RunAction(self.text, {
+            {"scaleTo", 1, 1, 0.3, ease = GC.Action.EOutElastic},
+        });
+
+        self.crit.localPosition = Vector3(30 + (mulNum - 1) * 50, math.random(72, 90), 0);
+        self:RunAction(self.crit, {
+            {"scaleTo", 1, 1, 0.2, ease = GC.Action.EOutElastic, delay = 0.15},
+        });
+
+        self:RunAction(self.effect, {
+            "scaleTo", 0, 0, 0.2, ease = GC.Action.EInBack,     
+            onEnd = function()
+                self:DestroySelf();
+            end,
+            delay = 0.8 + (self.extendShow and 0.5 or 0),
+        })
+        self.canvas.overrideSorting = true;
+    else
+        self.canvas.overrideSorting = false;
+    end
+end
+
+function CritTextEffect:OnDestroy()
+    self.effect:SetActive(false);
+    for _, v in ipairs(self.subMulNode) do 
+        v:SetActive(false);
+    end
+end
+
+local FlyCoinEffect = Effect.Class("FlyCoinEffect");
+function FlyCoinEffect:OnCreate(data)
+    self.effect:SetActive(false);
+    self.effect.localScale = Vector3(1,1,1);
+    self.effect.position = data.pos;
+    self.isSelf = data.isSelf;
+
+    if self.isSelf then
+        self.particles = self.particles or self.effect:FindChild("Particles");
+        self.particles:SetActive(false);
+    end
+
+    local baseX = data.pos.x;
+    local baseY = data.pos.y;
+
+    local aimX = data.aimPos.x;
+    local aimY = data.aimPos.y;
+
+    local offsetX = (aimX - baseX) * 0.5;
+    local offsetY = baseY + 25;
+
+    local delay = data.delay or 0;
+
+    self.callBack = data.callBack;
+     
+    self:RunAction(self.effect,{
+        {"delay",delay = delay or 0,onEnd = function()
+            self.effect:SetActive(true);
+        end},
+        {"to",0,100,0.4,function(value)
+            local t = value * 0.01;
+            self.effect.position = Vector3(baseX,baseY + 2 * GC.Extend.PingPong(t,0.5),0);
+        end},
+        {"to",0,100,0.4,function(value)
+            local t = value * 0.01;
+            self.effect.position = Vector3(baseX,baseY + 1 * GC.Extend.PingPong(t,0.5),0);
+        end,onEnd = function()
+            if self.isSelf then
+                self.particles:SetActive(true);
+            end
+        end},
+        {"to",0,100,0.8,function(value)
+            local t = value * 0.01;
+            local x = aimX + offsetX * (1 - t);
+            local y = aimY + offsetY * (1 - t);
+            self.effect.position = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+
+            local scale = 1 - 0.4 * t;
+            self.effect.localScale = Vector3(scale,scale,scale);
+        end,
+        onEnd = function() 
+            self:DestroySelf();
+            if self.callBack then 
+                self.callBack();
+            end
+        end}
+    });
+end
+
+--在炮台旁边的免费模式图标特效
+local FreeItemEffect = Effect.Class("FreeItemEffect");
+function FreeItemEffect:OnCreate(data)
+    self.effect:SetActive(true);
+
+    if data.parent then
+        self.effect:SetParent(data.parent);
+    end
+
+    if data.pos then
+        self.effect.position = data.pos;
+    elseif data.localPos then
+        self.effect.localPosition = data.localPos;
+        self.localPos = data.localPos;
+    end
+
+    if data.scale then
+        self.effect.localScale = Vector3(data.scale,data.scale,data.scale);
+    else
+        self.effect.localScale = Vector3(1,1,1);
+    end
+
+    self.ratio = data.ratio or 0;
+    self.fromCrit = self.fromCrit or self.effect:FindChild("FromCrit");
+    self.ratioFrame = self.ratioFrame or self.effect:FindChild("RatioFrame");
+
+    self.item1 = self.item1 or self.effect:FindChild("1");
+    self.item2 = self.item2 or self.effect:FindChild("2");
+    self.item3 = self.item3 or self.effect:FindChild("3");
+
+    self.buff = data.buff;
+    for i = 1,3,1 do 
+        local compose = self.buff.compose[i];
+        if compose then
+            self["item"..i]:SetActive(true);
+            self["item"..i]:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_" .. compose .. ".png")
+        else
+            self["item"..i]:SetActive(false);
+        end
+    end
+
+    self.fromCrit:SetActive(data.crit);
+    self:SetIsUse(false);
+
+    if data.hideRatio then
+        self:SetRatio(0);
+    else
+        self:SetRatio(self.ratio);
+    end
+
+    self:FitItem(#self.buff.compose);
+end
+
+function FreeItemEffect:GetBuffUid()
+    return self.buff.buffUID;
+end
+
+function FreeItemEffect:GetSpeedupRatio()
+    return 2 * (self.buff.speedUpRatio * 0.01 + 1);
+end
+
+function FreeItemEffect:GetDesc()
+    return self.buff.desc;
+end
+
+function FreeItemEffect:GetRatio()
+    return self.ratio;
+end
+
+function FreeItemEffect:GetTime()
+    return self.buff.num * (GC.Config.Shoot.shootLimitTime / self:GetSpeedupRatio());
+end
+
+function FreeItemEffect:GetCompose()
+    return self.buff.compose;
+end
+
+function FreeItemEffect:GetBuff()
+    return self.buff;
+end
+
+function FreeItemEffect:SetRatio(ratio)
+    if ratio == 0 then
+        self.ratioFrame:SetActive(false);
+    else
+        self.ratioFrame:SetActive(true);
+        self.ratioFrame:FindChild("Ratio"):SetText(ratio);
+    end
+end
+
+function FreeItemEffect:SetIsUse(flag)
+    self.effect:FindChild("Effect"):SetActive(flag);
+end
+
+function FreeItemEffect:Offset(x,y)
+    self.localPos.x = self.localPos.x + x;
+    self.localPos.y = self.localPos.y + y;
+    self.effect.localPosition = self.localPos;
+end
+
+function FreeItemEffect:Move(x,y,destroySelf)
+    self.localPos.x = self.localPos.x + x;
+    self.localPos.y = self.localPos.y + y;
+    self:RunAction(self.effect,{"localMoveTo", self.localPos.x,self.localPos.y,0.3,onEnd = function()
+        if destroySelf then 
+            self:DestroySelf()
+        end
+    end});
+end
+
+function FreeItemEffect:FitItem(num)
+    if num == 1 then
+        self.item1.localScale = Vector3(0.6,0.6,0.6);
+        self.item1.localPosition = Vector3(0,0,0);
+    elseif num == 2 then
+        self.item1.localScale = Vector3(0.4,0.4,0.4);
+        self.item1.localPosition = Vector3(-12,2,0);
+    
+        self.item2.localScale = Vector3(0.4,0.4,0.4);
+        self.item2.localPosition = Vector3(12,2,0);
+    elseif num == 3 then
+        self.item1.localScale = Vector3(0.4,0.4,0.4);
+        self.item1.localPosition = Vector3(-12,-8,0);
+    
+        self.item2.localScale = Vector3(0.4,0.4,0.4);
+        self.item2.localPosition = Vector3(12,-8,0);
+
+        self.item3.localScale = Vector3(0.4,0.4,0.4);
+        self.item3.localPosition = Vector3(0,13,0);
+    end
+end
+
+function FreeItemEffect:OnDestroy()
+    if not self.destroyed and not tolua.isnull(self.effect) then
+        self.effect:SetActive(false);
+        self:RestoreParent();
+    end
+end
+
+local FreeGushItemEffect = Effect.Class("FreeGushItemEffect");
+function FreeGushItemEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+    self.effect.localScale = Vector3(1,1,1);
+    self.pos = data.pos;
+    self.gushPos = data.gushPos;
+    self.aimPos = data.aimPos;
+    self.callBack = data.callBack;
+    self.isSelf = data.isSelf;
+    self.delay = data.delay or 0;
+
+    self.item1 = self.item1 or self.effect:FindChild("1");
+    self.item2 = self.item2 or self.effect:FindChild("2");
+    self.item3 = self.item3 or self.effect:FindChild("3");
+
+    self.sameTwo = self.sameTwo or self.effect:FindChild("SameTwo");
+    self.sameTwo:SetActive(false);
+    self.sameThree = self.sameThree or self.effect:FindChild("SameThree");
+    self.sameThree:SetActive(false);
+
+    self.effectCreate = self.effectCreate or self.effect:FindChild("Effect_Create");
+    self.effectCreate:SetActive(false);
+
+    self.effectFit2 = self.effectFit2 or self.effect:FindChild("Effect_Fit_2");
+    self.effectFit2:SetActive(false);
+
+    self.effectFit3 = self.effectFit3 or self.effect:FindChild("Effect_Fit_3");
+    self.effectFit3:SetActive(false);
+
+    self.effectFrame1 = self.effectFrame1 or self.effect:FindChild("Effect_Frame1");
+    self.effectFrame1:SetActive(false);
+
+    self.effectFrame2 = self.effectFrame2 or self.effect:FindChild("Effect_Frame2");
+    self.effectFrame2:SetActive(false);
+
+    self.effectFrame3 = self.effectFrame3 or self.effect:FindChild("Effect_Frame3");
+    self.effectFrame3:SetActive(false);
+
+    self.effectArrive = self.effectArrive or self.effect:FindChild("Effect_Arrive");
+    self.effectArrive:SetActive(false);
+
+    self.effectTail = self.effectTail or self.effect:FindChild("Effect_Tail");
+    self.effectTail:SetActive(false);
+
+    local compose = data.compose;
+    self.sameBuffNum = self:CheckSame(compose);
+    for i = 1,3,1 do 
+        local itemType = compose[i];
+        if itemType then
+            self["item"..i]:SetActive(true);
+            self["item"..i]:SetSpriteRenderer("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_" .. itemType .. ".png");
+        else
+            self["item"..i]:SetActive(false);
+        end
+    end; 
+
+    local composeNum = #compose
+    if composeNum == 1 then 
+        self:Action(self.item1,self.pos,1);
+    elseif composeNum == 2 then 
+        self:Action(self.item1,Vector3(self.pos.x + math.random(-5,-3),self.pos.y + math.random(-3,3)));
+        self:Action(self.item2,Vector3(self.pos.x + math.random(3,5),self.pos.y+ math.random(-3,3)),2);
+    elseif composeNum == 3 then 
+        self:Action(self.item1,Vector3(self.pos.x + math.random(-2,2),self.pos.y+ math.random(3,5)));
+        self:Action(self.item2,Vector3(self.pos.x + math.random(-5,-3),self.pos.y + math.random(-5,-2)));
+        self:Action(self.item3,Vector3(self.pos.x + math.random(3,5),self.pos.y+ math.random(-5,-2)),3);
+    end
+end
+
+function FreeGushItemEffect:CheckSame(t)
+    local same = 0;
+    for i = 1,#t,1 do
+        local sameTemp = 0;
+        local num1 = t[i];
+        for j = 1,#t,1 do
+            local num2 = t[j];
+            if num1 == num2 then
+                sameTemp = sameTemp + 1;
+            end
+        end
+        if sameTemp > same then
+            same = sameTemp;
+        end
+    end 
+    return same
+end
+
+function FreeGushItemEffect:ShowSameEffect()
+    if self.sameBuffNum == 1 then  return end
+    local effect = nil;
+    if self.sameBuffNum == 2 then 
+        effect = self.sameTwo;
+        if self.isSelf then 
+            SoundMgr:PlaySound(GC.SoundConfig.FreeSameTwo);
+        end
+    elseif self.sameBuffNum == 3 then 
+        effect = self.sameThree;
+        if self.isSelf then 
+            SoundMgr:PlaySound(GC.SoundConfig.FreeSameThree);
+        end
+    end
+    effect.localScale = Vector3(0,0,0);
+    effect:SetActive(true);
+    self:RunAction(effect,{
+        {"scaleTo",1,1,0.8,ease = GC.Action.EOutElastic},
+    });
+end
+
+function FreeGushItemEffect:HideSameEffect()
+    if self.sameBuffNum == 1 then  return end
+    local effect = nil;
+    if self.sameBuffNum == 2 then 
+        effect = self.sameTwo;
+    elseif self.sameBuffNum == 3 then 
+        effect = self.sameThree;
+    end
+    effect:SetActive(false);
+end
+
+function FreeGushItemEffect:Action(item,aimPos,finishIndex)
+    item.localScale = Vector3(0,0,0);
+    item.position = self.gushPos;
+    
+    local time = 0.8;
+
+    local baseX = self.gushPos.x;    
+    local baseY = self.gushPos.y;
+    local aimX = aimPos.x;
+    local aimY = aimPos.y;
+
+    local gushY = self.gushPos.y + 4;
+
+    self:RunAction(item,{
+        {"delay",self.delay},
+        {"spawn",
+            {"scaleTo",1,1,time},
+            {"to",0,100,time,function(value)
+                local t = value * 0.01;
+                local y = item.position.y;
+                local x = baseX + (aimX - baseX) * t;
+                item.position = Vector3(x,y,0);
+            end},
+            {
+                {"to",0,100,time* 0.5,function(value)
+                    local t = value * 0.01;
+                    local x = item.position.x;
+                    local y = baseY + (gushY - baseY) * t;
+                    item.position = Vector3(x,y,0);
+                end,ease = GC.Action.EOutSine},
+                {"to",0,100,time* 0.5,function(value)
+                    local t = value * 0.01;
+                    local x = item.position.x;
+                    local y = gushY + (aimY - gushY) * t;
+                    item.position = Vector3(x,y,0);
+                end,ease = GC.Action.EInSine},
+            },onEnd = function()
+                if finishIndex then 
+                    self:Fit(finishIndex)
+                end
+            end
+        },
+    });
+end
+
+function FreeGushItemEffect:Fit(index)
+    if index == 1 then
+        self.effectFrame1:SetActive(true);
+    elseif index == 2 then 
+        self:RunAction(self.item1,
+            {"localMoveTo",-0.29,0,0.2,ease = GC.Action.EInBack,delay = 0.2}   
+        );
+        self:RunAction(self.item2,{
+            {"localMoveTo",0.29,0,0.2,ease = GC.Action.EInBack,onEnd = function()        
+                self.effectFit2:SetActive(true);
+                self.effectFrame2:SetActive(true);
+                self:ShowSameEffect();
+                if self.isSelf then 
+                    SoundMgr:PlaySound(GC.SoundConfig.FreeFit2);
+                end
+            end,delay = 0.4}
+        });
+    elseif index == 3 then 
+        self:RunAction(self.item1,
+            {"localMoveTo",0,0.26,0.2,ease = GC.Action.EInBack,delay = 0.2}
+        );
+        self:RunAction(self.item2,
+            {"localMoveTo",-0.31,-0.24,0.2,ease = GC.Action.EInBack,delay = 0.4}
+        );
+        self:RunAction(self.item3,{
+            {"localMoveTo",0.31,-0.24,0.2,ease = GC.Action.EInBack,onEnd = function()        
+                self.effectFit3:SetActive(true);
+                self.effectFrame3:SetActive(true);
+                self:ShowSameEffect();
+                if self.isSelf then 
+                    SoundMgr:PlaySound(GC.SoundConfig.FreeFit3);
+                end
+            end,delay = 0.6},
+        });
+    end
+    self:RunAction(self.effect,{"delay",2 + self.delay,onEnd = function()
+        self:MoveToAim();
+    end});
+end
+
+function FreeGushItemEffect:MoveToAim()
+    self.effectTail:SetActive(true);
+
+    local baseX = self.pos.x;
+    local baseY = self.pos.y;
+
+    local aimX = self.aimPos.x;
+    local aimY = self.aimPos.y;
+
+    local offsetX = (aimX - baseX) * 0.5;
+    local offsetY = baseY + 25;
+
+    self:RunAction(self.effect,{
+        {"to",0,100,0.5,function(value)
+            local t = value * 0.01;
+            local x = aimX + offsetX * (1 - t);
+            local y = aimY + offsetY * (1 - t);
+            self.effect.position = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+
+            local scale = 1 - 0.6 * t;
+            self.effect.localScale = Vector3(scale,scale,scale);
+        end,
+        onEnd = function() 
+            for i = 1, 3, 1 do 
+                self["item"..i]:SetActive(false);
+                self["effectFrame"..i]:SetActive(false);
+            end
+            self.effectArrive:SetActive(true);
+            self:HideSameEffect();
+            if self.callBack then 
+                self.callBack();
+            end
+            if self.isSelf then 
+                SoundMgr:PlaySound(GC.SoundConfig.FreeGet);
+            end
+        end},
+        {"delay",1,onEnd = function()
+            self:DestroySelf();
+        end}
+    });
+end
+
+
+local FreeDropItemEffect = Effect.Class("FreeDropItemEffect");
+function FreeDropItemEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+    self.effect.localScale = Vector3(1,1,1);
+    self.pos = data.pos;
+    self.aimPos = data.aimPos;
+    self.callBack = data.callBack;
+    self.isSelf = data.isSelf
+
+    self.item1 = self.item1 or self.effect:FindChild("1");
+    self.item2 = self.item2 or self.effect:FindChild("2");
+    self.item3 = self.item3 or self.effect:FindChild("3");
+
+    self.sameTwo = self.sameTwo or self.effect:FindChild("SameTwo");
+    self.sameTwo:SetActive(false);
+    self.sameThree = self.sameThree or self.effect:FindChild("SameThree");
+    self.sameThree:SetActive(false);
+
+    self.effectCreate = self.effectCreate or self.effect:FindChild("Effect_Create");
+    self.effectCreate:SetActive(false);
+
+    self.effectFit2 = self.effectFit2 or self.effect:FindChild("Effect_Fit_2");
+    self.effectFit2:SetActive(false);
+
+    self.effectFit3 = self.effectFit3 or self.effect:FindChild("Effect_Fit_3");
+    self.effectFit3:SetActive(false);
+
+    self.effectFrame1 = self.effectFrame1 or self.effect:FindChild("Effect_Frame1");
+    self.effectFrame1:SetActive(false);
+
+    self.effectFrame2 = self.effectFrame2 or self.effect:FindChild("Effect_Frame2");
+    self.effectFrame2:SetActive(false);
+
+    self.effectFrame3 = self.effectFrame3 or self.effect:FindChild("Effect_Frame3");
+    self.effectFrame3:SetActive(false);
+
+    self.effectArrive = self.effectArrive or self.effect:FindChild("Effect_Arrive");
+    self.effectArrive:SetActive(false);
+
+    self.effectTail = self.effectTail or self.effect:FindChild("Effect_Tail");
+    self.effectTail:SetActive(false);
+
+    local compose = data.compose;
+    self.sameBuffNum = self:CheckSame(compose);
+    for i = 1, 3, 1 do 
+        local itemType = compose[i];
+        if itemType then
+            self["item"..i]:SetActive(true);
+            self["item"..i]:SetSpriteRenderer("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_" .. itemType .. ".png");
+        else
+            self["item"..i]:SetActive(false);
+        end
+    end; 
+    self["Action"..#compose](self);
+end
+
+function FreeDropItemEffect:CheckSame(t)
+    local same = 0;
+    for i = 1,#t,1 do
+        local sameTemp = 0;
+        local num1 = t[i];
+        for j = 1,#t,1 do
+            local num2 = t[j];
+            if num1 == num2 then
+                sameTemp = sameTemp + 1;
+            end
+        end
+        if sameTemp > same then
+            same = sameTemp;
+        end
+    end 
+    return same
+end
+
+function FreeDropItemEffect:ShowSameEffect()
+    if self.sameBuffNum == 1 then  return end
+    local effect = nil;
+    if self.sameBuffNum == 2 then 
+        effect = self.sameTwo;
+        if self.isSelf then 
+            SoundMgr:PlaySound(GC.SoundConfig.FreeSameTwo);
+        end
+    elseif self.sameBuffNum == 3 then 
+        effect = self.sameThree;
+        if self.isSelf then 
+            SoundMgr:PlaySound(GC.SoundConfig.FreeSameThree);
+        end
+    end
+    effect.localScale = Vector3(0,0,0);
+    effect:SetActive(true);
+    self:RunAction(effect,{
+        {"scaleTo",1,1,0.8,ease = GC.Action.EOutElastic},
+    });
+end
+
+function FreeDropItemEffect:HideSameEffect()
+    if self.sameBuffNum == 1 then  return end
+    local effect = nil;
+    if self.sameBuffNum == 2 then 
+        effect = self.sameTwo;
+    elseif self.sameBuffNum == 3 then 
+        effect = self.sameThree;
+    end
+    effect:SetActive(false);
+end
+
+function FreeDropItemEffect:Action1()
+    self.effectCreate:SetActive(true);
+    self.item1.localScale = Vector3(0,0,0);
+    self.item1.localPosition = Vector3(0,0,0);
+
+    self:RunAction(self.item1,{
+        {"scaleTo",1,1,0.6,ease = GC.Action.EOutElastic,onEnd = function()
+            self.effectFrame1:SetActive(true);
+        end},
+        {"delay",0.5,onEnd = function()
+            self:MoveToAim();
+        end}
+    });
+end
+
+function FreeDropItemEffect:Action2()
+    self.effectCreate:SetActive(true);
+    self.item1.localScale = Vector3(0,0,0);
+    self.item1.localPosition = Vector3(0,0,0);
+
+    self.item2.localScale = Vector3(0,0,0);
+    self.item2.localPosition = Vector3(0,0,0);
+
+    local aimPosX = 0.8;
+    local aimPosY = 0;
+
+    self:RunAction(self.item1,{
+        {"spawn",
+            {"scaleTo",1,1,0.75,ease = GC.Action.EOutElastic},
+            {"localMoveTo",-aimPosX,aimPosY,0.75,ease = GC.Action.EOutBack},
+        },
+        {"localMoveTo",-0.29,0,0.2,ease = GC.Action.EInBack,delay = 0.75},       
+    });
+
+    self:RunAction(self.item2,{
+        {"spawn",
+            {"scaleTo",1,1,1.5,ease = GC.Action.EOutElastic},
+            {"localMoveTo",aimPosX,aimPosY,1.5,ease = GC.Action.EOutBack},     
+        },
+        {"localMoveTo",0.29,0,0.2,ease = GC.Action.EInBack,onEnd = function()        
+            self.effectFit2:SetActive(true);
+            self.effectFrame2:SetActive(true);
+            self:ShowSameEffect();
+            if self.isSelf then 
+                SoundMgr:PlaySound(GC.SoundConfig.FreeFit2);
+            end
+        end},       
+        {"delay",1.5,onEnd = function()
+            self:MoveToAim();
+        end}
+    });
+end
+
+function FreeDropItemEffect:Action3()
+    self.effectCreate:SetActive(true);
+
+    self.item1.localScale = Vector3(0,0,0);
+    self.item1.localPosition = Vector3(0,0,0);
+
+    self.item2.localScale = Vector3(0,0,0);
+    self.item2.localPosition = Vector3(0,0,0);
+
+    self.item3.localScale = Vector3(0,0,0);
+    self.item3.localPosition = Vector3(0,0,0);
+
+    local aimPosX1 = 0;
+    local aimPosY1 = 1;
+
+    local aimPosX2 = -0.86;
+    local aimPosY2 = -0.5;
+
+    local aimPosX3 = 0.86;
+    local aimPosY3 = -0.5;
+
+    self:RunAction(self.item1,{
+        {"spawn",
+            {"scaleTo",1,1,0.6,ease = GC.Action.EOutElastic},
+            {"localMoveTo",aimPosX1,aimPosY1,0.6,ease = GC.Action.EOutBack},
+        },
+        {"localMoveTo",0,0.26,0.2,ease = GC.Action.EInBack,delay = 0.9},
+    });
+
+    self:RunAction(self.item2,{
+        {"spawn",
+            {"scaleTo",1,1,1,ease = GC.Action.EOutElastic},
+            {"localMoveTo",aimPosX2,aimPosY2,1,ease = GC.Action.EOutBack},
+        },
+        {"localMoveTo",-0.31,-0.24,0.2,ease = GC.Action.EInBack,delay = 0.5},  
+    });
+
+    self:RunAction(self.item3,{
+        {"spawn",
+            {"scaleTo",1,1,1.5,ease = GC.Action.EOutElastic},
+            {"localMoveTo",aimPosX3,aimPosY3,1.5,ease = GC.Action.EOutBack},
+        },
+        {"localMoveTo",0.31,-0.24,0.2,ease = GC.Action.EInBack,onEnd = function()        
+            self.effectFit3:SetActive(true);
+            self.effectFrame3:SetActive(true);
+            self:ShowSameEffect();
+            if self.isSelf then 
+                SoundMgr:PlaySound(GC.SoundConfig.FreeFit3);
+            end
+        end},
+        {"delay",1.5,onEnd = function()
+            self:MoveToAim();
+        end}
+    });
+end
+
+function FreeDropItemEffect:MoveToAim()
+    self.effectTail:SetActive(true);
+
+    local baseX = self.pos.x;
+    local baseY = self.pos.y;
+
+    local aimX = self.aimPos.x;
+    local aimY = self.aimPos.y;
+
+    local offsetX = (aimX - baseX) * 0.5;
+    local offsetY = baseY + 25;
+
+    self:RunAction(self.effect,{
+        {"to",0,100,0.5,function(value)
+            local t = value * 0.01;
+            local x = aimX + offsetX * (1 - t);
+            local y = aimY + offsetY * (1 - t);
+            self.effect.position = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+
+            local scale = 1 - 0.6 * t;
+            self.effect.localScale = Vector3(scale,scale,scale);
+        end,
+        onEnd = function() 
+            for i = 1, 3, 1 do 
+                self["item"..i]:SetActive(false);
+                self["effectFrame"..i]:SetActive(false);
+            end
+            self.effectArrive:SetActive(true);
+            self:HideSameEffect();
+            if self.callBack then 
+                self.callBack();
+            end
+            if self.isSelf then 
+                SoundMgr:PlaySound(GC.SoundConfig.FreeGet);
+            end
+        end},
+        {"delay",1,onEnd = function()
+            self:DestroySelf();
+        end}
+    });
+end
+
+--掉落卡片
+local FreeDropCardEffect = Effect.Class("FreeDropCardEffect");
+function FreeDropCardEffect:OnCreate(data)
+    self.limitT,self.limitB,self.limitL,self.limitR = GC.GameMgr.GetLayerLimit();
+    self.limitT = self.limitT - 6;
+    self.limitB = self.limitB + 4;
+    self.limitL = self.limitL + 6;
+    self.limitR = self.limitR - 6;
+
+    data.pos.x = data.pos.x < self.limitL and self.limitL or data.pos.x;
+    data.pos.x = data.pos.x > self.limitR and self.limitR or data.pos.x;
+    data.pos.y = data.pos.y < self.limitB and self.limitB or data.pos.y;
+    data.pos.y = data.pos.y > self.limitT and self.limitT or data.pos.y
+
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+    self.effect.localScale = Vector3(1,1,1);
+    self.bombPos = data.bombPos;
+    self.aimPos = data.aimPos;
+    self.callBack = data.callBack;
+    self.delay1 = data.delay1;
+    self.delay2 = data.delay2;
+    self.isSelf = data.isSelf;
+    self.treasureInfo = data.treasureInfo;
+    self.multipleNum = self.treasureInfo.num;
+
+    self.Gemstone = self.Gemstone or self.effect:FindChild("Gemstone");
+    self.CardObj = self.CardObj or self.effect:FindChild("Card");
+    self.Card = self.Card or self.CardObj:FindChild("Card");
+    self.Goods = self.Goods or self.CardObj:FindChild("Goods");
+    self.Name = self.Name or self.CardObj:FindChild("Name");
+    self.Num = self.Num or self.CardObj:FindChild("Num");
+    self.Num:SetActive(false);
+    self.Mul = self.Mul or self.Num:FindChild("Mul");
+    self.Mul:SetActive(false);
+
+    self.Effect_Card_Orange = self.Effect_Card_Orange or self.CardObj:FindChild("Effect_Card_Orange");
+    self.Effect_Card_Orange:SetActive(false);
+
+    self.Effect_Card_Purple = self.Effect_Card_Purple or self.CardObj:FindChild("Effect_Card_Purple");
+    self.Effect_Card_Purple:SetActive(false);
+
+    self.Effect_Gemstone_star = self.Effect_Gemstone_star or self.effect:FindChild("Effect_Gemstone_star");
+    self.Effect_Gemstone_star:SetActive(false);
+
+    self.Effect_Gemstone_Bomb = self.Effect_Gemstone_Bomb or self.effect:FindChild("Effect_Gemstone_Bomb");
+    self.Effect_Gemstone_Bomb:SetActive(false);
+
+    self.effectCreate = self.effectCreate or self.effect:FindChild("Effect_Create");
+    self.effectCreate:SetActive(false);
+
+    self.effectArrive = self.effectArrive or self.effect:FindChild("Effect_Arrive");
+    self.effectArrive:SetActive(false);
+
+    self.effectTail = self.effectTail or self.effect:FindChild("Effect_Tail");
+    self.effectTail:SetActive(false);
+
+    local fakeID = self.treasureInfo.type;
+    self.Gemstone:SetActive(true);
+    self.Gemstone:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_DropGemstone" .. fakeID .. ".png");
+
+    self.propName = GC.Config.DialWeaponDropCardName[self.treasureInfo.rewardType][self.treasureInfo.rewardID];
+    self.CardObj:SetActive(false);
+    self.Card:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_DropCard" .. fakeID .. ".png");
+    self.Goods:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_DropProp" .. GC.Config.DialWeaponDropCardIndex[self.treasureInfo.rewardID] .. ".png");
+    self.Name:GetComponent("Text").text = string.format(GC.Config.DialWeaponDropCardColors[fakeID],self.propName)
+    self.Name:SetActive(true);
+
+    local num = data.treasureInfo.num;
+    local mulNum = 1;
+    local isMul = false;
+    if #data.multipleList > 0 then
+        isMul = true;
+        for i, v in ipairs(data.multipleList) do
+            num = num / v;
+            mulNum = v;
+            -- mulNum = mulNum .. "x"..v;
+        end
+    end
+    local goldNumber =  GC.Extend.GoldNumberFormat(num,3);  
+    -- print("-----mulNum:"..mulNum.."    goldNumber:"..goldNumber);
+    self.multipleNum = goldNumber * mulNum;
+
+    local str = goldNumber
+    if goldNumber == 0 then
+        str = "已达上限"
+    end
+    self.Num:GetComponent("Text").text = str;
+    self.Num:SetActive(true);
+
+    if isMul and goldNumber ~= 0 then
+        self.Mul:GetComponent("Text").text = "x" .. mulNum; 
+        self.Mul:SetActive(true);
+    end
+
+    self:Action();
+end
+
+function FreeDropCardEffect:Action()
+    self.effectCreate:SetActive(true);
+    self.Gemstone.localScale = Vector3(0,0,0);
+    self.Gemstone.localPosition = Vector3(0,0,0);
+    if self.isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.FreeCardDrop);
+    end
+
+    self:RunAction(self.Gemstone,{
+        {"scaleTo",1,1,0.6,ease = GC.Action.EOutElastic,onEnd = function()
+            self.Effect_Gemstone_star:SetActive(true);
+        end},
+        {"delay",self.delay1,onEnd = function()
+            self:BombToAmi();
+        end}
+    });
+end
+
+function FreeDropCardEffect:BombToAmi()
+    self.Effect_Gemstone_star:SetActive(false);
+    self.Effect_Gemstone_Bomb:SetActive(true);
+
+    self.CardObj.localScale = Vector3(0,0,0);
+    self.CardObj.localPosition = Vector3(0,0,0);
+    
+    self.CardObj:SetActive(true);
+    self.Gemstone:SetActive(false);
+    if self.isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.FreeCardBomb);
+    end
+
+    self:RunAction(self.CardObj,{
+        {"delay",0.3},
+        {"scaleTo3D",1,1,1,1,ease = GC.Action.EOutElastic,onEnd = function()
+            if self.treasureInfo.type == 4 then
+                self.Effect_Card_Orange:SetActive(true);
+            elseif self.treasureInfo.type == 3 then
+                self.Effect_Card_Purple:SetActive(true);
+            end
+        end},
+        {"delay",self.delay2,onEnd = function()
+            self:MoveEndAim();
+        end},
+    });
+end
+
+function FreeDropCardEffect:MoveEndAim()
+    self.effectTail:SetActive(true);
+
+    local baseX = self.bombPos.x;
+    local baseY = self.bombPos.y;
+
+    local aimX = self.aimPos.x;
+    local aimY = self.aimPos.y;
+
+    local offsetX = (aimX - baseX) * 0.5;
+    local offsetY = baseY + 15;
+
+    self:RunAction(self.effect,{
+        {"spawn",
+            {"scaleTo3D",0,0,0,0.5,onEnd = function()
+                self.Effect_Card_Orange:SetActive(false);
+                self.Effect_Card_Purple:SetActive(false);
+            end},
+            {"to",0,100,0.5,function(value)
+                local t = value * 0.01;
+                local x = aimX + offsetX * (1 - t);
+                local y = aimY + offsetY * (1 - t);
+                self.effect.position = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+            end,onEnd = function() 
+                self.effectArrive:SetActive(true);
+                local Idx = 1;
+                local type = self.treasureInfo.type;
+                --对应PW_Effect_FreeText_1~4颜色
+                if type == 1 then
+                    type = 4;
+                elseif type == 3 then
+                    type = 5;
+                elseif type == 4 then
+                    type = 3;
+                end
+
+                local str = " +".. self.multipleNum
+                if self.multipleNum == 0 then
+                    str = " 已达上限"
+                end
+
+                GC.EffectMgr.CreateEffect("FreeEffectText","PW_Effect_FreeText_"..type,self.chairId,{
+                    pos = Vector3(aimX,aimY + 4,0),
+                    text = self.propName .. str,
+                    delay = Idx * 0.3,
+                })
+                if self.callBack then 
+                    self.callBack();
+                end
+                if self.isSelf then 
+                    SoundMgr:PlaySound(GC.SoundConfig.FreeGet);
+                end
+            end},
+        },
+        {"delay",0.5,onEnd = function()
+            self:DestroySelf();
+        end}
+    });
+end
+
+--十连抽卡片掉落
+local DropTenCardEffect = Effect.Class("DropTenCardEffect");
+function DropTenCardEffect:OnCreate(data)
+    self.effect:GetComponent("RectTransform").offsetMin = Vector2(0, 0);
+    self.effect:GetComponent("RectTransform").offsetMax = Vector2(0, 0);
+    self.effect:SetActive(true);
+    self.propNameMulList = {};
+    self.cardDataList = {};
+
+    self.isSelf = data.isSelf;
+    self.fakeDelayTime = data.fakeDelayTime;
+    self.callBack = data.callBack
+    self.chipConfig = data;
+
+    self.BGImage = GetTransform(self.effect, "Bg")
+    self.tips = GetTransform(self.effect, "tips")
+
+    self.Bottom = GetTransform(self.effect, "Bottom")
+    self.Bottom:SetActive(false);
+    self.BottomTitle = GetTransform(self.Bottom, "Title")
+    self.BottomTips = GetTransform(self.Bottom, "Tips")
+    self.BottmoNum = GetTransform(self.Bottom, "Num")
+    self.BottomNumRoller = self.BottmoNum:GetComponent("NumberRoller")
+    self.BottmoMul = self.BottmoNum:FindChild("Mul");
+    self.BottmoMul:SetActive(false);
+
+    self.Content = self.effect:FindChild("Content")
+    for i = 1, 10 do
+        local Item = self.Content:FindChild(i.."/Item");
+        local Gemstone = Item:FindChild("Gemstone");
+        Gemstone:SetActive(false)
+        local CardObj = Item:FindChild("Card");
+        CardObj:SetActive(false);
+        local CardImage = Item:FindChild("Card/Card");
+        local GoodsImage = Item:FindChild("Card/Goods")
+        local NameText = Item:FindChild("Card/Name");
+        local NumText = Item:FindChild("Card/Num");
+        local MulText = Item:FindChild("Card/Num/Mul");
+        local OrangeEffect = Item:FindChild("Card/Effect_Card_Orange");
+        OrangeEffect:SetActive(false);
+        local PurpleEffect = Item:FindChild("Card/Effect_Card_Purple");
+        PurpleEffect:SetActive(false);
+        local StarEffect = Item:FindChild("Effect_Gemstone_star");
+        StarEffect:SetActive(false);
+        local BombEffect = Item:FindChild("Effect_Gemstone_Bomb");
+        BombEffect:SetActive(false);
+        local CreateEffect = Item:FindChild("Effect_Create");
+        CreateEffect:SetActive(false);
+        local ArriveEffect = Item:FindChild("Effect_Arrive");
+        ArriveEffect:SetActive(false);
+        local TailEffect = Item:FindChild("Effect_Tail");
+        TailEffect:SetActive(false);
+
+        local chipData = {};
+        chipData.Item = Item;
+        chipData.Gemstone = Gemstone;
+        chipData.CardObj = CardObj;
+        chipData.CardImage = CardImage;
+        chipData.GoodsImage = GoodsImage;
+        chipData.NameText = NameText;
+        chipData.NumText = NumText;
+        chipData.MulText = MulText
+        chipData.OrangeEffect = OrangeEffect;
+        chipData.PurpleEffect = PurpleEffect;
+        chipData.StarEffect = StarEffect;
+        chipData.BombEffect = BombEffect;
+        chipData.CreateEffect = CreateEffect;
+        chipData.ArriveEffect = ArriveEffect;
+        chipData.TailEffect = TailEffect;
+        self.cardDataList[i] = chipData;
+    end
+    if self.isSelf then
+        GC.Data.SetCanShoot(GC.Data.SelfChairId,false);
+        self.tips:GetComponent("Text").text = GC.Config.DialWeapon.Tip5;
+        self.BottomTitle:GetComponent("Text").text = GC.Config.DialWeapon.Text13;
+        self.BottomTips:GetComponent("Text").text = GC.Config.DialWeapon.Text14;
+        self.BottomNumRoller.text = 0;
+        SoundMgr:PlaySound(GC.SoundConfig.FreeCardDrop);
+    else
+        self.tips:GetComponent("Text").text = "";
+        self.BottomTitle:GetComponent("Text").text = "";
+        self.BottomTips:GetComponent("Text").text = "";
+    end
+    
+    self:Action();
+end
+
+function DropTenCardEffect:Action()
+    if self.isSelf then
+        self.BGImage:SetActive(true);
+        self.tips:SetActive(false);
+    else
+        self.BGImage:SetActive(false);
+        self.tips:SetActive(false);
+    end
+
+    for i, v in ipairs(self.cardDataList) do
+        local pos = self.chipConfig.pos;
+        local randomX = math.random(-10,10);
+        local randomY = math.random(-5,5);
+        local posX = pos.x + randomX * 0.5;
+        local posY = pos.y + randomY * 0.5 + 3;
+        v.Gemstone.localScale = Vector3(0,0,0);
+        v.Gemstone.position = Vector3(posX,posY,0);
+        v.Gemstone:SetActive(true);
+        v.Item:SetActive(true);
+
+        v.TailEffect.position = Vector3(posX,posY,0);
+        v.TailEffect:SetActive(true);
+        if i == 10 then
+            v.CreateEffect.position = Vector3(posX,posY,0);
+            v.CreateEffect:SetActive(true);
+        end
+
+        local info = self.chipConfig.dropInfo[i];
+        local fakeType = info.type;
+        if info.fakeInfo then
+            fakeType = info.fakeInfo.type;
+        end
+        v.Gemstone:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_DropGemstone" .. fakeType .. ".png");
+
+        if self.isSelf then
+            self:ShowSelfAmi(i, v);
+        else
+            local dropInfo = self.chipConfig.dropInfo[i]
+            local rewardType = dropInfo.rewardType;
+            local fakeNum = dropInfo.num;
+            if dropInfo.fakeInfo then  
+                --卡片可升级 
+                fakeNum = dropInfo.fakeInfo.num;
+            end
+    
+            if rewardType == 1 then 
+                self.chipConfig.dataInfo.earn = self.chipConfig.dataInfo.earn + fakeNum
+            end
+
+            self:ShowOtherAmi(i, v);
+        end
+    end
+end
+ 
+--自己视角
+function DropTenCardEffect:ShowSelfAmi(idx, Item)
+    local basePos = Item.Gemstone.localPosition;
+    local baseX = basePos.x;
+    local baseY = basePos.y;
+    local aimX = 0;
+    local aimY = 0;
+    local offsetX = (aimX - baseX) * 0.5;
+    local offsetY = baseY + 25;
+
+    self:RunAction(Item.Gemstone,{
+        {"delay", 1, onEnd = function()
+            if self.isSelf then
+                self.BGImage:SetActive(true);
+                self.tips:SetActive(true);
+                self.Bottom:SetActive(true);
+                Item.CreateEffect:SetActive(false);
+            else
+                self.BGImage:SetActive(false);
+            end
+        end},
+        {"spawn",
+            {"scaleTo",1,1,0.5,ease = GC.Action.EOutElastic,onEnd = function()
+                Item.StarEffect.localPosition = Vector3.zero;
+                Item.StarEffect:SetActive(true);
+            end},
+            {"to",0,100,0.5,function(value)
+                local t = value * 0.01;
+                local x = aimX + offsetX * (1 - t);
+                local y = aimY + offsetY * (1 - t);
+                Item.Gemstone.localPosition = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+                Item.TailEffect.localPosition = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+            end,onEnd = function()
+                Item.TailEffect:SetActive(false);
+            end},
+        },
+        {"delay",0.2,onEnd = function()
+            if idx == 10 then
+                self:BombToAmi(1);
+            end
+        end},
+    });
+end
+
+--同桌视角
+function DropTenCardEffect:ShowOtherAmi(idx, Item)
+    local basePos = Item.Gemstone.position;
+    local baseX = basePos.x;
+    local baseY = basePos.y;
+    local aimPos = GC.BatteryMgr.GetAprkPos(self.chipConfig.chairId);
+    local aimX = aimPos.x;
+    local aimY = aimPos.y;
+    local offsetX = (aimX - baseX) * 0.5;
+    local offsetY = baseY + 25;
+    local info = self.chipConfig.dropInfo[idx];
+
+    self:GetChipText(idx, info.rewardType, info.rewardID, info.num);
+    
+    self:RunAction(Item.Gemstone, {
+        {"delay",1,onEnd = function()
+            Item.CreateEffect:SetActive(false);
+        end},
+        {"scaleTo",1,1,1,ease = GC.Action.EOutElastic,onEnd = function()
+            Item.StarEffect.position = basePos;
+            Item.StarEffect:SetActive(true);
+        end},
+        {"delay",0.5,onEnd = function()
+            Item.StarEffect:SetActive(false);
+        end},
+        {"spawn",
+            {"scaleTo3D",0,0,0,0.8,onEnd = function()
+                Item.Gemstone:SetActive(false);
+            end},
+            {"to",0,100,0.8,function(value)
+                local t = value * 0.01;
+                local x = aimX + offsetX * (1 - t);
+                local y = aimY + offsetY * (1 - t);
+                Item.Gemstone.position = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+                Item.TailEffect.position = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+            end,onEnd = function()
+                Item.TailEffect:SetActive(false);
+                if idx == 10 then
+                    Item.ArriveEffect.position = aimPos;
+                    Item.ArriveEffect:SetActive(true);
+                    local pos = Vector3(aimPos.x,aimPos.y+1.5,0);
+                    local tipData = {
+                        pos = pos,
+                        delayTime = self.fakeDelayTime,
+                    };
+                    GC.BatteryMgr.CreateDropChipTip(self.chipConfig.chairId,tipData);
+                end
+            end},
+        },
+        {"delay",self.fakeDelayTime, onEnd = function()
+            if idx == 10 then
+                GC.EffectMgr.UseScorpionEffect(self.chipConfig.chairId,self.chipConfig.pos,self.chipConfig.dataInfo.monsterType,self.chipConfig.dataInfo);
+            end
+        end},
+        {"delay",3.5,onEnd = function()
+            local type = info.type;
+            --对应PW_Effect_FreeText_1~4颜色
+            if type == 1 then
+                type = 4;
+            elseif type == 3 then
+                type = 5;
+            elseif type == 4 then
+                type = 3;
+            end
+            GC.EffectMgr.CreateEffect("FreeEffectText","PW_Effect_FreeText_"..type,self.chipConfig.chairId,{
+                pos = Vector3(aimX,aimY+4,0),
+                text = self.propNameMulList[idx],
+                delay = idx * 0.4,
+            })
+            if self.callBack then
+                self.callBack(info);
+            end
+        end},
+        {"delay",2,onEnd = function()
+            self:DestroySelf();
+        end},
+    });
+end
+
+function DropTenCardEffect:BombToAmi(idx)
+    if idx <= 10 then
+        local cardItem = self.cardDataList[idx]
+        local dropInfo = self.chipConfig.dropInfo[idx]
+
+        cardItem.StarEffect:SetActive(false);
+        cardItem.BombEffect:SetActive(true);
+        SoundMgr:PlaySound(GC.SoundConfig.FreeCardBomb);
+
+        cardItem.Gemstone:SetActive(false);
+        cardItem.CardObj:SetActive(true);
+        cardItem.CardObj.localScale = Vector3(0,0,0);
+        cardItem.CardObj.localPosition = Vector3(0,0,0);
+        
+        local fakeType = dropInfo.type;
+        local rewardType = dropInfo.rewardType;
+        local fakeId = dropInfo.rewardID;
+        local fakeNum = dropInfo.num;
+        if dropInfo.fakeInfo then   --卡片可升级
+            fakeType = dropInfo.fakeInfo.type;
+            rewardType = dropInfo.fakeInfo.rewardType;
+            fakeId = dropInfo.fakeInfo.rewardID;
+            fakeNum = dropInfo.fakeInfo.num;
+        end
+
+        if rewardType == 1 then 
+            self.chipConfig.dataInfo.earn = self.chipConfig.dataInfo.earn + fakeNum
+        end
+
+        local propName,num,isMul,mulNum = self:GetChipText(idx, rewardType, fakeId, fakeNum)
+        cardItem.CardImage:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_DropCard" .. fakeType .. ".png");
+        cardItem.GoodsImage:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_DropProp" .. GC.Config.DialWeaponDropCardIndex[fakeId] .. ".png");
+        cardItem.NameText:GetComponent("Text").text = string.format(GC.Config.DialWeaponDropCardColors[fakeType], propName)
+        cardItem.NumText:GetComponent("Text").text = GC.Extend.GoldNumberFormat(num, 3);
+        if isMul then
+            cardItem.MulText:GetComponent("Text").text = mulNum;
+        end
+
+        if num == 0 then
+            cardItem.NumText:GetComponent("Text").text = "已达上限";
+        end
+
+        cardItem.MulText:SetActive(isMul);
+
+        if fakeType == 3 or fakeType == 4 then
+            self:RunAction(cardItem.CardObj,{
+                {"scaleTo3D",2,2,2,0.7,ease = GC.Action.EOutElastic,onEnd = function()
+                    if fakeType == 3 then
+                        cardItem.PurpleEffect:SetActive(true);
+                    elseif fakeType == 4 then
+                        cardItem.OrangeEffect:SetActive(true);
+                    end
+                end},
+                {"delay",0.5},
+                {"scaleTo3D",1,1,1,0.2},
+                {"delay",0.1,onEnd = function()
+                    self:BombToAmi(idx + 1);
+                end},
+            });
+        else
+            self:RunAction(cardItem.CardObj,{
+                {"scaleTo",1,1,0.2},
+                {"delay",0.1,onEnd = function()
+                    self:BombToAmi(idx + 1);
+                end},
+            });
+        end
+    else
+        self:FakeCardAmi();
+    end
+    
+end
+
+function DropTenCardEffect:FakeCardAmi()
+    local isFake = false;
+    local isEnd = false;
+    for i, v in ipairs(self.chipConfig.dropInfo) do
+        if v.fakeInfo then
+            isFake = true;
+            local cardItem = self.cardDataList[i]
+            local startPos = cardItem.CardObj.position;
+            cardItem.BombEffect:SetActive(false);
+
+            self:RunAction(cardItem.CardObj,{
+                {"to",0,100,0.5,function(value)
+                    local pos = Vector3(math.random(-100,100) * 0.003,math.random(-50,50) * 0.006,0);
+                    cardItem.CardObj.position = Vector3(startPos.x+pos.x,startPos.y+pos.y,0);
+                end,onEnd = function()
+                    cardItem.BombEffect:SetActive(true);
+                    cardItem.CardObj.position = startPos;
+                    
+                    local propName,num,isMul,mulNum = self:GetChipText(i,v.rewardType,v.rewardID,v.num)
+                    cardItem.CardImage:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_DropCard" .. v.type .. ".png");
+                    cardItem.GoodsImage:SetSprite("Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_DropProp" .. GC.Config.DialWeaponDropCardIndex[v.rewardID] .. ".png");
+                    cardItem.NameText:GetComponent("Text").text = string.format(GC.Config.DialWeaponDropCardColors[v.type],propName)
+                    cardItem.NumText:GetComponent("Text").text = GC.Extend.GoldNumberFormat(num,3);
+
+                    if isMul then
+                        cardItem.MulText:GetComponent("Text").text = mulNum;
+                    end
+
+                    if num == 0 then
+                        cardItem.NumText:GetComponent("Text").text = "已达上限";
+                    end
+                    
+                    cardItem.MulText:SetActive(isMul);
+                end},
+                {"scaleTo3D",2,2,2,0.5,ease = GC.Action.EOutElastic,onEnd = function()
+                    if v.type == 3 then
+                        cardItem.PurpleEffect:SetActive(true);
+                    elseif v.type == 4 then
+                        cardItem.OrangeEffect:SetActive(true);
+                    end
+                end},
+                {"delay",0.5},
+                {"scaleTo3D",1,1,1,0.5,ease = GC.Action.EOutElastic},
+                {"delay",0.3,onEnd = function()
+                    if not isEnd then
+                        isEnd = true;
+                        self:RollScoreAim();
+                    end
+                end},
+            });
+            
+        end
+    end
+    if not isFake then
+        self:RollScoreAim();
+    end
+end
+
+function DropTenCardEffect:RollScoreAim()
+    local earn = self.chipConfig.dataInfo.earn;
+    if earn > 0 then
+        local _, num, isMul, mulNum = self:GetChipText(0, 1, 0, earn);--借用卡片的暴击倍数
+        self.BottomNumRoller:RollTo(num, 2);
+    
+        SoundMgr:PlaySound(GC.SoundConfig.FreeCardEarnRoll);
+        self:RunAction(self.BottmoNum,{
+            {"delay", 2.2, onEnd = function()
+                self.BottmoMul:GetComponent("Text").text = mulNum;
+                self.BottmoMul:SetActive(isMul);
+                SoundMgr:PlaySound(GC.SoundConfig.FreeCardEarnEnlarge);
+            end},
+            {"scaleTo", 0.8, 0.8, 0.8, ease = GC.Action.EOutElastic, onEnd = function()
+                SoundMgr:PlaySound(GC.SoundConfig.FreeCardEarnReduce);
+            end},
+            {"scaleTo", 0.5, 0.5, 0.5, ease = GC.Action.EOutElastic, onEnd = function()
+                self:MoveEndAim();        
+            end},
+        });
+    else
+        self:MoveEndAim();
+    end
+end
+
+function DropTenCardEffect:MoveEndAim()
+    for i,v in ipairs(self.cardDataList) do
+        local dropInfo = self.chipConfig.dropInfo[i];
+        
+        local aimPos = GC.BatteryMgr.GetAprkPos(self.chipConfig.chairId);
+        local baseX = v.CardObj.position.x;
+        local baseY = v.CardObj.position.y;
+        
+        local aimX = aimPos.x;
+        local aimY = aimPos.y;
+        
+        local offsetX = (aimX - baseX) * 0.5;
+        local offsetY = baseY + 15;
+        
+        self:RunAction(v.CardObj,{
+            {"delay",1,onEnd = function()
+                self.Bottom:SetActive(false);
+                v.TailEffect:SetActive(true);
+            end},
+            {"spawn",
+                {"scaleTo3D",0,0,0,0.5,onEnd = function()
+                    v.OrangeEffect:SetActive(false);
+                    v.PurpleEffect:SetActive(false);
+                    
+                    if i == 10 then
+                        v.ArriveEffect.position = aimPos;
+                        v.ArriveEffect:SetActive(true);
+                    end
+                end},
+                {"to",0,100,0.5,function(value)
+                    local t = value * 0.01;
+                    local x = aimX + offsetX * (1 - t);
+                    local y = aimY + offsetY * (1 - t);
+                    v.CardObj.position = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+                    v.TailEffect.position = Vector3(baseX + (x - baseX) * t,baseY + (y - baseY) * t,0);
+                end,onEnd = function() 
+                    v.TailEffect:SetActive(false);
+                    if i == 10 then
+                        GC.EffectMgr.UseScorpionEffect(self.chipConfig.chairId,self.chipConfig.pos,0,self.chipConfig.dataInfo);
+                    end
+                end},
+                {"delay",0.5,onEnd = function()
+                    local type = dropInfo.type;
+                    --对应PW_Effect_FreeText_1~4颜色
+                    if type == 1 then
+                        type = 4;
+                    elseif type == 3 then
+                        type = 5;
+                    elseif type == 4 then
+                        type = 3;
+                    end
+                    GC.EffectMgr.CreateEffect("FreeEffectText","PW_Effect_FreeText_"..type,self.chipConfig.chairId,{
+                        pos = Vector3(aimX,aimY+4,0),
+                        text = self.propNameMulList[i],
+                        delay = i * 0.4 + 3.5,
+                    })
+                    if i == 10 then
+                        SoundMgr:PlaySound(GC.SoundConfig.FreeGet);
+                    end
+                    if self.callBack then
+                        self.callBack(dropInfo);
+                    end
+                end},
+                {"delay",0.5,onEnd = function()
+                    if i == 10 then
+                        self:DestroySelf();
+                    end
+                end}
+            },
+        });
+    end
+end
+
+function DropTenCardEffect:GetChipText(idx, rewardType, rewardID, num)
+    local propName = GC.Config.DialWeaponDropCardName[rewardType][rewardID];
+    local num = num;
+    local mulNum = "";
+    local isMul = false;
+    if #self.chipConfig.dataInfo.multipleList > 0 then
+        isMul = true;
+        for i,v in ipairs(self.chipConfig.dataInfo.multipleList) do
+            num = num / v;
+            mulNum = mulNum .. "x"..v;
+        end
+    end
+    if idx > 0 then  --跳过底分
+        local propText = propName..":" ..GC.Extend.GoldNumberFormat(num,3)..mulNum;
+        if num == 0 then
+            propText = propName .. ": 已达上限"
+        end
+
+        self.propNameMulList[idx] = propText;
+    end
+
+    return propName,num,isMul,mulNum;
+end
+
+function DropTenCardEffect:OnDestroy()
+	GC.Data.SetCanShoot(GC.Data.SelfChairId,true);
+    self.effect:SetActive(false);
+end
+
+-- 入场特效
+local LocationEffect = Effect.Class("LocationEffect");
+function LocationEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.node = self.node or GetTransform(self.effect, "Node")
+
+    if data.pos then 
+        self.node.position = data.pos;
+    end
+
+    GetTransform(self.node, "Self"):SetActive(data.isSelf);
+    GetTransform(self.node, "Other"):SetActive(not data.isSelf);
+    local Level1 = GetTransform(self.node, "MedalEffect/Level1")
+    Level1:SetActive(false);
+    local Level2 = GetTransform(self.node, "MedalEffect/Level2")
+    Level2:SetActive(false);
+    local Level3 = GetTransform(self.node, "MedalEffect/Level3")
+    Level3:SetActive(false);
+    local Level4 = GetTransform(self.node, "MedalEffect/Level4")
+    Level4:SetActive(false);
+
+    local medalIndex = GC.Config.CheckMedalIndex(GC.Data.GetVipLevel(self.chairId));
+    local medalEffect = nil;
+    if medalIndex <= 2 then 
+        medalEffect = Level1;
+    elseif medalIndex <= 4 then 
+        medalEffect = Level2;
+    elseif medalIndex <= 6 then 
+        medalEffect = Level3;
+    else
+        medalEffect = Level4;
+    end
+    medalEffect:SetActive(true)
+
+    if data.isSelf then 
+        self:RunAction(self.effect, {"delay", 2, onEnd = function()
+            GC.Notification.GameRegister(self.effect, "TouchBg", function(_, data)
+                -- 点击屏幕
+                self:DestroySelf();      
+            end);
+        end})
+    else
+        local showID = GC.Data.GetShowID(self.chairId)
+        local vipTag = GC.Data.GetVipTag(self.chairId)
+        if vipTag then
+            showID = "<color=#FF0000>ID: " .. showID .. "</color>"
+        else
+            showID = "<color=#FABE69>ID: " .. showID .. "</color>"
+        end
+        GetTransform(self.node, "Other/Frame/Name"):SetText(showID);
+
+        local Medal = GetTransform(self.node, "Other/Frame/Medal")
+        local mImgVipTag = GetTransform(self.node, "Other/Frame/mImgVipTag")
+        Medal:SetSprite(GC.Config.MedalConfig[medalIndex].image);
+        Medal:SetActive(not vipTag)
+        mImgVipTag:SetActive(vipTag)
+
+        self:RunAction(self.effect,  {"delay", 3.5, onEnd = function()
+            self:DestroySelf();
+        end})
+    end
+end
+
+function LocationEffect:OnDestroy()
+    self.effect:SetActive(false);
+    GC.Notification.UnregisterAll(self.effect);
+end
+
+local WheelEffect = Effect.Class("WheelEffect");
+function WheelEffect:OnCreate(data)
+    if not data or not data.prefab then
+        GC.HallUtils.LogError(debug.traceback("打飞机特效不存在"))
+        return
+    end
+    if not GC.Config.EnemyMap[data.prefab] then
+        GC.HallUtils.LogError(debug.traceback("打飞机特效不存在2" .. data.prefab))
+        return
+    end
+
+    self.effect:SetActive(true);
+    self.pos = data.pos;
+    self.aimPos = data.aimPos;
+    self.effect.position = self.pos;
+    self.callBack = data.callBack;
+    self.isSelf = data.isSelf;
+
+    self.image = self.image or GetTransform(self.effect, "Node/Image")
+    self.image:SetSprite(GC.Config.EnemyMap[data.prefab].image);
+    self.image.localEulerAngles = Vector3(0, 0, 0);
+
+    self:RunAction(self.image, {
+        {'rotateBy', -10, 0.2},
+        {'rotateBy', 20, 0.4},
+        {'rotateBy', -10, 0.2},
+        loop = 2,
+    });
+
+    self.numParent = self.numParent or GetTransform(self.effect, "Node/NumParent")
+    self.numParent.localEulerAngles = Vector3(0, 0, 0);
+
+    local baseX = self.pos.x;
+    local baseY = self.pos.y;
+    local aimX = self.aimPos.x;
+    local aimY = self.aimPos.y;
+    local offsetX = (aimX - baseX) * 0.5;
+    local offsetY = baseY + 25;
+
+    if self.isSelf then 
+        SoundMgr:PlaySound(GC.SoundConfig.Wheel);
+    end
+
+    self.effect.localScale = Vector3(0.3, 0.3, 1);
+    self:RunAction(self.effect, {
+        {"scaleTo", 1, 1, 0.5, ease = GC.Action.EOutElastic},
+        {"delay", 1, onEnd = function()
+            if self.isSelf then 
+                SoundMgr:PlaySound(GC.SoundConfig.WheelMove);
+            end
+        end},
+        {"to", 0, 100, 0.6, function(value)
+            local t = value * 0.01;
+            local x = aimX + offsetX * (1 - t);
+            local y = aimY + offsetY * (1 - t);
+            self.effect.position = Vector3(baseX + (x - baseX) * t, baseY + (y - baseY) * t, 0);
+    
+            local scale = 1 - 0.8 * t;
+            self.effect.localScale = Vector3(scale, scale, scale);
+        end, onEnd = function() 
+            if self.callBack then
+                self.callBack();
+            end
+            self:DestroySelf();
+        end}
+    });
+
+    if #data.multipleList > 0 then
+        self.text = GC.EffectMgr.CreateEffect("CritTextEffect", "PW_Effect_TextCrit_" .. (self.isSelf and "Self" or "Other"), self.chairId, {
+            num = data.num,
+            multipleList = data.multipleList,
+            parent = self.numParent,
+            isStatic = true,
+            isSelf = self.isSelf,
+            scale = 0.8,
+        })
+
+        self:RunAction(self.numParent,{
+            {"delay",0.5},
+            {"scaleTo",1.3,1.3,0.1},
+            {"scaleTo",1,1,0.1},
+        });
+    else
+        self.text = GC.EffectMgr.CreateEffect("TextEffect","PW_Effect_Text_"..(self.isSelf and "Self" or "Other"),self.chairId,{
+            num = data.num,
+            parent = self.numParent,
+            isStatic = true,
+        })
+
+        self:RunAction(self.numParent,{
+            {'rotateBy',7, 0.2},
+            {'rotateBy',-14, 0.4},
+            {'rotateBy',7, 0.2},
+            loop = 2
+        });
+    end
+end
+
+function WheelEffect:OnDestroy()
+    self.text:RestoreParent();
+
+    self.text:DestroySelf();
+
+    self.effect:SetActive(false);
+end
+
+local HoleLinkEffect = Effect.Class("HoleLinkEffect");
+function HoleLinkEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.pos = data.pos;
+
+    self.link = self.link or self.effect:GetComponent("LineRenderer");
+
+    self.hitEffect = self.hitEffect or self.effect:FindChild("HitEffect");
+    local scale = data.level * 0.5;
+    self.hitEffect.localScale = Vector3(scale,scale,scale);
+
+    self.lockId = data.lockId;
+
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end);
+end
+
+function HoleLinkEffect:Update()
+    local enemy = GC.EnemyMgr.GetEnemy(self.lockId);
+    if enemy then 
+        local ePos = enemy:GetPos();
+        self.hitEffect.position = ePos;
+
+        self.link.positionCount = 2;
+        self.link:SetPosition(0,self.pos);
+        self.link:SetPosition(1,ePos);
+    end
+end
+
+function HoleLinkEffect:OnDestroy()
+    GC.Extend.StopTimer(self.updateKey);
+    self.effect:SetActive(false);
+end
+
+local PokerAwardFrameEffect = Effect.Class("PokerAwardFrameEffect");
+function PokerAwardFrameEffect:OnCreate(data)
+    self.limitT, self.limitB, self.limitL, self.limitR = GC.GameMgr.GetLayerLimit();
+    self.limitT = self.limitT - 6;
+    self.limitB = self.limitB + 4;
+    self.limitL = self.limitL + 6;
+    self.limitR = self.limitR - 6;
+
+    self.effect:SetActive(true);
+    self.earn = data.earn;
+    self.multipleList = data.multipleList;
+    self.callBack = data.callBack;
+    self.settlePos = data.settlePos;
+    self.pos = data.pos;
+    self.pos.x = Mathf.Clamp(self.pos.x, self.limitL, self.limitR);
+    self.pos.y = Mathf.Clamp(self.pos.y, self.limitB, self.limitT);
+    self.effect.position = self.pos;
+
+    local dropPoker = data.dropPoker;
+    self.mulNum1 = dropPoker.pokerList[1].multiple;
+    self.mulNum2 = dropPoker.pokerList[2].multiple;
+    self.mulNum3 = dropPoker.pokerList[3].multiple;
+    self.baseScoreMul = dropPoker.kindMultiple;
+    
+    self.board = self.board or GetTransform(self.effect, "Board")
+    self.dropPokerKind = dropPoker.kind;
+    self:SetCardType(GC.Config.Text["PokerType" .. self.dropPokerKind]);
+
+    for i = 1, 3, 1 do 
+        self:InitCard(i, dropPoker.pokerList[i].value);
+    end
+
+    self:InitBaseScore();
+    self.effect.localScale = Vector3(0, 0, 0);
+    self:RunAction(self.effect, {
+        {"scaleTo", 1, 1, 0.3, ease = GC.Action.EOutElastic, onEnd = function()
+            for i = 1, 3, 1 do 
+                self:OpenCard(i);
+            end
+        end},
+        {"delay", 2, onEnd = function()
+            self:ShowBaseScore();
+        end}
+    }); 
+
+    SoundMgr:PlaySound(GC.SoundConfig.Poker_Appear);
+end
+
+function PokerAwardFrameEffect:InitBaseScore()
+    self.baseScore = self.baseScore or GetTransform(self.effect, "Board/ShowMul/Base")
+
+    self.baseScoreText = self.baseScoreText or self.baseScore:GetComponent("NumberRoller");
+    self.baseScoreText.text = 0;
+
+    self.baseScoreEffect = self.baseScoreEffect or GetTransform(self.board, "ShowMul/Effect")
+    self.baseScoreEffect:SetActive(false);
+
+    self.baseScoreMulitp = self.baseScoreMulitp or GetTransform(self.baseScore, "Multiple")
+    self.baseScoreMulitp:SetText(GC.Config.Text.Multiple);
+end
+
+function PokerAwardFrameEffect:RollToNum(num)
+    SoundMgr:PlaySound(GC.SoundConfig.Poker_RollNum);
+    self.baseScoreText:RollTo(self.baseScoreMul, 0.5);
+    self:RunAction(self.baseScore, {
+        {"scaleTo", 1.2, 1.2, 0.1},
+        {"scaleTo", 1, 1, 0.1},
+        {"delay", 0.3, onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.Poker_AddScore);
+            self.baseScoreEffect:SetActive(false);
+            self.baseScoreEffect:SetActive(true);
+        end}
+    });
+end
+
+function PokerAwardFrameEffect:SetCardType(cardType)
+    self.title = self.title or GetTransform(self.board, "Bar/Text")
+    self.title:SetText(GC.Config.Text.Poker);
+    self.cardTypeText = cardType
+end
+
+function PokerAwardFrameEffect:InitCard(i, num)
+    self["showCard" .. i] = self["showCard" .. i] or GetTransform(self.effect, "Card" .. i .. "/Card")
+
+    local showCard = self["showCard" .. i];
+    showCard:SetActive(true);
+
+    for j = 1, 3, 1 do 
+        GetTransform(showCard, "Frame" .. j):SetActive(j == 1);
+    end
+
+    local cardType = math.floor(num / 16);
+    local cardNum = num % 16;
+    local color;
+  
+    if cardType == 0 or cardType == 2 then 
+        color = "Red";
+    else
+        color = "Black"
+    end
+    self["cardType" .. i] = self["cardType" .. i] or GetTransform(showCard, "CardType")
+    self["cardType" .. i]:SetSprite("Assets/Bundles/PW/PW_Sprite/Poker/PW_CardType_" .. cardType .. ".png");
+    self["cardType" .. i]:SetActive(false);
+
+    self["cardNum" .. i] = self["cardNum" .. i] or GetTransform(showCard, "CardNum")
+    self["cardNum" .. i]:SetSprite("Assets/Bundles/PW/PW_Sprite/Poker/PW_Card_" .. color .. "_" .. cardNum .. ".png");
+    self["cardNum" .. i]:SetActive(false);
+
+    GetTransform(showCard, "MulFrame"):SetActive(false);
+    GetTransform(showCard, "MulFrame/Num"):SetText("x" .. self["mulNum" .. i]);
+    GetTransform(showCard, "FrameEffect"):SetActive(false);
+end
+
+function PokerAwardFrameEffect:OpenCard(i)
+    local showCard = self["showCard" .. i];
+    local isGolden = self["mulNum" .. i] > 1;
+    self:RunAction(showCard, {
+        {"delay", 0.5 + (i - 1) * 0.6},
+        {"scaleTo", 0, 0.35, 0.1, onEnd = function()
+            GetTransform(showCard, "Frame1"):SetActive(false);
+            if isGolden then 
+                GetTransform(showCard, "Frame2"):SetActive(false);
+                GetTransform(showCard, "Frame3"):SetActive(true);
+                SoundMgr:PlaySound(GC.SoundConfig.OpenGoldenCard);
+            else
+                GetTransform(showCard, "Frame2"):SetActive(true);
+                GetTransform(showCard, "Frame3"):SetActive(false);
+                SoundMgr:PlaySound(GC.SoundConfig.OpenCard);
+            end
+
+            self["cardType" .. i]:SetActive(true);
+            self["cardNum" .. i]:SetActive(true); 
+        end},
+        {"scaleTo", 0.35, 0.35, 0.1, onEnd = function() 
+            if isGolden then 
+                GetTransform(showCard, "FrameEffect"):SetActive(true);
+                local mulFrame = GetTransform(showCard, "MulFrame")
+                mulFrame.localPosition = Vector3(0, 0, 0);
+                mulFrame.localScale = Vector3(10, 10, 1);
+                self:RunAction(mulFrame, {
+                    {"fadeToAll", 0, 0, onEnd = function()
+                        mulFrame:SetActive(true);
+                    end},
+                    {
+                        "spawn",
+                        {"fadeToAll", 1, 0.2},
+                        {"scaleTo", 1.5, 1.5, 0.2},
+                        ease = GC.Action.EInSine
+                    }
+                })   
+            end   
+        end},
+    });
+end
+
+function PokerAwardFrameEffect:ShowBaseScore()
+    self:RollToNum(self.baseScoreMul);
+    self.title:SetText(self.cardTypeText);
+    if self.dropPokerKind == 4 then
+        SoundMgr:PlaySound(GC.SoundConfig.StraightFlush);
+    elseif self.dropPokerKind == 5 then 
+        SoundMgr:PlaySound(GC.SoundConfig.ThreeOfKind);
+    end
+
+    local cardMul = 1;
+    for i = 1, 3, 1 do 
+        local isGolden = self["mulNum" .. i] > 1;
+        if isGolden then 
+            cardMul = cardMul * self["mulNum" .. i];
+            local mulFrame = GetTransform(self["showCard" .. i], "MulFrame")
+            local basePos = mulFrame.position;
+            local aimPos = self.baseScore.position;
+            self:RunAction(mulFrame, {
+                {"to", 0, 100, 0.5, function(value)
+                    local t = value * 0.01
+                    mulFrame.position = Vector3(basePos.x + (aimPos.x - basePos.x) * t, basePos.y + (aimPos.y - basePos.y) * t, 0);
+                end, delay = 1},
+                {"fadeToAll", 0, 0.5}
+            });
+        end
+    end
+
+    if cardMul == 1 then 
+        self:RunAction(self.effect,{
+            {"delay", 2, onEnd = function()
+                self:RunAction(self.effect, 
+                {"scaleTo", 0, 0, 0.2, ease = GC.Action.EInBack, onEnd = function()
+                    self:Settle();
+                end})
+            end}
+        })
+    else
+        self.baseScoreMul = self.baseScoreMul * cardMul;
+        self:RunAction(self.effect,{
+            {"delay", 1.5, onEnd = function()
+                self:RollToNum(self.baseScoreMul);
+            end},
+            {"delay", 1.5, onEnd = function()
+                for i = 1, 3, 1 do 
+                    GetTransform(self["showCard" .. i], "FrameEffect"):SetActive(false);
+                end
+                self:RunAction(self.effect, {
+                    "scaleTo", 0, 0, 0.2, ease = GC.Action.EInBack, onEnd = function()
+                        self:Settle();
+                    end}
+                )
+            end}
+        })
+    end   
+end
+
+function PokerAwardFrameEffect:Settle()   
+    self:DestroySelf();
+    GC.EffectMgr.CreateEffect("SettleEffect", "PW_Effect_Settle_Poker", self.chairId, {
+        pos = self.settlePos,
+        num = self.earn,
+        multipleList = self.multipleList,
+        callBack = self.callBack,
+        isSelf = true,
+    }):SetEffectFrom(self.effectFrom);
+    SoundMgr:PlaySound(GC.SoundConfig.Settle_Poker);
+end
+
+local DialAwardFrameEffect = Effect.Class("DialAwardFrameEffect");
+function DialAwardFrameEffect:OnCreate(data)
+    self.limitT,self.limitB,self.limitL,self.limitR = GC.GameMgr.GetLayerLimit();
+    self.limitT = self.limitT - 7.5;
+    self.limitB = self.limitB + 6;
+    self.limitL = self.limitL + 6;
+    self.limitR = self.limitR - 6;
+
+    self.effect:SetActive(true);
+    self.earn = data.earn;
+    self.multipleList = data.multipleList;
+    self.callBack = data.callBack;
+    self.settlePos = data.settlePos;
+    self.pos = data.pos;
+    self.pos.x = Mathf.Clamp(self.pos.x,self.limitL,self.limitR);
+    self.pos.y = Mathf.Clamp(self.pos.y,self.limitB,self.limitT);
+    self.effect.position = self.pos;
+    
+    self.effect.localScale = Vector3(0,0,0);
+    self:RunAction(self.effect,{
+        {"scaleTo",1,1,0.2,ease = GC.Action.EOutBack},
+        {"delay",0.2,onEnd = function()
+            self:Turn();
+        end}
+    })
+
+    local roulette = data.roulette;
+
+    self.innerIndex = roulette.innerIndex + 1;
+    self.outerIndex = roulette.outerIndex + 1;
+
+    for k, v in ipairs(roulette.innerRound) do
+        roulette.innerRound[k] = math.floor(v)
+    end
+
+    for k, v in ipairs(roulette.outerRound) do
+        roulette.outerRound[k] = math.floor(v)
+    end
+
+    self.innerMul = roulette.innerRound[self.innerIndex] / 100;
+    self.outerMul = roulette.outerRound[self.outerIndex] / 100;
+
+    self.inner = self.inner or self.effect:FindChild("Inner");
+    self.inner.localEulerAngles = Vector3(0, 0, 0);
+    self.innerEffect = self.innerEffect or self.inner:FindChild("Effect1");
+    self.innerEffect:SetActive(true);
+
+    self.outer = self.outer or self.effect:FindChild("Outer");
+    self.outer.localEulerAngles = Vector3(0,0,0);
+    self.sumMul = self.sumMul or self.effect:FindChild("MulFrame/Num");
+    self.sumMul:SetText(GC.Config.Text["Dial"]);
+    self.sumEffect = self.sumEffect or self.effect:FindChild("MulFrame/Effect")
+    self.sumEffect:SetActive(false);
+
+    self.finalEffect1 = self.finalEffect1 or self.effect:FindChild("FinalEffect1");
+    self.finalEffect1:SetActive(false);
+
+    self.finalEffect2 = self.finalEffect2 or self.effect:FindChild("FinalEffect2");
+    self.finalEffect2:SetActive(false);
+
+    for i,v in ipairs(roulette.outerRound) do 
+        self["outer_"..i] = self["outer_"..i] or self.outer:FindChild(i);
+        self["outer_"..i]:SetText(v/100);
+    end
+
+    for i,v in ipairs(roulette.innerRound) do 
+        self["inner"..i] = self["inner"..i] or self.inner:FindChild(i);
+        self["inner"..i]:SetText(v/100);
+    end
+    SoundMgr:PlaySound(GC.SoundConfig.Dial_Appear);
+end
+
+function DialAwardFrameEffect:Turn()  
+    SoundMgr:PlaySound(GC.SoundConfig.Dial_Rotate);
+    self:RunAction(self.inner,{
+       {"rotateBy",180,0.5,ease = GC.Action.EInCubic},
+       {"rotateBy",900 - (self.innerIndex - 1) * (360/10),0.5},
+       {"rotateBy",360,1,ease = GC.Action.EOutCubic},
+    })
+
+    self:RunAction(self.outer,{
+        {"delay",0.5},
+        {"rotateBy",-180,0.5,ease = GC.Action.EInCubic},
+        {"rotateBy",-900 - (self.outerIndex - 1) * (360/7),1},
+        {"rotateBy",-360,0.5,ease = GC.Action.EOutCubic},
+        {"delay",0,onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.Dial_Show);
+            self.finalEffect1:SetActive(true);
+        end},
+        {"delay",0.6,onEnd = function()
+            self.finalEffect1:SetActive(false);
+            self.finalEffect2:SetActive(true);
+        end},
+        {"delay",0.4,onEnd = function()
+            self:ShowMul();
+        end}
+     })
+end
+
+function DialAwardFrameEffect:ShowMul()
+    local innerMul = "<color=#FFF085>" .. self.innerMul.."</color>";
+    local outerMul = "<color=#B7FFEA>x" .. self.outerMul.."</color>";
+    local sumMul =  "<color=#FFF000>=" .. (self.innerMul * self.outerMul).."</color>";
+    self:RunAction(self.sumMul,{
+        {"scaleTo",2,2,0.1,onEnd = function()
+            self.sumMul:SetText(innerMul..outerMul..sumMul..GC.Config.Text.Multiple);
+            self.sumEffect:SetActive(true);
+        end},
+        {"scaleTo",1,1,0.1}, 
+        {"delay",1,onEnd = function()
+            self:RunAction(self.effect,{
+                "scaleTo",0,0,0.2,ease = GC.Action.EInBack,onEnd = function()
+                    self:Settle();
+                end}
+            )
+        end}
+    });
+end
+
+function DialAwardFrameEffect:Settle()   
+    self:DestroySelf();
+    GC.EffectMgr.CreateEffect("SettleEffect","PW_Effect_Settle_Dial", self.chairId, {
+        pos = self.settlePos,
+        num = self.earn,
+        multipleList = self.multipleList;
+        callBack = self.callBack;
+        isSelf = true,
+    }):SetEffectFrom(self.effectFrom);
+    SoundMgr:PlaySound(GC.SoundConfig.Settle_Dial);
+end
+
+local CommonAwardFrameEffect = Effect.Class("CommonAwardFrameEffect");
+function CommonAwardFrameEffect:OnCreate(data)
+    self.pos = data.pos;
+    self.flag = data.flag;
+    self.effect:SetActive(true);
+    self.effect.position = self.pos;
+
+    self.title = self.title or self.effect:FindChild("Node/Textparent/Text");
+    self.title:SetText(GC.Config.Text[self.flag]);
+
+    self.baseScore = self.baseScore or self.effect:FindChild("Node/Textparent01/Text");
+    self.baseScore:SetText(0);
+
+    self.sumMul = data.baseScore;
+
+    if data.prefab then 
+        self.image = self.image or self.effect:FindChild("Node/Imageparent/Node");
+        self.image:SetSprite(GC.Config.EnemyMap[data.prefab].image);
+    end
+
+    self.animator = self.animator or self.effect:FindChild("Node"):GetComponent("Animator");
+
+    self.animator:SetTrigger("open");
+    self:RunAction(self.effect,{
+        {"delay",0.5,onEnd = function()
+            self.animator:SetTrigger("loop");
+        end},
+    })
+
+    self:RunAction(self.baseScore,{
+        {"delay",2,onEnd = function()
+            self.baseScore:SetText(self.sumMul);
+        end},
+        {"delay",1,onEnd = function()
+            self.sumMul = self.sumMul .. "x" .. data.mulList[1];
+            self.baseScore:SetText(self.sumMul);
+        end},
+        {"delay",1,onEnd = function()
+            self.sumMul = self.sumMul .."=" .. data.baseScore * (data.mulList[1] or 1) .. GC.Config.Text.Multiple;
+            self.baseScore:SetText(self.sumMul);
+        end},
+        {"delay",1,onEnd = function()
+            self.animator:SetTrigger("close");
+        end},  
+        {"delay",0.5,onEnd = function()
+            self:DestroySelf();
+            GC.EffectMgr.CreateEffect("SettleEffect","PW_Effect_Settle_"..self.flag,self.chairId,{
+                pos = Vector3(self.pos.x,self.pos.y,0),
+                num = data.earn,
+                multipleList = data.multipleList;
+                callBack = data.callBack;
+                isSelf = false,
+            })
+        end},
+    })
+end
+
+local AwardFrameEffect = Effect.Class("AwardFrameEffect");
+function AwardFrameEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.flag = data.flag;
+
+    if data.pos then 
+        self.effect.position = data.pos;
+    end
+
+    self.iconText = self.iconText or self.effect:FindChild("Icon/Text");
+    if self.flag == "Hole" then
+        self.iconText:SetText(GC.Config.Text.HoleMode);
+    elseif self.flag == "Free" then 
+        self.iconText:SetText(GC.Config.Text.FreeMode);
+    elseif self.flag == "Shark" then 
+        self.iconText:SetText(GC.Config.Text.SharkMode);
+    elseif self.flag == "DialWeapon1" then
+        self.iconText:SetText(GC.Config.DialWeaponBattery[1].name);
+        self.dialWeaponType = 1;
+    elseif self.flag == "DialWeapon2" then
+        self.iconText:SetText(GC.Config.DialWeaponBattery[2].name);
+        self.dialWeaponType = 2;
+    elseif self.flag == "DialWeapon3" then
+        self.iconText:SetText(GC.Config.DialWeaponBattery[3].name);
+        self.dialWeaponType = 3;
+    elseif self.flag == "DialWeapon4" then
+        self.iconText:SetText(GC.Config.DialWeaponBattery[4].name);
+        self.dialWeaponType = 4;
+    elseif self.flag == "DialWeapon5" then
+        self.iconText:SetText(GC.Config.DialWeaponBattery[5].name);
+        self.dialWeaponType = 5;
+    elseif self.flag == "WreckingBall" then
+        self.iconText:SetText(GC.Config.Text.WreckingBall);
+    elseif self.flag == "FlameStrike" then
+        self.iconText:SetText(GC.Config.Text.FlameStrike);
+    elseif GC.PropsMgr.CheckIsPropByTag(self.flag) then
+        self.iconText:SetText(GC.Config.Text[self.flag]);
+    end
+
+    self.score = 0;
+    self.num = self.num or GetTransform(self.effect, "Num")
+    self.num.localScale = Vector3(1, 1, 1);
+    self.numPos = self.num.position;
+
+    self.roller = self.roller or self.num:GetComponent("NumberRoller");
+    self.roller.text = 0;
+    self.roller:RollFromTo(0, 0, 0);
+
+    self.recordScoreList = {};
+end
+
+function AwardFrameEffect:GetDialWeaponType()
+    return self.dialWeaponType;
+end
+
+function AwardFrameEffect:GetNumPos()
+    return self.numPos;
+end
+
+function AwardFrameEffect:GetFlag()
+    return self.flag;
+end
+
+function AwardFrameEffect:SetPos(pos)
+    local aimX = pos.x;
+    local aimY = pos.y;
+    local baseX = self.effect.position.x;
+    local baseY = self.effect.position.y;
+
+    self:RunAction(self.effect,{"to", 0, 100, 0.2,
+        function(value)
+            local t = value * 0.01;
+            self.effect.position = Vector3(baseX + (aimX - baseX) * t,baseY + (aimY - baseY) * t,0);
+        end, onEnd = function()
+        end, onEnd = function()
+            self.effect.position = pos;
+            self.numPos = self.num.position;
+        end
+    })
+end
+
+function AwardFrameEffect:GetRecordScoreList()
+    return self.recordScoreList;
+end
+
+function AwardFrameEffect:AddScore(score)
+    self.score = self.score + score;
+    self.roller:RollTo(self.score, 0.5);
+    table.insert(self.recordScoreList, score);
+
+    self:RunAction(self.num, {
+        {"scaleTo", 1.5, 1.5, 0.1},
+        {"scaleTo", 1,1, 0.1},
+    });
+end
+
+local SettleEffect = Effect.Class("SettleEffect");
+function SettleEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.pos = data.pos;
+    self.aimPos = data.aimPos;
+    self.effect.position = self.pos;
+    self.isSelf = data.isSelf;
+    self.callBack = data.callBack;
+    self.diffCoinEffect = data.diffCoinEffect;
+    self.existTime = data.existTime or 3;
+
+    if data.scale then 
+        self.effect.localScale = Vector3(data.scale, data.scale, data.scale);
+    else
+        self.effect.localScale = self.isSelf and Vector3(1, 1, 1) or Vector3(0.8, 0.8, 0.8);
+    end
+    
+    self.image = self.image or GetTransform(self.effect, "Node/Imageparent/Node")
+    self.image:SetActive(true);
+
+    if data.prefab then   
+        self.image:SetSprite(GC.Config.EnemyMap[data.prefab].image);
+    elseif data.imagePath then
+        self.image:SetSprite(data.imagePath);
+    elseif data.image then  
+        self.image:SetSprite(data.image);
+    else
+        self.image:SetActive(false);
+    end
+
+    if data.tip then 
+        self.tipText = self.tipText or GetTransform(self.effect, "Node/Textparent01/Node/Text", true)
+        if self.tipText then 
+            self.tipText:SetText(data.tip);
+        end
+    end
+
+    if data.isDialWeapon then
+        self.dialWeaponImage = self.dialWeaponImage or GetTransform(self.effect, "Node/mfbj_dq")
+        if self.dialWeaponImage then
+            self.dialWeaponImage:SetSprite("Assets/Bundles/PW/PW_Sprite/Common/zptx_" .. data.dialWeaponType .. ".png");
+        end
+    end
+
+    self.animator = self.animator or GetTransform(self.effect, "Node"):GetComponent("Animator");
+    self.numParent = self.numParent or GetTransform(self.effect, "Node/Textparent/Node")
+    if data.multipleList and #data.multipleList > 0 then
+        self.text = GC.EffectMgr.CreateEffect("CritTextEffect", "PW_Effect_TextCrit_" .. (self.isSelf and "Self" or "Other"), self.chairId, {
+            num = data.num,
+            multipleList = data.multipleList,
+            parent = self.numParent,
+            isStatic = true,
+            isSelf = self.isSelf,
+            roller = 1.5,
+            scale = 0.8,
+        })
+    else
+        self.text = GC.EffectMgr.CreateEffect("TextEffect", "PW_Effect_Text_" .. (self.isSelf and "Self" or "Other"), self.chairId, {
+            num = data.num,
+            parent = self.numParent,
+            isStatic = true,
+            roller = 1.5,
+        })
+    end
+
+    local effSelf = GetTransform(self.effect, "Node/effect_self", true)
+    local effOther = GetTransform(self.effect, "Node/effect_other", true)
+    if self.diffCoinEffect then 
+        if effSelf then
+            effSelf:SetActive(self.isSelf);
+        end
+
+        if effOther then
+            effOther:SetActive(not self.isSelf);
+        end
+    end
+     
+    self.animator:SetTrigger("open");
+    self:RunAction(self.effect, {
+        {"delay", 0.5, onEnd = function()
+            self.animator:SetTrigger("loop");
+        end},
+        {"delay", self.existTime, onEnd = function()
+            if self.diffCoinEffect then 
+                if effSelf then
+                    effSelf:SetActive(false);
+                end
+        
+                if effOther then
+                    effOther:SetActive(false);
+                end
+            end
+            self.animator:SetTrigger("close");
+        end},
+        {"delay", 0.5, onEnd = function()
+            self:Settle();
+        end}
+    })
+
+    if not data.hideFireWork then 
+        GC.EffectMgr.FireworkEffect(self.chairId, data.num);
+    end
+end
+
+function SettleEffect:Settle()
+    if self.callBack then 
+        self.callBack();
+        self.callBack = nil;
+    end
+    self:DestroySelf();
+end
+
+function SettleEffect:OnDestroy() 
+    self.text:RestoreParent();
+    self.text:DestroySelf();
+    self.effect:SetActive(false);
+end
+
+local ScratchCardEffect = Effect.Class("ScratchCardEffect");
+function ScratchCardEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+    self.effect.localScale = Vector3(1,1,1);
+
+    self.tipText = self.tipText or self.effect:FindChild("Node/Textparent01/Node/Text");
+    self.tipText:SetText(data.tip);
+
+    self.animator = self.animator or self.effect:FindChild("Node"):GetComponent("Animator");
+    self.numParent = self.numParent or self.effect:FindChild("Node/Textparent/Node");
+ 
+    self.text = GC.EffectMgr.CreateEffect("TextEffect","PW_Effect_Text_Other",self.chairId,{
+        num = data.num,
+        parent = self.numParent,
+        isStatic = true,
+        roller = 1.5,
+    })
+
+    self.animator:SetTrigger("open");
+
+    self:RunAction(self.effect,{
+        {"delay",0.5,onEnd = function()
+            self.animator:SetTrigger("loop");
+        end},
+        {"delay",3,onEnd = function()
+            self.animator:SetTrigger("close");
+        end},
+        {"delay",0.5,onEnd = function()
+            self:DestroySelf();
+        end}
+    })
+end
+
+function ScratchCardEffect:OnDestroy() 
+    self.text:RestoreParent();
+
+    self.text:DestroySelf();
+
+    self.effect:SetActive(false);
+end
+
+local MagicEmotionEffect = Effect.Class("MagicEmotionEffect");
+function MagicEmotionEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    --是否使用抛物线,是否旋转,是否自动调整方向
+    self.parabola,self.rotate,self.follow = self:GetInfo(data.index);
+  
+    self.isLeft = self.chairId == 1;
+
+    for i = 1,6,1 do 
+        if i == data.index then 
+            self.showItem = self.effect:FindChild(i);
+            self.showItem:SetActive(true);
+        else
+            self.effect:FindChild(i):SetActive(false);
+        end
+    end
+    self.showItemEffect = self.showItem:FindChild("Effect")
+    self.showItemImage = self.showItem:FindChild("Image")
+
+    self.showItemEffect:SetActive(false);
+    self.showItemImage:SetActive(true);
+    self.showItemImage.localEulerAngles = Vector3(0,0,0);
+
+    local basePos = GC.Config.Position[self.chairId].batteryPos;
+    local aimPos = GC.Config.Position[data.target].batteryPos;
+    self.showItem.localPosition = basePos;
+
+    self:RunAction(self.showItem,{
+        {"to",0,100,data.time or 0.8,function(value)
+            local t = value * 0.01;
+            local x = basePos.x + (aimPos.x - basePos.x) * t;
+            local y;
+            if self.parabola then 
+                y = basePos.y + (-500) * (t - 0.5)* (t - 0.5) + 120;
+            else
+                y = basePos.y + (aimPos.y - basePos.y) * t;
+            end
+            if self.rotate then 
+                self.showItemImage.localEulerAngles = Vector3(0,0,(self.isLeft and -720 or 720 )* t);
+            elseif self.follow then
+                local curPos = self.showItem.localPosition;
+                local nextPos = Vector3(x,y,0);
+                local angles = Mathf.Atan2((nextPos.y - curPos.y),(nextPos.x - curPos.x)) * Mathf.Rad2Deg;
+                self.showItemImage.localEulerAngles = Vector3(0,0,angles);
+            end
+            self.showItem.localPosition = Vector3(x,y,0);
+        end,onEnd = function()
+            self.showItemEffect:SetActive(true);
+            SoundMgr:PlaySound(GC.SoundConfig.MagicEmotion .. data.index .. ".wav");
+        end},
+        {"delay",0.1,onEnd = function()
+            self.showItemImage:SetActive(false);
+        end},
+        {"delay",4,onEnd = function()
+            self:DestroySelf();
+        end}
+    })
+end
+
+function MagicEmotionEffect:GetInfo(index)
+    if index == 1 then 
+        return true,true,false
+    elseif index == 2 then 
+        return true,true,false
+    elseif index == 3 then 
+        return false,false,false
+    elseif index == 4 then 
+        return true,false,false
+    elseif index == 5 then 
+        return true,true,false
+    elseif index == 6 then 
+        return true,false,true
+    else
+        return false,false
+    end
+end
+
+-- 发射核弹的飞机
+local RocketExplosionEffect = Effect.Class("RocketExplosionEffect");
+function RocketExplosionEffect:OnCreate(data)
+    SoundMgr:PlaySound(GC.SoundConfig.Rocket_Shadow);
+
+    self.effect:SetActive(true);
+    self.callBack = data.callBack;
+    self.showId = tonumber(data.id);
+    self.rocketImagePath = data.imagePath;
+    self.earn = data.earn;
+
+    self.shadow = self.shadow or GetTransform(self.effect, "PlaneShadow")
+    self.shadow:SetActive(true);
+
+    self.rocketList = self.rocketList or GetTransform(self.effect, "Rocket")
+    for i = 1, 4, 1 do 
+        GetTransform(self.rocketList, i):SetActive(false);
+    end
+
+    self.explosion = self.explosion or GetTransform(self.effect, "Explosion")
+    self.explosion:SetActive(false);
+
+    self.shadow.localPosition = Vector3(0, -6, 0);
+    self:RunAction(self.shadow, {
+        "localMoveTo", 0,6, 1, onEnd = function()
+            self.shadow:SetActive(false);
+        end
+    })
+
+    self:RunAction(self.shadow,{
+        "delay", 0.5, onEnd = function()
+            self:DropRocket();
+        end
+    })
+end
+
+function RocketExplosionEffect:DropRocket()
+    local rocket;
+    for i = 1, 4, 1 do 
+        if i == self.showId then 
+            rocket = GetTransform(self.rocketList, i)
+            break;
+        end
+    end
+    rocket:SetActive(true);
+    rocket.localPosition = Vector3(0, 6, 0);
+
+    self:RunAction(rocket, {
+        {"localMoveTo", 0, 0, 0.5, onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.Rocket_Explosion);
+            rocket:SetActive(false);
+            self.explosion:SetActive(true);
+        end, ease = GC.Action.EInSine},
+        {"delay", 0.6, onEnd = function()
+            -- self:Settle();
+            self:DestroySelf();
+        end}
+    })   
+end
+
+function RocketExplosionEffect:Settle()
+    self:DestroySelf();
+    GC.EffectMgr.CreateEffect("SettleEffect", "PW_Effect_Settle_Rocket", self.chairId, {
+        pos = Vector3(0, 0, 0),
+        num = self.earn,
+        imagePath = self.rocketImagePath,
+        callBack = self.callBack;
+        isSelf = true,
+        hideFireWork = true,
+    });
+    SoundMgr:PlaySound(GC.SoundConfig.Settle_Rocket);
+end
+
+local RocketExplosionEffect_Batch = Effect.Class("RocketExplosionEffect_Batch");
+function RocketExplosionEffect_Batch:OnCreate(data)
+    SoundMgr:PlaySound(GC.SoundConfig.Rocket_Shadow);
+
+    self.effect:SetActive(true);
+    self.callBack = data.callBack;
+    self.earn = data.earn;
+
+    self.shadow = self.shadow or GetTransform(self.effect, "PlaneShadow")
+    self.shadow:SetActive(true);
+
+    self.rocketList = self.rocketList or GetTransform(self.effect, "Rocket")
+    self.explosion = self.explosion or GetTransform(self.effect, "Explosion")
+    self.explosion:SetActive(false);
+
+    self.shadow.localPosition = Vector3(0, -6, 0);
+    self:RunAction(self.shadow, {
+        "localMoveTo", 0, 7, 1, onEnd = function()
+            self.shadow:SetActive(false);
+        end
+    })
+
+    self:RunAction(self.shadow, {
+        "delay", 0.5, onEnd = function()
+            self:DropRocket();
+        end
+    })
+end
+
+function RocketExplosionEffect_Batch:DropRocket()
+    local rocketList = {};
+    local randomPosX = {};
+    for i = 1, 4, 1 do 
+        local rocket = GetTransform(self.rocketList, i)
+        rocket:SetActive(true);
+        local posX = math.random(-2, 2);
+        rocket.localPosition = Vector3(posX, 6, 0);
+        rocketList[i] = rocket;
+        randomPosX[i] = posX;
+    end
+    self:RunAction(rocketList[1], {
+        {"localMoveTo", randomPosX[1], 0, 0.5, onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.Rocket_Explosion);
+            rocketList[1]:SetActive(false);
+            self.explosion:SetActive(true);
+        end, ease = GC.Action.EInSine},
+        {"delay", 0.3, onEnd = function()
+            self.explosion:SetActive(false);
+            self.explosion.localPosition = Vector3(randomPosX[2], 0, 0);
+        end}
+    })
+    self:RunAction(rocketList[2], {
+        {"localMoveTo", randomPosX[2], 0, 0.9, onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.Rocket_Explosion);
+            rocketList[2]:SetActive(false);
+            self.explosion:SetActive(true);
+        end, ease = GC.Action.EInSine},
+        {"delay", 0.3, onEnd = function()
+            self.explosion:SetActive(false);
+            self.explosion.localPosition = Vector3(randomPosX[3], 0, 0);
+        end}
+    })
+    self:RunAction(rocketList[3], {
+        {"localMoveTo", randomPosX[3], 0, 1.3, onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.Rocket_Explosion);
+            rocketList[3]:SetActive(false);
+            self.explosion:SetActive(true);
+        end,ease = GC.Action.EInSine},
+        {"delay", 0.3, onEnd = function()
+            self.explosion:SetActive(false);
+            self.explosion.localPosition = Vector3(randomPosX[4], 0, 0);
+        end}
+    })
+    self:RunAction(rocketList[4], {
+        {"localMoveTo", randomPosX[4], 0, 1.7, onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.Rocket_Explosion);
+            rocketList[4]:SetActive(false);
+            self.explosion:SetActive(true);
+        end,ease = GC.Action.EInSine},
+        {"delay", 0.6, onEnd = function()
+            self:Settle();
+        end}
+    })   
+end
+
+function RocketExplosionEffect_Batch:Settle()
+    self:DestroySelf();
+    GC.EffectMgr.CreateEffect("SettleEffect", "PW_Effect_Settle_Rocket_Big", self.chairId, {
+        pos = Vector3(0, 0, 0),
+        num = self.earn,
+        callBack = self.callBack;
+        isSelf = true,
+        hideFireWork = true,
+    });
+    SoundMgr:PlaySound(GC.SoundConfig.Settle_Rocket);
+end
+
+local FreeLotteryTipEffect = Effect.Class("FreeLotteryTipEffect");
+function FreeLotteryTipEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+
+    self.itemEffect = self.itemEffect or self.effect:FindChild("Item/Effect");
+    self.itemEffect:SetActive(false);
+
+    self.nameFrame = self.nameFrame or self.effect:FindChild("Item/NameFrame");
+    self.nameFrame:SetActive(false);
+
+    self.boxState = self.boxState or self.effect:FindChild("Item/Box"):GetComponent("SkeletonGraphic").AnimationState;
+    self.boxState:SetAnimation(0,"stand01",false);
+
+    self.item = self.effect:FindChild("Item")
+    self.item:SetActive(false)
+end
+
+function FreeLotteryTipEffect:ShowResult(reward)
+	self.nameFrame:SetActive(true);
+    self.nameFrame:FindChild("Name"):SetText(reward.name);
+
+	self:RunAction(self.nameFrame, {
+		{"fadeToAll", 0, 0}
+	});
+    self.boxState:SetAnimation(0,"stand02",false);
+    
+	self:RunAction(self.effect,{
+		{"delay",0.65,onEnd = function()
+			self:RunAction(self.nameFrame, {
+				{"fadeToAll", 1, 0.4}
+			});
+			self:ShowAward(reward.clientID);
+			self.itemEffect:SetActive(true);
+        end},
+        {"delay",5,onEnd = function()
+            self:HideAward();
+        end}
+	})
+end
+
+function FreeLotteryTipEffect:HideAward(item)
+	for i = 1,8,1 do 
+		self.effect:FindChild("Item/ItemList/"..i):SetActive(false);
+	end
+    self.itemEffect:SetActive(false);
+    self.nameFrame:SetActive(false);
+    self.boxState:SetAnimation(0,"stand01",false);
+end
+
+function FreeLotteryTipEffect:ShowAward(awardIndex)
+    awardIndex = tonumber(awardIndex);
+    for i = 1,8,1 do 
+        local node = self.effect:FindChild("Item/ItemList/"..i);		
+		if i == awardIndex then 	
+			self:RunAction(node, {
+				{"fadeToAll", 0, 0,onEnd = function()
+					node:SetActive(true);	
+				end},
+				{"fadeToAll", 1, 0.3}
+			});
+		else
+			node:SetActive(false);
+		end
+	end
+end
+
+local PiggybankTipEffect = Effect.Class("PiggybankTipEffect");
+function PiggybankTipEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+
+    self.nameFrame = self.nameFrame or self.effect:FindChild("NameFrame/Name");
+    self.nameFrame:SetText(GC.Config.Text.PiggybankName);
+
+    self.text = self.text or self.effect:FindChild("Image/Text");
+    self.text:SetText(GC.Config.Text.PiggybankOther);
+
+    self.gainEffect = self.gainEffect or self.effect:FindChild("Pig/GainText");
+    self.gainEffect:SetActive(false);
+end
+
+function PiggybankTipEffect:SetResult(rewardList)
+    self.rewardList = rewardList;
+    local sum = 0;
+	for i = 1,5,1 do 
+		sum = sum + self.rewardList[i].reward;
+    end
+    self.gainEffect:FindChild("Text"):GetComponent("NumberRoller").text = sum;
+end
+
+function PiggybankTipEffect:ShowResult()
+    self.gainEffect:SetActive(true);
+    self.rewardList = nil;
+end
+
+local DialWeaponTipEffect = Effect.Class("DialWeaponTipEffect");
+function DialWeaponTipEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+
+    self.nameFrame = self.nameFrame or self.effect:FindChild("NameFrame/Name");
+    self.nameFrame:SetText(GC.Config.DialWeapon.Name);
+
+    self.text = self.text or self.effect:FindChild("Image/Text");
+    self.text:SetText(GC.Config.DialWeapon.Text9);
+end
+
+local DropChipTipEffect = Effect.Class("DropChipTipEffect");
+function DropChipTipEffect:OnCreate(data)
+    self.effect:SetActive(true);
+    self.effect.position = data.pos;
+
+    self.nameFrame = self.nameFrame or self.effect:FindChild("NameFrame/Name");
+    self.nameFrame:SetText(GC.Config.DialWeapon.Text11);
+
+    self.text = self.text or self.effect:FindChild("Image/Text");
+    self.text:SetText(GC.Config.DialWeapon.Text10);
+
+    self:RunAction(self.effect,{
+        "delay",data.delayTime,onEnd = function()
+            self:DestroySelf();
+        end
+    })
+
+end
+
+local GeneralSettle = Effect.Class("GeneralSettle");
+function GeneralSettle:OnCreate(data)
+    local existTime = data.existTime or 3;
+    local textNode = self.effect:FindChild("Node/Textparent/Node");
+    self.isSelf = data.isSelf;
+    self.effect.position = data.pos or Vector3(0, 0, 0);
+    self.effect.localScale = data.scale or Vector3.one;
+    self.callback = data.callback or nil;
+    self.originalSize = data.originalSize or 1;
+
+    self.effect:SetActive(true);
+    self.animator = self.animator or self.effect:FindChild("Node"):GetComponent("Animator");
+    self.animator:SetTrigger("open");
+    if data.multipleList and #data.multipleList > 0 then
+        self.text = GC.EffectMgr.CreateEffect("CritTextEffect", "PW_Effect_TextCrit_" .. (self.isSelf and "Self" or "Other"), self.chairId, {
+            num = data.num,
+            multipleList = data.multipleList,
+            parent = textNode,
+            isStatic = true,
+            isSelf = self.isSelf,
+            roller = 1.5,
+            scale = 0.8,
+        })
+    else
+        self.text = GC.EffectMgr.CreateEffect("TextEffect", "PW_Effect_Text_" .. (self.isSelf and "Self" or "Other"), self.chairId, {
+            num = data.num,
+            parent = textNode,
+            isStatic = true,
+            roller = 1.5,
+        });
+    end
+    if self.isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.Settle_Rocket)
+    end
+
+    GC.EffectMgr.CheckPlayFullCoinEffect(data.num, self.chairId);
+    self:RunAction(self.effect, {
+        { "delay", 0.5, onEnd = function()
+            self.animator:SetTrigger("loop");
+        end },
+        { "delay", math.max(0, existTime - 0.5), onEnd = function()
+            self.animator:SetTrigger("close");
+        end },
+        { "delay", 0.5 },
+        onEnd = function()
+            if self.callback then
+                self.callback(self.effect.position);
+                self.callback = nil;
+            end
+            self:RestoreParent();
+            self:DestroySelf();
+        end
+    })
+end
+
+function GeneralSettle:OnDestroy()
+    self.effect.localScale = Vector3(self.originalSize, self.originalSize, self.originalSize);
+    self.text:RestoreParent();
+    self.text:DestroySelf();
+    self.text = nil;
+    self.showScale = nil;
+    self.effect:SetActive(false);
+end
+
+local AppearProp = Effect.Class("AppearProp");
+function AppearProp:OnCreate(data)
+    local limitT, limitB, limitL, limitR = GC.GameMgr.GetLayerLimit();
+    local halfW = self.effect:GetComponent("RectTransform").rect.width * 0.5;
+    local inLeft = self.chairId == 1;
+    self.sign = inLeft and 1 or -1;
+    self.isSelf = data.isSelf;
+    self.tag = data.tag;
+    self.duration = data.duration or 3;
+    self.bg = self.bg or self.effect:FindChild("Bg");
+    self.icon = self.icon or self.effect:FindChild("Icon");
+    self.text = self.text or self.effect:FindChild("Text");
+    self.icon:SetSprite("Assets/Bundles/PW/PW_Sprite/Props/Prop_Poster_" .. self.tag .. ".png");
+    self.text:SetSprite("Assets/Bundles/PW/PW_Sprite/Props/Text_Prop_" .. self.tag .. ".png");
+    self.effect.position = Vector3(inLeft and limitL or limitR, limitB, 0);
+    self.effect.localPosition = Vector3(self.effect.localPosition.x + halfW * -self.sign, self.effect.localPosition.y, self.effect.localPosition.z) 
+    self.icon.localPosition = Vector3(inLeft and -75 or 75, self.icon.localPosition.y, self.icon.localPosition.z);
+    self.text.localPosition = Vector3(inLeft and -350 or 350, self.text.localPosition.y, self.text.localPosition.z);
+    self.bg.localScale = Vector3(self.sign, 1, 1);
+    self.icon:SetActive(false);
+    self.text:SetActive(false);
+    self.effect:SetActive(true);
+    self.icon.localScale = Vector3(1.5 * self.sign, 1.5, 1);
+    self:RunAction(self.effect, {
+        { "localMoveBy", self.effect:GetComponent("RectTransform").rect.width * self.sign, 0, 0.2 },
+        onEnd = function()
+            self:PropShow();
+        end
+    });
+end
+
+function AppearProp:PropShow()
+    self:RunAction(self.icon, {
+        { "delay", 0.1, onEnd = function()
+            self.icon:SetActive(true);
+            self.text:SetActive(true);
+        end },
+        { "spawn",
+            {
+                "scaleTo", 1 * self.sign, 1, 0.2, ease = GC.Action.EInBack;
+            },
+            {
+                { "delay", 0.2, onEnd = function()
+                    if self.isSelf then
+                        SoundMgr:PlaySound(GC.SoundConfig["Prop_Show_" .. self.tag]);
+                    end
+                end },
+                {
+                    "delay", self.duration - 0.2, onEnd = function()
+                        self:DestroySelf();
+                    end
+                },
+                { "to", 0, 100, 0.5, function(value)
+                    self.text.x = Mathf.Lerp(self.text.x, 80 * self.sign, value * 0.01);
+                end }
+            }
+        }
+    });
+end
+
+function AppearProp:OnDestroy()
+    self.effect:SetActive(false);
+    self.tag = nil;
+    self.sign = nil;
+end
+
+local GammaStormCritFrame = Effect.Class("GammaStormCritFrame");
+function GammaStormCritFrame:OnCreate(data)
+    self.bg = self.bg or self.effect:FindChild("Bg");
+    self.content = self.content or self.effect:FindChild("Content");
+    self.text = self.text or self.content:FindChild("text"):GetComponent("Text");
+    self.flashEffect = self.flashEffect or self.bg:FindChild("flashEffect");
+    self.content.localScale = Vector3.one;
+    self.bg:SetActive(true);
+    self.flashEffect:SetActive(false);
+    self.effect.localScale = Vector3(0.5, 0.5, 0.5);
+    self.effect.position = data.pos or Vector3(0, 5, 0);
+    self.effect:SetActive(true);
+    local V3 = Vector3.one;
+    local baseNum = data.crit - 1;
+    local tempNum = 0;
+    local lastNum = 0;
+    local curScale = self.effect.localScale;
+    local tarScale = Vector3(0.8, 0.8, 0.8);
+    self:RunAction(self.effect, {
+        {
+            "spawn",
+            --{ "scaleTo3D", 0.8, 0.8, 0.8, 0.8, ease = GC.Action.EOutBack },
+            { "to", 0, 100, 0.8, function(value)
+                self.effect.localScale = Vector3.Lerp(curScale, tarScale, value * 0.01);
+            end },
+            { "to", baseNum, 100 + baseNum, 2.5, ease = GC.Action.EOutCirc, function(value)
+                tempNum = value % 5 + 1;
+                if lastNum ~= tempNum then
+                    lastNum = tempNum;
+                    if data.isSelf then
+                        SoundMgr:PlaySound(GC.SoundConfig.Number_Roll);
+                    end
+                    self.text.text = tostring(lastNum);
+                end
+            end },
+            onEnd = function()
+                self.text.text = tostring(data.crit or "x");
+                self.flashEffect:SetActive(true);
+            end
+        },
+        { "to", 1, 100, 0.1, function(value)
+            V3.x = Mathf.Lerp(1, 1.2, value * 0.01);
+            V3.y = Mathf.Lerp(1, 1.2, value * 0.01);
+            V3.z = Mathf.Lerp(1, 1.2, value * 0.01);
+            self.content.localScale = V3;
+        end },
+        { "to", 1, 100, 0.2, function(value)
+            V3.x = Mathf.Lerp(1.2, 1, value * 0.01);
+            V3.y = Mathf.Lerp(1.2, 1, value * 0.01);
+            V3.z = Mathf.Lerp(1.2, 1, value * 0.01);
+            self.content.localScale = V3;
+        end },
+        --{"scaleTo3D",1.2,1.2,1.2,0.1,onEnd = function() self.text.text = tostring(data.crit or "x"); end},
+        --{"scaleTo3D",1,1,1,0.2},
+        { "delay", 0.4, onEnd = function()
+            self.bg:SetActive(false);
+        end },
+        {
+            "spawn",
+            { "scaleTo", 0.3, 0.3, 0.1 },
+            { "localMoveBy", 0, -90, 0.1 },
+        }
+    })
+end
+
+function GammaStormCritFrame:OnDestroy()
+    self.effect:SetActive(false);
+end
+
+--幸运轮同桌
+local FortuneWheelTipEffect = Effect.Class("FortuneWheelTipEffect");
+function FortuneWheelTipEffect:OnCreate(data)
+    self.numText = self.numText or self.effect:FindChild("Ratio/bg/num"):GetComponent("NumberRoller");
+    if not self.tip then
+        self.tip = self.effect:FindChild("Ratio/tip");
+        self.tip:SetText(GC.Config.Text.FortuneWheelTip);
+    end
+    self.chairId = data.chairId;
+    self.originUID = data.originUID;
+    self.effect.position = data.pos;
+    self.result = data.result;
+    self.finalEarn = data.earn;
+    self.site = data.site;
+    self.earn = 0;
+    for i = 1, self.site do
+        self.earn = self.earn + self.result[i].ratio;
+    end
+    self.numText.text = self.earn;
+    self.effect:Show();
+    if self.originUID then
+        --有源
+        GC.Data.RegisterSettleFrom(self.chairId, self.originUID);
+    end
+end
+
+function FortuneWheelTipEffect:Refresh(data)
+    self.site = data.site;
+    --if self.site == 0 then
+    --    self.earn = 0;
+    --else
+    --    self.earn = self.earn + self.result[self.site].ratio;
+    --end
+    local earn = 0;
+    for i = 1, self.site do
+        earn = earn + self.result[i].ratio;
+    end
+
+    self.earn = earn;
+    self.numText:RollTo(self.earn, 0.5);
+    if data.isComplete then
+        local hasList = data.multipleList and #data.multipleList > 0;
+        local delay = hasList and 1 or 0.1;
+        self:RunAction(self.effect, {
+            { "delay", 0.5, onEnd = function()
+                if hasList then
+                    local mul = 0;
+                    for _, v in ipairs(data.multipleList) do
+                        mul = mul + v;
+                    end
+                    self.earn = self.earn * mul;
+                    self.numText:RollTo(self.earn, 0.5);
+                end
+            end },
+            { "delay", delay, onEnd = function()
+                GC.EffectMgr.CreateEffect("GeneralSettle", "PW_Effect_Settle_FortuneWheel_Other", self.chairId, {
+                    isSelf = GC.Data.CheckIsSelf(self.chairId),
+                    num = self.finalEarn,
+                    pos = GC.BatteryMgr.GetSettlePos(self.chairId),
+                    callback = function()
+                        if self.originUID then
+                            GC.BatteryMgr.AddAwardNum(self.chairId, self.originUID, self.finalEarn);
+                            GC.Data.UnregisterSettleForm(self.chairId, self.originUID);
+                            self.originUID = nil;
+                        end
+                    end,
+                    scale = Vector3.one,
+                });
+                self:RestoreParent();
+                self:DestroySelf();
+            end
+            }
+        })
+    end
+end
+
+return Effect;

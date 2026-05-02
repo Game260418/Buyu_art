@@ -1,0 +1,343 @@
+local GC = require("PW_GC")
+local PW_GameMgr = {};
+
+local recordFixedDeltaTime;
+
+local ShakeKey1;
+
+local ShakeKey2;
+
+local ShakePhoneFlag;
+local ReconnectKey;
+
+local ConnectKey;
+
+local Connecting;
+
+local recordFps;
+local ShadowCam;
+local GameLayer;
+local GameCanvas;
+local GameCam;
+local BgLayer;
+local PlaneLayer;
+local EnemyLayer;
+local BulletLayer;
+local GameEffectLayer;
+local UiEffectLayer;
+local UiCanvas;
+local UiCanvasTop;
+local UiCam;
+local UiGameObj;
+local ConnectLayerShow;
+local WaitForSeverTime;
+local ConnectLayer;
+local ReconnectLayer;
+
+function PW_GameMgr.EnterGame()
+    Time.timeScale = 1;
+    Input.multiTouchEnabled = true;
+    UnityEngine.Physics2D.autoSyncTransforms = false;
+
+    recordFps = Application.targetFrameRate;
+    Application.targetFrameRate = 50;
+
+    recordFixedDeltaTime = Time.fixedDeltaTime;
+    Time.fixedDeltaTime = 0.04;
+
+    local Game = GameObject.Find("Game").transform;
+    ShadowCam = GetTransform(Game, "ShadowCam")
+    GameCam = GetTransform(Game, "GameCam"):GetComponent("Camera")
+    GameCanvas = GetTransform(Game, "Canvas")
+    BgLayer = GetTransform(GameCanvas, "Bg")
+    UiEffectLayer = GetTransform(GameCanvas, "EffectLayer")
+    GameLayer = GetTransform(Game, "GameLayer")
+    PlaneLayer = GetTransform(GameLayer, "PlaneLayer")
+    EnemyLayer = GetTransform(GameLayer, "EnemyLayer")
+    BulletLayer = GetTransform(GameLayer, "BulletLayer")
+    GameEffectLayer = GetTransform(GameLayer, "EffectLayer")
+
+    local Ui = GameObject.Find("Ui").transform;
+    UiCanvas = GetTransform(Ui, "Canvas")
+    UiGameObj = GetTransform(Ui, "UiGameObj")
+    UiCanvasTop = GetTransform(Ui, "CanvasTop")
+    UiCam = GetTransform(Ui, "UiCam"):GetComponent("Camera")
+
+    ConnectLayerShow = false;
+    WaitForSeverTime = 8;
+
+    ConnectLayer = GetTransform(Ui, "CanvasTop/Connecting")
+    ConnectLayer:SetActive(false);
+    GetTransform(ConnectLayer, "Content/Text"):SetText(GC.Config.Text.Connect);
+
+    ReconnectLayer = GetTransform(Ui, "CanvasTop/Reconnecting")
+    ReconnectLayer:SetActive(false);
+    GetTransform(ReconnectLayer, "Content/Text"):SetText(GC.Config.Text.SyncServerData);
+end
+
+function PW_GameMgr.ExitGame()
+    Input.multiTouchEnabled = false;
+    UnityEngine.Physics2D.autoSyncTransforms = true;
+    Time.fixedDeltaTime = recordFixedDeltaTime;
+    Application.targetFrameRate = recordFps;
+
+    if ConnectKey then
+        GC.Extend.StopTimer(ConnectKey);
+        ConnectKey = nil;
+    end
+
+    ConnectLayer = nil;
+    if ReconnectKey then 
+        GC.Extend.StopTimer(ReconnectKey);
+        ReconnectKey = nil;
+    end
+
+    ReconnectLayer = nil;
+end
+
+function PW_GameMgr.SetLowPower(level)
+    if level == 1 then 
+        Application.targetFrameRate = 25;
+        if ShadowCam then 
+            ShadowCam:SetActive(false);
+        end
+        GC.BgMgr.SetBgEffectEnable(false);
+        GC.BgMgr.SetShadowEnable(false)
+    elseif level == 2 then 
+        Application.targetFrameRate = 35;
+        if ShadowCam then 
+            ShadowCam:SetActive(false);
+        end
+        GC.BgMgr.SetBgEffectEnable(false);
+        GC.BgMgr.SetShadowEnable(false);
+    elseif level == 3 then 
+        Application.targetFrameRate = 45; 
+        if ShadowCam then 
+            ShadowCam:SetActive(true);
+        end
+        GC.BgMgr.SetBgEffectEnable(true);
+        GC.BgMgr.SetShadowEnable(true);    
+    else
+        Application.targetFrameRate = 55;
+        if ShadowCam then 
+            ShadowCam:SetActive(true);
+        end
+        GC.BgMgr.SetBgEffectEnable(true);
+        GC.BgMgr.SetShadowEnable(true);
+    end
+end
+
+function PW_GameMgr.CheckConnect()
+    Connecting = false;
+    if not ConnectKey then 
+        ConnectKey = GC.Extend.StartTimer(function()
+            if not Connecting then
+                if WaitForSeverTime <= 6 and not ConnectLayerShow then
+                    ConnectLayerShow = true;
+                    ConnectLayer:SetActive(true);
+                end
+
+                if WaitForSeverTime <= 0 then
+                    ConnectLayerShow = false;
+                    ConnectLayer:SetActive(false);
+                    GC.NetworkMgr.Stop();
+                    GC.Notification.GamePost("SocketError",GC.Config.Text.Disconnect);
+                    GC.Extend.StopTimer(ConnectKey);
+                    ConnectKey = nil;
+                end
+                WaitForSeverTime = WaitForSeverTime - 2;
+            end
+        end,2,-1);
+    end
+end
+
+function PW_GameMgr.ConnectSuccess()
+    Connecting = true;
+    WaitForSeverTime = 8;
+    if ConnectLayerShow then
+        ConnectLayerShow = false;
+        ConnectLayer:SetActive(false);
+    end
+end
+
+function PW_GameMgr.StartReconnect(func)
+    if not ReconnectLayer then return end
+
+    ReconnectLayer:SetActive(true);
+    if ReconnectKey then 
+        GC.Extend.StopTimer(ReconnectKey);
+    end
+    ReconnectKey = GC.Extend.StartTimer(function()
+        if func then 
+            func();
+        end
+        ReconnectLayer:SetActive(false);
+        GC.Extend.StopTimer(ReconnectKey);
+    end,1,3);
+end
+
+function PW_GameMgr.GetUiCanvas()
+    return UiCanvas;
+end
+
+function PW_GameMgr.GetUiCanvasTop()
+    return UiCanvasTop;
+end
+
+function PW_GameMgr.GetGameCanvas()
+    return GameCanvas;
+end
+
+function PW_GameMgr.GetGameCanvasWidth()
+    return GameCanvas.sizeDelta.x
+end
+
+function PW_GameMgr.GetGameCanvasHeight()
+    return GameCanvas.sizeDelta.y
+end
+
+function PW_GameMgr.GetGameCam()
+    return GameCam;
+end
+
+function PW_GameMgr.GetUiCam()
+    return UiCam;
+end
+
+function PW_GameMgr.GetGameLayer()
+    return GameLayer;
+end
+
+function PW_GameMgr.GetBgLayer()
+    return BgLayer;
+end
+
+function PW_GameMgr.GetPlaneLayer()
+    return PlaneLayer;
+end
+
+function PW_GameMgr.GetEnemyLayer()
+    return EnemyLayer;
+end
+
+function PW_GameMgr.GetBulletLayer()
+    return BulletLayer;
+end
+
+function PW_GameMgr.GetUiGameObjLayer()
+    return UiGameObj;
+end
+
+function PW_GameMgr.GetGameEffectLayer()
+    return GameEffectLayer;
+end
+
+function PW_GameMgr.GetUiEffectLayer()
+    return UiEffectLayer;
+end
+
+function PW_GameMgr.GetLayerLimit()
+    local size = GameCam.orthographicSize;
+    local mul = Screen.width / Screen.height;
+    return size, -size, -size * mul, size * mul;
+end
+
+function PW_GameMgr.OpenShakePhone(flag)
+    ShakePhoneFlag = flag;
+end
+
+function PW_GameMgr.ShakePhone()
+    --暂时去掉
+    
+    -- if ShakePhoneFlag then 
+    --     -- GC.HallUtils.LogWarn("抖动手机");
+    --     Util.Vibrate();
+    -- end
+end
+
+function PW_GameMgr.ShakeScreen(time, strength)
+    if ShakeKey1 then return end
+    ShakeKey1 = GC.Extend.RunAction(GameLayer, {
+        "shakePosition", time or 0.5, strength or 1, 50, 90, false, onEnd = function()
+        GC.Extend.StopAction(ShakeKey1);
+        GameLayer.localPosition = Vector3(0, 0, 0);
+        ShakeKey1 = nil;
+    end})
+
+    ShakeKey2 = GC.Extend.RunAction(BgLayer, {
+        "shakePosition", time or 0.5, strength or 10, 50, 90, false, onEnd = function()
+        GC.Extend.StopAction(ShakeKey2);
+        BgLayer.localPosition = Vector3(0, 0, 9000);
+        ShakeKey2 = nil;
+    end})
+end
+
+
+---------------------------比赛系统start--------------------------------
+--比赛状态(1:比赛未开始，2:比赛中，5:比赛结束，6:结算中，8:倒计时开始)
+local _matchStatus = -1;
+--流水赛Id(1001:日赛低级场，1002:日赛高级场，1003:周赛低级场，1004:周赛高级场，1005:月赛低级场，1006:月赛高级场)
+--积分赛Id(1011:日赛低级场，1012:日赛高级场，1013:周赛低级场，1014:周赛高级场，1015:月赛低级场，1016:月赛高级场)
+local _matchId = 0;
+--发给后台的标识
+local _matchTimeId = 0;
+--倒计时时间
+local _matchCountdown = -1;
+--奖励加成
+local _matchRewardNum = 0;
+local matchGiftRewardList = {};
+
+function PW_GameMgr.SetMatchStatus(data)
+    _matchStatus = data;
+end
+function PW_GameMgr.GetMatchStatus()
+    return _matchStatus;
+end
+
+function PW_GameMgr.SetMatchId(data)
+    _matchId = data;
+end
+function PW_GameMgr.GetMatchId()
+    return _matchId;
+end
+
+function PW_GameMgr.SetMatchTimeId(data)
+    _matchTimeId = data;
+end
+function PW_GameMgr.GetMatchTimeId()
+    return _matchTimeId;
+end
+
+function PW_GameMgr.SetMatchCountdown(data)
+    _matchCountdown = data;
+end
+function PW_GameMgr.GetMatchCountdown()
+    return _matchCountdown;
+end
+
+function PW_GameMgr.SetMatchRewardNum(data)
+    _matchRewardNum = data;
+end
+function PW_GameMgr.GetMatchRewardNum()
+    if type(_matchRewardNum) == "number" then
+        return _matchRewardNum;
+    else
+        return 0;
+    end
+end
+
+function PW_GameMgr.SetMatchRewardList(data)
+    matchGiftRewardList = data;
+end
+function PW_GameMgr.GetMatchRewardList(idx)
+    for i,v in ipairs(matchGiftRewardList) do
+        if idx == v.idx then
+            return v;
+        end
+    end
+    return {};
+end
+---------------------------比赛系统end--------------------------------
+
+
+return PW_GameMgr

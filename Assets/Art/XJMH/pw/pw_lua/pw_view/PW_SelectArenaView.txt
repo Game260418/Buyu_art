@@ -1,0 +1,436 @@
+local GC = require("PW_GC")
+local PW_SelectArenaView = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_SelectArenaView.prefab", "PW_SelectArenaView")
+local Version = "1.0.0.0"
+
+function PW_SelectArenaView:OnCreate(score, config)
+	GC.HallPlayer.SetTempArenaId(0)
+	
+	self.curScore = score or GC.HallPlayer.GetScore()
+	print('玩家分数1', self.curScore)
+	self.config = config or {GameID = GC.HallClientCfg.GameID.PW}
+	GC.GameScore = self.curScore
+
+	self:InitEvent();
+	self:InitData();
+	self:InitUI();
+	self:InitArena();
+end
+
+function PW_SelectArenaView:InitData()
+	self.isMoveSet = false
+	self.arenaConfig = {}
+	self.arenaMoveLimit = 0
+	self.arenaId = nil
+	--仅限于打点使用
+	self.enterType = GC.DataReport.EnterGame_Type.Spine_Enter
+	self.ticketNum = GC.HallPlayer.GetTicket() or 0;
+end
+
+function PW_SelectArenaView:InitUI()
+	self.mGOBG = GetTransform(self.transform, "mGOBG")
+	self.mGOTree = GetTransform(self.transform, "mGOTree")
+	self.mGOArena = GetTransform(self.transform, "mGOArena")
+	self.mGOEffect = GetTransform(self.transform, "mGOEffect")
+	self.mGOJianTou = GetTransform(self.transform, "mGOJianTou")
+
+	local mGOHead = GetTransform(self.transform, "Bottom/mGOHead")
+	GetTransform(self.transform, "Top/TextFrame/mTextTip"):SetText(GC.Config.Text.SelectArenaTip);
+	GetTransform(self.transform, "Top/TextFrame/mTextVersion"):SetText(GC.Config.Text.GameVersion .. ":" .. Version);
+
+	-- 会员标志
+	local mTextName = GetTransform(mGOHead, "mTextName")
+	mTextName:SetText(GC.HallUtils.Utf8NameSub(GC.HallPlayer.GetNickName() or "TempUser", 1, 8));
+
+	local vipTag = GetTransform(mGOHead, "mImgVipTag", true)
+	if vipTag and GC.HallPlayer.HasBuff(2) then
+		vipTag:SetActive(true)
+	end
+
+	GC.HallUtils.SetHeadSprite(GetTransform(mGOHead, "Mask/Icon"), false)
+
+	-- 勋章
+	local medalIndex = GC.Config.CheckMedalIndex(GC.HallPlayer.GetVipLevel());
+	local mImgMedal = GetTransform(mGOHead, "mImgMedal")
+	mImgMedal:SetSprite(GC.Config.MedalConfig[medalIndex].image);
+
+	self.connectLayer = GetTransform(self.transform, "Connecting");
+	GetTransform(self.connectLayer, "Content/Text"):SetText(GC.Config.Text.EnterRoomText);
+
+	self.mTextScore = GetTransform(self.transform, "Bottom/Score/mTextScore"):GetComponent("NumberRoller");
+	self.mTextTicket = GetTransform(self.transform, "Bottom/Ticket/mTextTicket"):GetComponent("NumberRoller");
+
+	local mBtnSet = GetTransform(self.transform, "Top/mBtnSet")
+	self:AddClick(mBtnSet, function()
+		GC.ViewMgr.OpenMsgbox("PW_Set");
+	end)
+
+	local mBtnBack = GetTransform(self.transform, "Top/mBtnBack")
+	self:AddClick(mBtnBack, function()
+		GC.Notification.GamePost("BackToHall");
+	end)
+
+	local mBtnScore = GetTransform(self.transform, "Bottom/Score/mBtnScore")
+	self:AddClick(mBtnScore, function()
+		GC.ViewAdapter.OpenShoppingView(GC.HallClientCfg.ShopType.Gold, true)
+	end)
+
+	local mBtnTicket = GetTransform(self.transform, "Bottom/Ticket/mBtnTicket")
+	self:AddClick(mBtnTicket, function()
+		GC.ViewAdapter.OpenShoppingView(GC.HallClientCfg.ShopType.Ticket, true)
+	end)
+
+	self.mBtnFastStart = GetTransform(self.transform, "Bottom/mBtnFastStart")
+	self:AddClick(self.mBtnFastStart, function()
+		self:Click_FastStart();
+	end)
+end
+
+function PW_SelectArenaView:InitArena()
+	SoundMgr:PlayBackMusic(GC.SoundConfig.BG);
+	self.connectLayer:SetActive(false);
+	self.mTextScore.text = self.curScore;
+	print('玩家分数2', self.curScore)
+	self.mTextTicket.text = self.ticketNum;
+
+	self:PlayPlaneEffect();
+	self:StartTimer(function()
+		self:PlayPlaneEffect();
+	end, 12);
+
+	GC.HallRequest.ServerListByID(GC.HallClientCfg.GameID.PW)
+end
+
+function PW_SelectArenaView:InitEvent()
+	GC.Notification.GameRegister(self, "Game_SocketConnetSuccess",  function()
+		GC.Request.LoginGame();
+    end);
+
+	-- 房间消息
+	GC.Notification.GameRegister(self, "Room_Message", function(_, resp)
+		if resp then
+			if resp.dwMessageID == 4001 and resp.wMessageType == 20483 then
+				-- 通知客户端断开网络
+				GC.ViewMgr.CloseWaitTip()
+				GC.Request.UserExit()
+				GC.HallViewMgr.ShowTip(resp.szContent)
+				GC.NetworkManager.ForceCloseSocket()
+			end
+		end
+	end);
+
+	GC.Notification.GameRegister(self, "LoginGameFinish",  function()
+		GC.Request.SendHallPingReq()
+
+		-- 进入房间成功
+		if GC.NetworkManager.IsConnect() then
+			GC.Request.QuickSitDown(0)
+
+			if self.arenaId == 5 then
+				GC.Data.BgIndex = 1;
+			else
+				GC.Data.BgIndex = 0;
+			end
+		else
+			GC.HallViewMgr.ShowTip("网络连接已断开")
+		end
+    end);
+
+	--落座失败
+    GC.Notification.GameRegister(self, "SitFailed", function(_, data)
+        print("---------------SitFailed--------------");
+		GC.HallViewMgr.ShowTip("进入房间失败,稍后再尝试进入");
+		GC.NetworkManager.ForceCloseSocket();
+    end);
+
+	--落座成功
+    GC.Notification.GameRegister(self, "SitSuccess", function(_, data)
+        print("------------落座成功--------------");
+		-- 进入房间成功
+		if GC.NetworkManager.IsConnect() then
+			GC.ViewMgr.Replace("PW_LoadingView");
+		else
+			GC.HallViewMgr.ShowTip("网络连接已断开")
+		end
+    end);
+
+	-- 断线重连重连
+	GC.Notification.GameRegister(self, "Game_Disconnect", function()
+		GC.ViewMgr.ShowWaitTip("正在重连……")
+	end);
+
+	-- 断线重连成功
+	GC.Notification.GameRegister(self, "Game_SocketReConnetSuccess", function()
+		GC.ViewMgr.CloseWaitTip()
+
+		GC.Request.LoginGame()
+	end);
+
+	-- 断线重连失败
+	GC.Notification.GameRegister(self, "Game_ReLoginDisconnectToLogin", function()
+		GC.ViewMgr.CloseWaitTip()
+
+		local tipBox = GC.ViewMgr.OpenMsgbox("PW_Common", "游戏已断开连接, 返回登录界面!", function()
+            GC.Notification.GamePost("BackToHall");
+        end);
+		tipBox:HideBtnBack()
+	end);
+
+	--刷新金币
+	GC.HallNotificationCenter:Register(self, self.OnRefreshMoney, GC.HallNotifications.OnRefreshMoney)
+	GC.HallNotificationCenter:Register(self, self.OnServerList, GC.HallNotifications.OnServerList)
+end
+
+function PW_SelectArenaView:UnregisterEvent()
+	GC.Notification.UnregisterAll(self);
+	GC.HallNotificationCenter:UnregisterAll(self)
+end
+
+--- 刷新玩家基础数据
+function PW_SelectArenaView:OnRefreshMoney()
+	self.curScore = GC.HallPlayer.GetScore() or 0;
+	self.ticketNum =  GC.HallPlayer.GetTicket() or 0;
+	self.mTextScore.text = self.curScore;
+	self.mTextTicket.text = self.ticketNum;
+
+	print('玩家分数3', self.curScore)
+end
+
+--- 初始化场次
+function PW_SelectArenaView:OnServerList()
+	self.arenaConfig = {}
+
+	local data = GC.HallMoreGameMgr.GetServerList(self.config.GameID) or GC.HallGameConfig.Server[self.config.GameID]
+	for _, v in pairs(data) do
+		table.insert(self.arenaConfig, v)
+	end
+
+	table.sort(self.arenaConfig , function(a, b) 
+		return a.ServerID < b.ServerID
+	end)
+
+	local openServer = 0           -- 已开启的服务器场次
+	for i = 1, #self.arenaConfig, 1 do 
+		local node = GetTransform(self.mGOArena, i)
+
+		if self.arenaConfig[i] and self.arenaConfig[i].State ~= 0 then 
+			openServer = openServer + 1
+
+			local config = self.arenaConfig[i];
+			node:SetActive(true)
+
+			local _textMul = GetTransform(node, "_textMul")
+			_textMul:SetText(config.Mul);
+
+			local limit = GetTransform(node, "_limit")
+			limit.sizeDelta = Vector2(config.W, config.H);
+
+			local _textLimit = GetTransform(limit, "_textLimit")
+			local maxScore = config.MaxScore or 0
+			local minScore = config.MinScore or 0
+			if (0 == maxScore) then
+				_textLimit:GetComponent("NumberRoller").text = self.arenaConfig[i].MinScore
+			else
+				_textLimit:GetComponent("NumberRoller").text = GC.HallUtils.NumberFormat(minScore) .. " - " .. GC.HallUtils.NumberFormat(maxScore);
+			end
+
+			local _btnIsland = GetTransform(node, "_btnIsland")
+			self:AddClick(_btnIsland, function()
+				self:EnterArena(i, GC.DataReport.EnterGame_Type.Spine_Enter);
+			end)
+		else
+			node:SetActive(false)
+		end
+	end
+	self.mBtnFastStart:SetActive(openServer > 0)
+
+	local lockServer = GC.HallPlayer.GetLockSever()
+	if lockServer ~= 0 then
+		local data = GC.HallGameConfig.Server[GC.HallClientCfg.GameID.PW][lockServer]
+		if data then
+			self:EnterArena(data.Index, GC.DataReport.EnterGame_Type.NetBreak_Enter);
+		end
+
+		-- 如果重连的时候发现服务器不存在了, 要重置被锁服务器ID
+		GC.HallPlayer.RestLockServer()
+	else
+		if self.isMoveSet then return end
+		self.isMoveSet = true
+		local parentWidth = self.transform:GetComponent("RectTransform").rect.width;
+		local arenaTranWidth = GetTransform(self.mGOArena, "_ImgArena"):GetComponent("RectTransform").rect.width;
+		self.arenaMoveLimit = arenaTranWidth - parentWidth;
+		if self.arenaMoveLimit > 0 then
+			self.arenaPosX = self.mGOArena.localPosition.x;
+			self.BgPosX = self.mGOBG.localPosition.x;
+			self.treeEffPosX = self.mGOTree.localPosition.x;
+			self.treeEffPosY = self.mGOTree.localPosition.y;
+			self.arenaEffectPosX = self.mGOEffect.localPosition.x;
+			self.jiantouEffectPosX = self.mGOJianTou.localPosition.x;
+			self:AddDragEvent();
+			if openServer >= 5 then
+				if self.curScore >= self.arenaConfig[#self.arenaConfig].MinScore then
+					self.stratDragPos = self.mGOArena.position;
+					local vector3 = Vector3(self.stratDragPos.x - self.arenaMoveLimit,self.stratDragPos.y,self.stratDragPos.z);
+					self:MoveLimit(vector3)
+				end
+			end
+		end
+	end
+end
+
+function PW_SelectArenaView:PlayPlaneEffect()
+	SoundMgr:PlaySound(GC.SoundConfig.PlaneFly);
+	self.planeEffect = self.planeEffect or self:FindChild("PlaneEffect");
+	self.planeEffect:SetActive(true);
+	self:RunAction(self.planeEffect,{"delay", 8.5, onEnd = function()
+		self.planeEffect:SetActive(false);
+	end});
+end
+
+function PW_SelectArenaView:AddDragEvent()
+	local touchTrigger = self.mGOArena:GetComponent("TouchTriggerUtility")
+	if touchTrigger then
+		touchTrigger.onBeginDrag = function(obj, eventData)
+			self.stratDragPos = eventData.position
+		end	
+
+		touchTrigger.onDrag = function(obj, eventData)
+			self:MoveLimit(eventData.position)
+		end	
+	end
+end
+
+function PW_SelectArenaView:MoveLimit(pos)
+	local posX = pos.x;
+	local moveX = posX - self.stratDragPos.x;
+
+	local aimx = self.mGOArena.localPosition.x + moveX;
+	if aimx > self.arenaPosX then
+		aimx = self.arenaPosX;
+	elseif aimx < self.arenaPosX-self.arenaMoveLimit then
+		aimx = self.arenaPosX-self.arenaMoveLimit;
+	end
+
+	local aimBgX = self.mGOBG.localPosition.x + moveX;
+	if aimBgX > self.BgPosX then
+		aimBgX = self.BgPosX;
+	elseif aimBgX < self.BgPosX - self.arenaMoveLimit then
+		aimBgX = self.BgPosX - self.arenaMoveLimit
+	end
+
+	local aimTreeX = self.mGOTree.localPosition.x + moveX;
+	if aimTreeX > self.treeEffPosX then
+		aimTreeX = self.treeEffPosX;
+	elseif aimTreeX < self.treeEffPosX - self.arenaMoveLimit then
+		aimTreeX = self.treeEffPosX - self.arenaMoveLimit
+	end
+
+	local arenaEffX = self.mGOEffect.localPosition.x + moveX;
+	if arenaEffX > self.arenaEffectPosX then
+		arenaEffX = self.arenaEffectPosX;
+	elseif arenaEffX < self.arenaEffectPosX - self.arenaMoveLimit then
+		arenaEffX = self.arenaEffectPosX - self.arenaMoveLimit
+	end
+
+	local jiantouEffX = self.mGOJianTou.localPosition.x + moveX;
+	if jiantouEffX > self.jiantouEffectPosX then
+		jiantouEffX = self.jiantouEffectPosX;
+	elseif jiantouEffX < self.jiantouEffectPosX - self.arenaMoveLimit then
+		jiantouEffX = self.jiantouEffectPosX - self.arenaMoveLimit
+	end
+
+	self:MoveArenaList(aimx, aimBgX, aimTreeX, arenaEffX, jiantouEffX);
+end
+
+function PW_SelectArenaView:MoveArenaList(aimX, aimBgX, aimTreeX, arenaEffX, jiantouEffX)
+	local baseX = self.mGOArena.localPosition.x;
+	local baseBgX = self.mGOBG.localPosition.x;
+	local baseTreeX = self.mGOTree.localPosition.x;
+	local baseArenaEffX = self.mGOEffect.localPosition.x;
+	local baseJianTouEffX = self.mGOJianTou.localPosition.x;
+    local offsetX = (aimX - baseX) * 0.5;
+
+	self:RunAction(self.mGOArena, {
+		{"to",0,100,0.5,function(value)
+			local t = value * 0.01;
+			local arenaX = aimX + offsetX * (1 - t);
+			self.mGOArena.localPosition = Vector3(baseX + (arenaX - baseX) * t,0,0);
+
+			local BGX = aimBgX + offsetX * (1 - t);
+			self.mGOBG.localPosition = Vector3(baseBgX + (BGX - baseBgX) * t,0,0);
+
+			local treeX = aimTreeX + offsetX * (1 - t);
+			self.mGOTree.localPosition = Vector3(baseTreeX + (treeX - baseTreeX) * t,self.treeEffPosY,0);
+			
+			local effectX = arenaEffX + offsetX * (1 - t);
+			self.mGOEffect.localPosition = Vector3(baseArenaEffX + (effectX - baseArenaEffX) * t,0,0);
+
+			local jiantouX = jiantouEffX + offsetX * (1 - t);
+			self.mGOJianTou.localPosition = Vector3(baseJianTouEffX + (effectX - baseJianTouEffX) * t,0,0);
+		end},
+	});
+end
+
+function PW_SelectArenaView:Click_FastStart()
+	local gotoShop = true
+
+	for i = #self.arenaConfig, 1, -1 do 
+		local limit = self.arenaConfig[i].MinScore;
+		if limit then
+			if self.curScore >= limit then 
+				gotoShop = false
+				self:EnterArena(i, GC.DataReport.EnterGame_Type.Fast_Enter);
+				break
+			end
+		end
+	end
+
+	if gotoShop then
+		GC.ViewMgr.OpenMsgbox("PW_Common", "金币不足", function()
+			GC.ViewAdapter.OpenShoppingView(GC.HallClientCfg.ShopType.Gold, true)
+		end);
+	end
+end
+
+function PW_SelectArenaView:CheckAreanIdLegal(level)
+	local limit = self.arenaConfig[level].MinScore;
+	if limit > self.curScore then 
+		GC.ViewMgr.OpenMsgbox("PW_Common", GC.Config.Text.CantEnterArena, function()
+			GC.ViewAdapter.OpenShoppingView(GC.HallClientCfg.ShopType.Gold, true)
+		end);
+		-- 打点
+		GC.DataReport.EnterGame(level, GC.DataReport.EnterGame_Err.Gold, self.enterType)
+		return false
+	end
+
+	if self.arenaConfig[level].State == 0 then
+		GC.HallViewMgr.ShowTip(GC.Config.Text.StopEnter);
+		-- 打点
+		GC.DataReport.EnterGame(level, GC.DataReport.EnterGame_Err.Server, self.enterType)
+		return false
+	end
+
+	return true
+end
+
+function PW_SelectArenaView:EnterArena(level, enterType)
+	self.enterType = enterType or GC.DataReport.EnterGame_Type.Spine_Enter
+	self.arenaId = level;
+	GC.FreeLotteryMgr.currentLevel = level
+	GC.Data.CurrentArenaId = level
+	GC.Data.CurrentServerId = self.arenaConfig[level].ServerID
+	if not self:CheckAreanIdLegal(level) then return end
+	
+	-- 打点
+	GC.DataReport.EnterGame(level, GC.DataReport.EnterGame_Err.Ok, self.enterType)
+	GC.ViewMgr.ShowWaitTip("服务器连接中", 30)
+	GC.NetworkManager.Start(self.arenaConfig[level].ServerAddr, self.arenaConfig[level].ServerPort, function ()
+		GC.ViewMgr.CloseWaitTip()
+		GC.HallRequest.ServerListByID(GC.HallClientCfg.GameID.PW)
+	end);
+end
+
+function PW_SelectArenaView:OnDestroy()
+	self:UnregisterEvent();
+end
+
+return PW_SelectArenaView;

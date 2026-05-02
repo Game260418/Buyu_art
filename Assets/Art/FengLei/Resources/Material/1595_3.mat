@@ -1,0 +1,134 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 1595_3
+  m_Shader: {fileID: 4800000, guid: 1dfdab9e62136a0498ef1adb54305d30, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _RIM_ON
+  m_InvalidKeywords:
+  - _ALPHATEST_ON
+  - _NORMALMAP
+  - _OCCLUSIONMAP
+  - _USESSS_ON
+  - _USEUNITYINDIRSPECULAR_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 1
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _DissolveTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _IndirCubeMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTex:
+        m_Texture: {fileID: 2800000, guid: 37a1ac6d6662e1b47a749270050a46fe, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MetalSmoothTex:
+        m_Texture: {fileID: 2800000, guid: b2b0a934a1505f142864b921c4e4b049, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _NormalTex:
+        m_Texture: {fileID: 2800000, guid: 7ab0ac3bceb530c4993dade4d497f1df, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _AOIntensity: 1
+      _AlphaClip: 1
+      _Blend: 0
+      _Brightness: 1
+      _BumpScale: 1
+      _CLIP_HIDE: 0
+      _COLORADJUST: 0
+      _Contrast: 1
+      _CosMin: 0.1
+      _Cull: 0
+      _Cutoff: 0.723
+      _DISSOLVE_ON: 0
+      _DirLightExposure: 0.7
+      _DissAmount: 0
+      _DissolveSpread: 0.11
+      _DstBlend: 0
+      _EMISSCOLOR_ON: 0
+      _EdgeIntensity: 10
+      _EdgeWidth: 0.5
+      _EmissionExposure: 0.8
+      _EnvExposure: 0.5
+      _EnvironmentReflections: 1
+      _GlossMapScale: 0
+      _Glossiness: 0
+      _GlossyReflections: 0
+      _IBLToneMapping: 0
+      _IndirIntensity: 0.764
+      _Metallic: 0.814
+      _Metalness: 0.768
+      _MetalnessAdd: 0.3
+      _OcclusionAdd: 0
+      _OcclusionStrength: 1
+      _PointLightExposure: 1.54
+      _PunctualLightSpecularExposure: 5
+      _QueueOffset: 50
+      _RIM_ON: 1
+      _ReceiveShadows: 1
+      _RimHardness: 7
+      _RimRange: 0.65
+      _RotateAngle: 300
+      _Roughness: 1
+      _RoughnessAdd: 0.2
+      _SHExposure: 0.5
+      _Saturation1: 1
+      _ShadowDarkness: 0
+      _SkinSSSTransmission: 0.8
+      _SkinSSSfresnelMask: 0.5
+      _Smoothness: 0.507
+      _SmoothnessTextureChannel: 0
+      _SpecularHighlights: 1
+      _SpecularMetal: 1
+      _SpecularNonMetal: 0.5
+      _SrcBlend: 1
+      _Surface: 0
+      _SurfaceAlpha: 0.5
+      _SurfaceBlend: 0.5
+      _SurfaceSpeed: 0.5
+      _UseIndirSpecular: 0
+      _UseSSS: 1
+      _UseUnityIndirSpecular: 1
+      _WorkflowMode: 1
+      _ZWrite: 1
+      _envBDRFFactor: 0
+    m_Colors:
+      _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+      _Color: {r: 1, g: 1, b: 1, a: 1}
+      _DarkCornerColor: {r: 0, g: 0, b: 0, a: 0}
+      _DirLightColor: {r: 1, g: 1, b: 1, a: 0}
+      _EdgeColor: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 0}
+      _EmissionCol: {r: 0, g: 0.9098039, b: 2.0392158, a: 1}
+      _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+      _IndirColor: {r: 1, g: 1, b: 1, a: 1}
+      _OverlayColor: {r: 0, g: 0, b: 0, a: 0}
+      _RimColor: {r: 0, g: 2.2106447, b: 3.1406906, a: 0}
+      _RimViewDirOffsetXYZ: {r: 0.04, g: -0.29, b: 0, a: 0}
+      _ShadowCol: {r: 0, g: 0, b: 0, a: 0}
+      _SkinSSSScatterColor: {r: 0.8490566, g: 0.26100823, b: 0.19624422, a: 0.72156864}
+      _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+      _SpecularColor: {r: 1, g: 0.8251723, b: 0.5990566, a: 0}
+      _TintColor: {r: 0.990566, g: 0.990566, b: 0.990566, a: 1}
+  m_BuildTextureStacks: []

@@ -1,0 +1,118 @@
+local GC = require("PW_GC")
+local Box = GC.BoxBase.Extend("PW_ExitTip")
+
+function Box:OnCreate(callBack)
+	self.super.OnCreate(self);
+	self:EnterAction();
+	self.box = GC.Extend.LoadPrefab("PW_ExitTip",self.content);
+	self:AddClick(self.box:FindChild("BtnBack"),function()
+		self:ExitAction();
+	end);
+
+	self.box:FindChild("Text"):SetText(GC.Config.Text.ChangeGame);
+
+	local btnContinues = self.box:FindChild("BtnContinues");
+	btnContinues:FindChild("Text"):SetText(GC.Config.Text.ContinuesText);
+	self:AddClick(btnContinues,function()
+		self:ExitAction();
+	end);
+
+	local btnBack = self.box:FindChild("BtnExit");
+	btnBack:FindChild("Text"):SetText(GC.Config.Text.ExitText);
+	self:AddClick(btnBack,function()
+		if callBack then 
+			callBack();
+			callBack = nil;
+		end
+		self:ExitAction();
+	end);
+
+	self:Init();
+
+	self:RegisterEvent();
+end
+function Box:Init()
+	self.config = GC.Config.SwitchGameConfig;
+	self.itemList = {};
+	local index = 1;
+	for i,v in pairs(self.config) do
+		local item = self.box:FindChild("ItemList/"..index);
+		item:GetComponent("Image").sprite = GC.Extend.LoadSprite("ExitTip",v.image);
+		item:FindChild("Text"):SetText(v.name);
+		item:FindChild("DownLoad"):SetActive(false);
+		self:AddClick(item,function()
+			self:EnterOtherGame(i,v);
+		end);
+		self.itemList[i] = item;
+		index = index + 1;
+	end
+end
+
+function Box:RegisterEvent()
+	--监听大厅
+   GC.HallNotificationCenter:register(self,self.Downloading,GC.HallNotifications.OnResDownloading);
+
+   GC.HallNotificationCenter:register(self,self.DownloadResult,GC.HallNotifications.OnResDownloadResult);
+end
+
+function Box:ChangeToBuYuArenaId(arenaId)
+	if arenaId <= 4 then
+		return arenaId + 310;
+	else
+		return arenaId + 312;
+	end
+end
+
+function Box:EnterOtherGame(gameId,config)
+	local curArena = GC.Data.CurrentArenaId;
+
+	if config.matchArena then
+		if config.matchArena[curArena].limit > GC.Data.ClientScore then
+			GC.HallShowTip(GC.Config.Text.TipNotEnoughScore);
+			return
+		end
+	end
+
+	GC.Hall2Game.CheckGameAndEnter(gameId,function(enterFunc,enterData)
+		enterData.autoEnter = true;
+		enterData.arenaId = curArena;
+
+		self:ExitAction();
+
+		GC.Notification.GamePost("EnterOtherGame",{
+			enterText = GC.Config.Text.EnterText..config.name,
+			enterData = enterData,
+			enterFunc = enterFunc,
+		})
+	end);	
+end
+
+function Box:Downloading(gameId,progress)
+	local gameId = tonumber(gameId);
+	if not self.itemList[gameId] then return end
+	local downLoad = self.itemList[gameId]:FindChild("DownLoad");
+	downLoad:SetActive(true);
+
+	downLoad:FindChild("Progress"):GetComponent("Image").fillAmount = progress;
+	downLoad:FindChild("Percent"):SetText(GC.GetPreciseDecimal(progress * 100,1) .. "%");
+end
+
+function Box:DownloadResult(gameId)
+	local gameId = tonumber(gameId);
+	if not self.itemList[gameId] then return end
+
+	GC.HallShowTip(self.config[gameId].name..GC.Config.Text.DownloadFinish);
+	self.itemList[gameId]:FindChild("DownLoad"):SetActive(false);
+end
+
+function Box:UnregisterEvent()
+	GC.Notification.UnregisterAll(self);
+	GC.HallNotificationCenter:unregisterAll(self);
+end
+
+function Box:OnDestroy()
+	self:UnregisterEvent();
+end
+
+
+return Box;

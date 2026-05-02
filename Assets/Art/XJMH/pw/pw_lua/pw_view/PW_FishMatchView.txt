@@ -1,0 +1,716 @@
+local GC = require("PW_GC")
+local View = GC.ViewBase.Extend("PW_FishMatchView")
+
+--- Global to local variables ---
+local tblInsert = table.insert;
+local tblConcat = table.concat;
+local mathFloor = math.floor;
+local strFormat = string.format;
+
+local FishMatchConfig = GC.FishMatchConfig
+local Debug = GC.isDebug;
+------------------------------------
+local beginPoint = 150;
+local moveDistance = 250;
+local isShowBar = false;
+local tipsIndex = 1;
+
+local luckyPoint0 = 0.07;--跳过圆点
+local luckyPoint1 = 0.17;
+local luckyPoint2 = 0.48;
+local luckyPoint3 = 0.93;
+
+local refreshTime;
+local totalUserConcatTable; --"总人数：xxx" 拼接用表
+
+function View:OnCreate()
+    refreshTime = FishMatchConfig.FishMatchRefreshTime;
+    totalUserConcatTable = {
+        [1] = FishMatchConfig.totalUser,
+        [2] = "",
+    }
+
+    self.myRank = 0;
+
+    self.showIdx = 0;
+
+    self.isShowMatchResult = false;--结算界面重复弹出限制
+
+    self.awardList = {};
+
+    self.isGetLuckyList = false;
+
+    self.LuckyDataList = {};
+
+    self.RotationTipTime = 3
+
+    self:Init();
+    
+    self:RegisterEvent();
+end
+
+function View:AdaptScreen()
+    if Screen.width / Screen.height > 2 then
+		self.transform.offsetMin = Vector2(45,0)
+    else
+        self.transform.offsetMin = Vector2(0,0)
+    end
+end
+
+function View:Init()
+    self.countDown = self:FindChild("CountDown");
+    self.rankList = self:FindChild("RankList");
+
+    self:CoutnDownInit();
+    self:RankListInit();
+
+    self.countDown:SetActive(false);
+    self.rankList:SetActive(false);
+end
+
+function View:CoutnDownInit()
+    local smallCountDown = self.countDown:FindChild("small");
+    local bigCountDown = self.countDown:FindChild("big");
+    
+    self.LSSTran = bigCountDown:FindChild("BG/LSS");
+    self.LSSPool = self.LSSTran:FindChild("pool");
+
+    self.JFSTran = bigCountDown:FindChild("BG/JFS");
+    self.JFSPool = self.JFSTran:FindChild("pool");
+
+    self:AddClick(smallCountDown:FindChild("HelpBtn"),function()
+        self:OnTipsBtnClick();
+    end)
+    self:AddClick(bigCountDown:FindChild("BG/HelpBtn"),function()
+        self:OnTipsBtnClick();
+    end)
+
+    self:AddClick(smallCountDown:FindChild("btn"),function()
+        smallCountDown:SetActive(false);
+        bigCountDown:SetActive(true);
+    end)
+    self:AddClick(bigCountDown:FindChild("BG/btn"),function()
+        smallCountDown:SetActive(true);
+        bigCountDown:SetActive(false);
+    end)
+    
+    smallCountDown:FindChild("name"):GetComponent("Text").text = FishMatchConfig.waitingTitle;
+    bigCountDown:FindChild("BG/Title"):GetComponent("Text").text = FishMatchConfig.waitingTitle;
+
+    self.smallCountDownObj = smallCountDown:FindChild("Time");
+    self.bigCountDownObj = bigCountDown:FindChild("BG/Time");
+    self.smallCountDownTime = self.smallCountDownObj:FindChild("time"):GetComponent("Text");
+    self.bigCountDownTime = self.bigCountDownObj:FindChild("time"):GetComponent("Text");
+end
+
+function View:RankListInit()
+    self.rankListCount = self.rankList:FindChild("List");
+    self.rankRate = self.rankList:FindChild("RankRate");
+
+    self.timeTipsText1 = self.rankListCount:FindChild("timeTips/Text1");
+    self.timeTipsText2 = self.rankListCount:FindChild("timeTips/Text2");
+    
+    self.rankRateSelfSite = self.rankRate:FindChild("SelfSite");
+    self.rankRateCountTime = self.rankRate:FindChild("Time/time"):GetComponent("Text");
+
+    self.LSSBG = self.rankListCount:FindChild("bg1");
+    self.JFSBG = self.rankListCount:FindChild("bg2");
+    self.rankLSS = self.rankListCount:FindChild("Jackpot/LSS");
+    self.rankJFS = self.rankListCount:FindChild("Jackpot/JFS");
+    
+    self.awardListTran = self.rankListCount:FindChild("Award");
+    self.selfRank = self.rankListCount:FindChild("SelfRank");
+    self.rankListCountTime = self.rankListCount:FindChild("Time/time"):GetComponent("Text");
+    self.rankListTran = self.rankListCount:FindChild("Rank");
+    self.rankPeo = {};
+    for i=1,3 do
+        local item = self.rankListTran:FindChild(i);
+        local tb = {}
+        tb.transform = item
+        tb.headIcon = item:FindChild('head/bg/Image')
+        tb.nameText = item:FindChild('name'):GetComponent("Text")
+        item:FindChild("score"):GetComponent("Text").text = FishMatchConfig.rankPeoScore
+        tb.scoreNum = item:FindChild("score/num"):GetComponent("NumberRoller")
+        tb.goods1 = item:FindChild("goods/1")
+        tb.goodsNum1 = item:FindChild("goods/1/num"):GetComponent('Text')
+        tb.goods2 = item:FindChild("goods/2")
+        tb.goodsNum2 = item:FindChild("goods/2/num"):GetComponent('Text')
+        tb.giftIcon = item:FindChild('head/gift'):GetComponent('Image')
+        self.rankPeo[i] = tb;
+    end
+
+    --幸运奖
+    self.luckyRate = self.selfRank:FindChild("myLSS/lucky/rate"):GetComponent("Image");
+    self.luckySectionNums = {};
+    self.luckySectionPoints = {};
+    self.luckyIcons = {};
+    for i=1,3 do
+        local luckyNum = self.selfRank:FindChild("myLSS/lucky/section/num"..i):GetComponent("Text");
+        local luckyPoint = self.selfRank:FindChild("myLSS/lucky/section/point"..i);
+        local luckyIcon = self.selfRank:FindChild("myLSS/lucky/section/point"..i.."/Image");
+        self.luckySectionNums[i] = luckyNum;
+        self.luckySectionPoints[i] = luckyPoint;
+        self.luckyIcons[i] = luckyIcon;
+    end
+
+    self:AddClick(self.awardListTran:FindChild("mask"),function()
+        if self.awardListTran.activeSelf then
+            self.awardListTran:SetActive(false);
+        end
+    end)
+    self:AddClick(self.rankListCount:FindChild("Back"),function()
+        self:OnSwitchToBarClick();
+    end)
+    self:AddClick(self.rankRate:FindChild("Time/btn"),function()
+        self:OnSwitchToRankClick();
+    end)
+    self:AddClick(self.rankRate:FindChild("Time/HelpBtn"),function()
+        self:OnTipsBtnClick();
+    end)
+    self:AddClick(self.rankListCount:FindChild("Jackpot"),function()
+        self:OnAwardClick();
+    end)
+    self:AddClick(self.rankListCount:FindChild("Time/tipsBtn"),function()
+        self:OnTipsBtnClick();
+    end)
+end
+
+function View:RegisterEvent()
+    GC.Notification.GameRegister(self,"SCHBonusPool",function(_,data)
+        if(Debug) then
+            GC.HallUtils.LogWarn(data,'SCHBonusPool:')
+        end
+        self:HandleMatchInfo(data);
+    end);
+    GC.Notification.GameRegister(self,"SCHRealRank",function(_,data)
+        if(Debug) then
+            GC.HallUtils.LogWarn(data,'SCHRealRank:')
+        end
+        self:HandleMatchRank(data);
+    end);
+    GC.Notification.GameRegister(self,"SCHRankBar",function(_,data)
+        if(Debug) then
+            GC.HallUtils.LogWarn(data,'SCHRankBar:')
+        end
+        self:HandleMatchRankBar(data);
+    end);
+    GC.Notification.GameRegister(self,"SCHReward",function(_,data)
+        if(Debug) then
+            GC.HallUtils.LogWarn(data,'SCHReward:')
+        end
+        self:HandleMatchRankAward(data);
+    end);
+
+    GC.Notification.GameRegister(self,"SCHLuckyInfo",function(_,data)
+        if(Debug) then
+            GC.HallUtils.LogWarn(data,'SCHLuckyInfo:')
+        end
+        self:HandleLuckyInfo(data);
+    end);
+end
+
+--比赛信息
+function View:HandleMatchInfo(res)
+    local matchId = GC.GameMgr.GetMatchId();
+    local isVip = matchId % 2==0;
+    local isIntegral = matchId > 1010;--是否是积分赛
+    local matchStatus = GC.GameMgr.GetMatchStatus();
+    
+    --比赛开始
+    if matchStatus == 2 or matchStatus == 6 then
+        self.rankLSS:SetActive(not isIntegral);
+        self.rankJFS:SetActive(isIntegral);
+        self.LSSBG:SetActive(not isIntegral);
+        self.JFSBG:SetActive(isIntegral);
+
+        if isIntegral then
+            if res.pool and #res.pool > 0 then
+                local matchPool_D = self.rankJFS:FindChild("match1");
+                local matchPool_G = self.rankJFS:FindChild("match2");
+                matchPool_D.localPosition = matchId%2==1 and Vector3(0,24,0) or Vector3(0,-26,0);
+                matchPool_G.localPosition = matchId%2==0 and Vector3(0,24,0) or Vector3(0,-26,0);
+                totalUserConcatTable[2] = res.pool[1].count + res.pool[2].count;
+                self.rankJFS:FindChild("totalNum"):GetComponent("Text").text = tblConcat(totalUserConcatTable);
+
+                for i,v in ipairs(res.pool) do
+                    if v.matchId % 2 == 1 then--低级赛
+                        matchPool_D:FindChild("name"):GetComponent("Text").text = v.name;
+                        matchPool_D:FindChild("num"):GetComponent("NumberRoller"):RollTo(v.value,refreshTime);
+                    else
+                        matchPool_G:FindChild("name"):GetComponent("Text").text = v.name;
+                        matchPool_G:FindChild("num"):GetComponent("NumberRoller"):RollTo(v.value,refreshTime);
+                    end
+                end
+            end
+        else
+            self.rankLSS:FindChild("num"):GetComponent("NumberRoller"):RollTo(res.pool[1].value,refreshTime);
+            self.rankLSS:FindChild("Text").text = res.pool[1].name;
+            totalUserConcatTable[2] = res.pool[1].count;
+            self.rankLSS:FindChild("totalNum"):GetComponent("Text").text = tblConcat(totalUserConcatTable);
+        end
+        return;
+    end
+
+    --等待比赛
+    self.countDown:SetActive(true);
+    self.rankList:SetActive(false);
+    
+    self.countDown:FindChild("small/bg1"):SetActive(not isIntegral);
+    self.countDown:FindChild("small/bg2"):SetActive(isIntegral);
+    self.smallCountDownObj:FindChild("nz1"):SetActive(not isIntegral);
+    self.smallCountDownObj:FindChild("nz2"):SetActive(isIntegral);
+    
+    self.LSSTran:SetActive(not isIntegral);
+    self.JFSTran:SetActive(isIntegral);
+
+    self.bigCountDownObj:FindChild("nz1"):SetActive(not isIntegral);
+    self.bigCountDownObj:FindChild("nz2"):SetActive(isIntegral);
+
+    if isIntegral then
+        for i,v in ipairs(res.pool) do
+            local Idx =  v.matchId % 2 == 0 and 2 or 1;
+            self.JFSPool:FindChild("inside/name"..Idx):GetComponent("Text").text = v.name;
+            self.JFSPool:FindChild("inside/num"..Idx):GetComponent("NumberRoller"):RollTo(v.value,refreshTime);
+            
+        end
+    else
+        self.LSSPool:FindChild("name"):GetComponent("Text").text = res.pool[1].name;
+        self.LSSPool:FindChild("num"):GetComponent("NumberRoller"):RollTo(res.pool[1].value,refreshTime);
+    end
+    --self:StartWaitingCountdown(isIntegral);
+end
+
+--排行榜信息
+function View:HandleMatchRank(res)
+    local matchId = GC.GameMgr.GetMatchId();
+    local isIntegral = matchId > 1010;--是否是积分赛
+
+    self.rankListTran.localPosition = isIntegral and Vector3(-8,-30,0) or Vector3(-8,14,0);
+
+    self.countDown:SetActive(false);
+    self.rankList:SetActive(true);
+
+    for i,v in ipairs(self.rankPeo) do
+        if i<=#res.real_rank then
+            v.transform:SetActive(true);
+        else
+            v.transform:SetActive(false);
+        end
+        v.goods1:SetActive(false);
+        v.goods2:SetActive(false);
+    end
+
+    for i,v in ipairs(res.real_rank) do
+        local RankItem = self.rankPeo[i]
+        if v.icon then
+            GC.Extend.SetUrlImage(v.icon,RankItem.headIcon,'FishMatchView')
+        end
+        RankItem.nameText.text = v.name;
+        RankItem.scoreNum:RollTo(v.score,refreshTime);
+        if v.goods then
+            for m,n in ipairs(v.goods) do
+                if n.key == FishMatchConfig.PhoneSecuritiesId then
+                    local goods = RankItem.goods2
+                    FishMatchConfig.RefreshAwardImage(goods:GetComponent("Image"),goods,n.value)
+                    RankItem.goodsNum2.text = "";
+                elseif FishMatchConfig.CheckIsTorpedo(n.key) then
+                    local goods = RankItem.goods1
+                    FishMatchConfig.RefreshAwardImage(goods:GetComponent("Image"),goods,n.key)
+                    RankItem.goodsNum1.text = 'x'..n.value
+                end
+            end
+        end
+
+        local giftConfig = FishMatchConfig.MatchGiftIds[v.bigGiftId]
+        RankItem.giftIcon.transform:SetActive(giftConfig ~= nil)
+        if(giftConfig ~= nil) then
+            RankItem.giftIcon.sprite = GC.Extend.LoadSprite(giftConfig.bundleName,giftConfig.imageName)
+        end
+    end
+    
+    local selfTran = isIntegral and self.selfRank:FindChild("myJFS") or self.selfRank:FindChild("myLSS");
+    self.selfRank:FindChild("myJFS"):SetActive(isIntegral);
+    self.selfRank:FindChild("myLSS"):SetActive(not isIntegral);
+    if res.onself_rank then
+        GC.Extend.SetUrlImage(res.onself_rank.icon,selfTran:FindChild("head/bg/Image"),'FishMatchView')
+        local giftIcon = selfTran:FindChild("head/gift")
+        local giftConfig = FishMatchConfig.MatchGiftIds[res.onself_rank.bigGiftId]
+        giftIcon:SetActive(giftConfig ~= nil)
+        if(giftConfig ~= nil) then
+            giftIcon:GetComponent('Image').sprite = GC.Extend.LoadSprite(giftConfig.bundleName,giftConfig.imageName)
+        end
+
+        self.myRank = res.onself_rank.idx;
+        selfTran:FindChild("head/rank/num"):GetComponent("Text").text = res.onself_rank.idx;
+        selfTran:FindChild("name"):GetComponent("Text").text = res.onself_rank.name;
+        selfTran:FindChild("score"):GetComponent("Text").text = FishMatchConfig.rankPeoScore
+        if res.onself_rank.score then
+            selfTran:FindChild("score/num"):GetComponent("NumberRoller"):RollTo(res.onself_rank.score,refreshTime);
+        else
+            selfTran:FindChild("score/num"):GetComponent("Text").text = 0;
+        end
+    end
+    if not isIntegral and #self.LuckyDataList > 0 then
+        local luckyIdx = 0;
+        local fillCount = 0;
+        local selfScore = res.onself_rank.score
+        for i,v in ipairs(self.luckySectionPoints) do
+            if self.LuckyDataList[i].leftNum<=selfScore then
+                luckyIdx = i;
+                v:SetActive(true)
+            else
+                v:SetActive(false)
+            end
+        end
+        if self.showIdx ~= luckyIdx then
+            self.showIdx = luckyIdx;
+            for i,v in ipairs(self.luckyIcons) do
+                v.transform.localPosition = Vector3(0,16,0);
+                v:SetActive(i == self.showIdx);
+                if self.showIdx > 0 and self.showIdx < 3 then
+                    local posX = i == 2 and 78 or 52
+                    GC.Extend.RunAction(v.transform, 
+                    {"localMoveTo", posX,16,1, onEnd = function()
+                        
+                    end});
+                end
+            end
+        end
+        if self.showIdx >= 3 then
+            fillCount = luckyPoint3;
+        elseif self.showIdx == 2 then
+            local sectionNum = self.LuckyDataList[3].leftNum - self.LuckyDataList[2].leftNum;
+            local num = selfScore - self.LuckyDataList[2].leftNum;
+            fillCount = luckyPoint0 + luckyPoint2 + num/sectionNum*(luckyPoint3-luckyPoint2-luckyPoint0)
+        elseif self.showIdx == 1 then
+            local sectionNum = self.LuckyDataList[2].leftNum - self.LuckyDataList[1].leftNum;
+            local num = selfScore - self.LuckyDataList[1].leftNum;
+            fillCount = luckyPoint0 + luckyPoint1 + num/sectionNum*(luckyPoint2-luckyPoint1-luckyPoint0)
+        else
+            local sectionNum = self.LuckyDataList[1].leftNum;
+            local num = selfScore;
+            fillCount = num/sectionNum*luckyPoint1
+        end
+        self.luckyRate.fillAmount = fillCount;
+    end
+
+    if res.score_addition>0 then
+        selfTran:FindChild("reward/reward"):GetComponent("Text").text = res.score_addition.."%";
+        selfTran:FindChild("reward"):SetActive(true);
+    else
+        selfTran:FindChild("reward"):SetActive(false);
+    end
+    GC.GameMgr.SetMatchRewardNum(res.reward_addition);
+    
+    --self:StartPlayingCountdown(isIntegral);
+end
+
+function View:HandleMatchRankAward(res)
+    local matchId = GC.GameMgr.GetMatchId();
+    local isIntegral = matchId > 1010;--是否是积分赛
+
+    self.awardListTran:FindChild("bgN"):SetActive(not isIntegral);
+    self.awardListTran:FindChild("bgV"):SetActive(isIntegral);
+
+    self.awardContent = self.awardListTran:FindChild("Scroll View/Viewport/Content");
+    local obj = self.awardContent:FindChild("awardItem");
+    local sNum = #self.awardList;
+    local rNum = #res.rewards;
+
+    if sNum < rNum then
+        for i=sNum,rNum do
+            local item = GC.Extend.CloneNewPrefab(obj,self.awardContent);
+            item.localScale = Vector3(1,1,1);
+            item:SetActive(false);
+            tblInsert(self.awardList,item);
+        end
+    end
+    
+    for i,v in ipairs(self.awardList) do
+        if i<=rNum then
+            local re = res.rewards[i];
+            local rankInterval = re.idxl == re.idxr and re.idxl or (re.idxl.."-"..re.idxr);
+            if re.idxl<=3 then
+                v:FindChild("rankhg"):SetActive(true);
+                for k=1,3 do
+                    if re.idxl == k then
+                        v:FindChild("rankhg/rank_hg_"..k):SetActive(true);
+                    else
+                        v:FindChild("rankhg/rank_hg_"..k):SetActive(false);
+                    end
+                end
+            else
+                v:FindChild("rankhg"):SetActive(false);
+                v:FindChild("rank"):GetComponent("Text").text = rankInterval;
+            end
+            local rewardGoods1 = v:FindChild("goods/1")
+            local rewardNum1 = v:FindChild('goods/1/text'):GetComponent('Text')
+            local rewardGoods2 = v:FindChild("goods/2")
+            local rewardNum2 = v:FindChild('goods/2/text'):GetComponent('Text')
+            rewardGoods1:SetActive(false);
+            rewardGoods2:SetActive(false);
+            if re.goods then
+                for m,n in ipairs(re.goods) do
+                    if n.key == FishMatchConfig.CoinId then
+                        v:FindChild("rank/coinNum"):GetComponent("Text").text = GC.Extend.GoldNumberFormat(n.value, 3);
+                    elseif FishMatchConfig.CheckIsTorpedo(n.key) then
+                        --实物奖励
+                        FishMatchConfig.RefreshAwardImage(rewardGoods1:GetComponent("Image"),rewardGoods1,n.key)
+                        rewardNum1.text = 'x'..n.value
+                    elseif n.key == FishMatchConfig.PhoneSecuritiesId then
+                        --话费券
+                        FishMatchConfig.RefreshAwardImage(rewardGoods2:GetComponent("Image"),rewardGoods2,n.value)
+                        rewardNum2.text = '';
+                    end
+                end
+            end
+            if re.idxl <= self.myRank and self.myRank <= re.idxr then
+                v:FindChild("self"):SetActive(true);
+            else
+                v:FindChild("self"):SetActive(false);
+            end
+            v:SetActive(true);
+        else
+            v:SetActive(false);
+        end
+    end
+end
+
+function View:HandleMatchRankBar(res)
+    self.countDown:SetActive(false);
+    self.rankList:SetActive(true);
+    
+    local matchId = GC.GameMgr.GetMatchId();
+    local isIntegral = matchId > 1010;--是否是积分赛
+
+    self.rankRate:FindChild("Time/bg1"):SetActive(not isIntegral);
+    self.rankRate:FindChild("bg1"):SetActive(not isIntegral);
+    self.rankRateSelfSite:FindChild("bg1"):SetActive(not isIntegral);
+
+    self.rankRate:FindChild("Time/bg2"):SetActive(isIntegral);
+    self.rankRate:FindChild("bg2"):SetActive(isIntegral);
+    self.rankRateSelfSite:FindChild("bg2"):SetActive(isIntegral);
+
+    local total = res.total>0 and res.total or 1;
+
+    --有奖排名的占比
+    local rewardFillNum = res.reaward / total
+    local fillReward = rewardFillNum>1 and 1 or rewardFillNum; 
+    
+    --奖圈滑条避免过大或过小，在1/4到1/3之间滑动
+    local fillCount = fillReward*0.08+0.25;
+    local boundaryDistance = moveDistance*fillCount;--奖圈长度
+    
+    self.rankRate:FindChild("rate"):GetComponent("Image").fillAmount = fillCount;
+    self.rankRateSelfSite:SetActive(res.idx ~= 0);
+
+    local posy = 0;
+    if res.idx<=res.reaward then--将圈内
+        if res.reaward == 1 then    --奖圈设置为1时
+            posy = beginPoint;
+        else
+            posy = beginPoint - boundaryDistance * ((res.idx-1)/(res.reaward-1));--首尾对齐
+        end
+    else--将圈外
+        posy = (beginPoint - boundaryDistance) - (moveDistance - boundaryDistance) * ((res.idx-res.reaward)/(total-res.reaward));
+    end
+    self.rankRateSelfSite.localPosition =  Vector3(15,posy,0);
+    
+    local isUp = self.myRank == 0 or res.idx <= self.myRank;
+    self.rankRateSelfSite:FindChild("up"):SetActive(isUp);
+    self.rankRateSelfSite:FindChild("down"):SetActive(not isUp);
+    self.rankRateSelfSite:FindChild("site"):GetComponent("Text").text = res.idx;
+    self.myRank = res.idx;
+
+    --self:StartPlayingCountdown(isIntegral);
+end
+
+function View:HandleLuckyInfo(res)
+    self.isGetLuckyList = true;
+    if res.data then
+        for i,v in ipairs(res.data) do
+            local lucky = {}
+            lucky.leftNum = v.lRange
+            lucky.rightNum = v.rRange
+            self.LuckyDataList[i] = lucky
+            local rangeText = v.lRange
+            if v.lRange>=100000000 then
+                rangeText = mathFloor(v.lRange/100000000).."亿"
+            elseif v.lRange>=10000 then
+                rangeText = mathFloor(v.lRange/10000).."万"
+            end
+            self.luckySectionNums[i].text = rangeText
+        end
+    end
+end
+
+function View:StartWaitingCountdown(time)
+    local isIntegral = GC.GameMgr.GetMatchId() > 1010
+    local timeColor = isIntegral and "<color=#7EF7FFFF>%s</color>" or "<color=#64EC8AFF>%s</color>"
+    if time < 0 then
+        self.smallCountDownTime.text = strFormat(timeColor,"00:00");
+        self.bigCountDownTime.text = strFormat(timeColor,"00:00");
+        return
+    end
+    self.smallCountDownTime.text = strFormat(timeColor, GC.Extend.TicketFormat(time,true));
+    self.bigCountDownTime.text =strFormat(timeColor, GC.Extend.TicketFormat(time,true));
+
+    -- local timeColor = isIntegral and "<color=#7EF7FFFF>%s</color>" or "<color=#64EC8AFF>%s</color>"
+    -- self:StartTimer("CountdownWaitingTime", 1, function()
+    --     local waitingTime = GC.GameMgr.GetMatchCountdown();
+    --     if waitingTime < 0 then
+	-- 		self.smallCountDownTime.text = strFormat(timeColor,"00:00");
+	-- 		self.bigCountDownTime.text = strFormat(timeColor,"00:00");
+	-- 		self:StopTimer("CountdownWaitingTime");
+	-- 		return
+	-- 	end
+    --     self.smallCountDownTime.text = strFormat(timeColor, GC.Extend.TicketFormat(waitingTime,true));
+    --     self.bigCountDownTime.text =strFormat(timeColor, GC.Extend.TicketFormat(waitingTime,true));
+    -- end, -1);
+end
+
+function View:StartPlayingCountdown(time)
+    local isIntegral = GC.GameMgr.GetMatchId() > 1010
+    local timeColor = isIntegral and "<color=#7EF7FFFF>%s</color>" or "<color=#F9F169FF>%s</color>"
+    local endText = FishMatchConfig.endBonusTips
+
+    if time < 13 then
+        self.rankListCountTime.text = strFormat(timeColor, endText);
+        self.rankRateCountTime.text = strFormat(timeColor, endText);
+    else
+        self.rankListCountTime.text = strFormat(timeColor, GC.Extend.TicketFormat(time));
+        self.rankRateCountTime.text = strFormat(timeColor, GC.Extend.TicketFormat(time));
+    end
+
+    self.RotationTipTime = self.RotationTipTime - 1;
+    if self.RotationTipTime <=0 then
+        self.RotationTipTime = 3
+        self:RefreshTimeTip()
+    end
+end
+
+function View:RefreshTimeTip()
+    local matchId = GC.GameMgr.GetMatchId();
+    if matchId < 1010 then
+        self.rankTimeTips = FishMatchConfig.timeLSSTips
+    elseif matchId % 2 == 0 then
+        self.rankTimeTips = FishMatchConfig.timeDSStips
+    else
+        self.rankTimeTips = FishMatchConfig.timeJYSTips
+    end
+    local nextId = GC.Extend.GetRandNum(1,#self.rankTimeTips,tipsIndex);
+    tipsIndex = nextId;
+    self.timeTipsText2.text = self.rankTimeTips[nextId].tips;
+    self:RunAction(self.timeTipsText1,{
+        {"localMoveTo",0,40,0.5,onEnd = function()
+            self.timeTipsText1.localPosition = Vector3(0,-40,0);
+            local temp = self.timeTipsText1;
+            self.timeTipsText1 = self.timeTipsText2;
+            self.timeTipsText2 = temp;
+        end}
+    });
+    self:RunAction(self.timeTipsText2,{
+        {"localMoveTo",0,0,0.5}
+    });
+end
+
+function View:OnSwitchToBarClick()
+    self.rankListCount:SetActive(false);
+    self.rankRate:SetActive(true);
+    isShowBar = true;
+    GC.Request.QueryRankBar(GC.GameMgr.GetMatchId(),GC.GameMgr.GetMatchTimeId(),GC.HallPlayer.GetDbId())
+end
+
+function View:OnAwardClick()
+    local isshow = not self.awardListTran.activeSelf;
+    self.awardListTran:SetActive(isshow); 
+    if isshow then
+        GC.Request.QueryMatchReward(GC.GameMgr.GetMatchId(),GC.GameMgr.GetMatchTimeId())
+    end
+end
+
+function View:OnSwitchToRankClick()
+    self.rankListCount:SetActive(true);
+    self.rankRate:SetActive(false);
+    isShowBar = false;
+    GC.Request.QueryRealRank(GC.GameMgr.GetMatchId(),GC.GameMgr.GetMatchTimeId(),GC.HallPlayer.GetDbId())
+end
+
+function View:OnTipsBtnClick()
+    GC.ViewMgr.Open("PW_MatchHelp");
+end
+
+function View:RefreshMatchInfo()
+    local status = GC.GameMgr.GetMatchStatus()
+    local matchId = GC.GameMgr.GetMatchId()
+    local matchTimeId = GC.GameMgr.GetMatchTimeId()
+    if status == 8 then
+        GC.Request.QueryBonusPool(matchId,matchTimeId,GC.HallPlayer.GetDbId())
+        self.isGetLuckyList = false;
+        GC.GameMgr:SetMatchRewardNum(0);
+    elseif status == 2 or status == 6 then
+		if isShowBar then
+			GC.Request.QueryRankBar(matchId,matchTimeId,GC.HallPlayer.GetDbId())
+		else
+            --获取幸运奖范围
+            self:HttpReqLuckyInfo();
+            --合并奖池接口
+            GC.Request.QueryBonusPool(matchId,matchTimeId,GC.HallPlayer.GetDbId())
+			GC.Request.QueryRealRank(matchId,matchTimeId,GC.HallPlayer.GetDbId())
+        end
+    else
+        if status == 5 then
+            if self.rankList.activeSelf and self.rankListCount.activeSelf then --结算中
+                GC.Extend.RunAction(self.transform, 
+                {"localMoveTo", -200,0,0.5, onEnd = function()
+                    self.rankList:SetActive(false);
+                    self.transform.localPosition = Vector3(0,0,0);
+                end});
+            else
+                self.countDown:SetActive(false);
+                self.rankList:SetActive(false);
+            end
+        else
+            self.countDown:SetActive(false);
+            self.rankList:SetActive(false);
+        end
+        self.isGetLuckyList = false;
+        --清除上一场的加成信息
+        GC.GameMgr:SetMatchRewardNum(0);
+        self:ResetViewScore()
+	end
+end
+
+function View:ResetViewScore()
+    for k,v in pairs(self.rankPeo) do
+        v.scoreNum:RollFromTo(0,0,0)
+    end
+
+    self.rankLSS:FindChild("num"):GetComponent('NumberRoller'):RollFromTo(0,0,0)
+    self.LSSPool:FindChild("num"):GetComponent('NumberRoller'):RollFromTo(0,0,0)
+
+    self.selfRank:FindChild('myJFS/score/num'):GetComponent('NumberRoller'):RollFromTo(0,0,0)
+    self.selfRank:FindChild('myLSS/score/num'):GetComponent('NumberRoller'):RollFromTo(0,0,0)
+end
+
+function View:HttpReqLuckyInfo()
+    local match_id = GC.GameMgr.GetMatchId()
+    --流水赛高级场限定
+    if match_id == 1001 and (not self.isGetLuckyList or #self.LuckyDataList==0) then
+        GC.Request.MatchSystemRequest("CSHLuckyInfo",{
+            matchId = match_id,
+        });
+    end
+end
+
+function View:UnregisterEvent()
+	GC.Notification.UnregisterAll(self);
+end
+
+function View:OnDestroy()
+    isShowBar = false;
+    self:UnregisterEvent();
+    GC.Extend.ClearUrl('FishMatchView')
+end
+
+return View

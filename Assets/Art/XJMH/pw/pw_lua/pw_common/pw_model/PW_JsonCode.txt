@@ -1,0 +1,88 @@
+local PW_JsonCode = {}
+local Json = Json;
+local tabInsert = table.insert
+
+PW_JsonCode.JsonEnum = {
+    FortuneWheel = 1,
+    GoldenToad = 2,
+}
+
+PW_JsonCode.EncodeJson = function(type, ...)
+    return PW_JsonCode["Encode" .. tostring(type)](...);
+end
+
+PW_JsonCode.DecodeJson = function(type, json)
+    return PW_JsonCode["Decode" .. tostring(type)](json);
+end
+
+-- 幸运轮json解析
+PW_JsonCode.Encode1 = function(...)
+    local site, result = ...
+    local resList = {};
+    for _, res in ipairs(result) do
+        local temp = {
+            stage = res.stage,
+            ratio = res.ratio,
+            next = res.next,
+            color = res.color,
+        }
+        table.insert(resList, temp);
+    end
+    local tab = {
+        site = site,
+        result = resList,
+    }
+    local json = Json.encode(tab);
+    return json;
+end
+
+PW_JsonCode.Decode1 = function(json)
+    local data = Json.decode(json);
+    local tab = {
+        site = data.site,
+        result = data.result,
+    }
+    return tab;
+end
+
+-- 金蟾Json解析
+PW_JsonCode.Encode2 = function(...)
+    local orderList, totalRatio, ratio, step = ...
+    local list = {};
+    for _, v in ipairs(orderList) do
+        local tab = {
+            type = v.type,
+            ratio = v.ratio,
+        }
+        tabInsert(list, tab);
+    end
+    local tab = {
+        orderList = list,
+        totalRatio = totalRatio,
+        ratio = ratio,
+        step = step,
+    }
+    local json = Json.encode(tab);
+    return json;
+end
+
+PW_JsonCode.Decode2 = function(json)
+    local data = Json.decode(json);
+    local order = {};
+    for _, v in ipairs(data.orderList) do
+        local temp = {
+            type = v.type,
+            ratio = v.ratio,
+        };
+        tabInsert(order, temp);
+    end
+    local tab = {
+        orderList = order,
+        totalRatio = data.totalRatio,
+        ratio = data.ratio,
+        step = data.step,
+    }
+    return tab;
+end
+
+return PW_JsonCode;

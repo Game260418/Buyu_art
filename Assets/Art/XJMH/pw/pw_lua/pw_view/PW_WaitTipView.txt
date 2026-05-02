@@ -1,0 +1,13 @@
+local GC = require("PW_GC")
+local PW_WaitForServerView = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_WaitForServerView.prefab", "PW_WaitForServerView")
+
+
+function PW_WaitForServerView:OnCreate(str, second, timeOutFunc)
+    GetTransform(self.transform, "Content/mTextMsg"):SetText(str or "")
+
+	if second then
+		GC.Extend.DelayRun(second, timeOutFunc or self.Destroy)
+	end
+end
+
+return PW_WaitForServerView

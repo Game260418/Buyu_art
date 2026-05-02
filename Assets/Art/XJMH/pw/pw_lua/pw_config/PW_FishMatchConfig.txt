@@ -1,0 +1,240 @@
+local M = {};
+local GC = require("PW_GC")
+
+M.NoMatchTips = '当前时间暂无比赛'
+
+--选场滚动提示
+M.RotationTips = {
+    [1] = "参加比赛，奖励丰厚",
+}
+
+M.RotationTipsScale = {
+	[1] = 1,
+	[2] = 1,
+	[3] = 1,
+	[4] = 1,
+	[5] = 1,
+	[6] = 1,
+}
+
+--排行榜刷新频率
+M.FishMatchRefreshTime = 10
+
+M.TitleHelp = "帮助"
+
+--延时关闭侧边栏
+M.waittingCloseTime = 3
+
+M.waitingTitle = "比赛即将开始"
+
+M.totalUser = "总人数："
+
+M.rankPeoScore = "积分："
+
+M.endBonusTips = "结算中"
+
+-----------------比赛结果--------------
+M.effectTips = "恭喜获得比赛奖金，请抽取奖金加成卡";
+
+M.effectTitle = "恭喜获得比赛奖金，及翻倍奖励！";
+
+M.integralText = "比赛积分加成";
+
+M.additionText = "奖励加成";
+
+M.failTips = "本次未获得奖励，请下次再接再厉哦~"
+
+M.guideTips = "请前往大厅邮箱领取奖励";
+
+M.matchRankTips = "恭喜您获得第<color=#FF720B> %s </color>名"
+
+M.matchLuckyTips = "<color=#FFA132FF>恭喜您获得幸运奖</color>";
+
+------------------话费券--------------
+
+M.PhoneSecuritiesTitle = "领话费";
+M.PhoneSecuritiesTips = "话费领取成功后，我们将在1-3个工作日为您充值";
+M.PhoneSecuritiesSuccess = "提交成功";
+M.PhoneSecuritiesTime = "恭喜%s星际杯比赛获得"
+
+M.PhoneNumberTitle = "填写信息";
+M.PhoneNumberTips = "手机号";
+M.PhoneNumberErr = "请输入正确的手机号码";
+M.PhoneNumberVerify = "<color=#FFBF7C>请确认手机号<color=#fbf20a> %s </color>是否正确？</color>";
+M.PhoneNumBerBoxBtn1 = "提交";
+M.PhoneNumBerBoxBtn2 = "确定";
+
+------------------大礼包--------------
+
+--流水赛提示
+M.timeLSSTips = {
+    [1] = {tips = "积分每10秒刷新一次"};
+    [2] = {tips = "赢分越多，排名越高"};
+	[3] = {tips = "购买鼓舞获得积分加成"};
+	[4] = {tips = "参加比赛奖励丰厚"};
+}
+
+--积分精英赛提示
+M.timeJYSTips = {
+    [1] = {tips = "积分每10秒刷新一次"};
+    [2] = {tips = "VIP玩家可获得20%奖励%"};
+    [3] = {tips = "其他比赛积分不互通"};
+}
+
+--积分大师赛提示
+M.timeDSStips = {
+    [1] = {tips = "VIP等级越高，加成越高"};
+    [2] = {tips = "积分每10秒刷新一次"};
+    [3] = {tips = "VIP玩家可获得20%奖励%"};
+    [4] = {tips = "其他比赛积分不互通"};
+}
+
+--金币的道具id
+M.CoinId = 100
+--话费券
+M.PhoneSecuritiesId = 300;
+M.AwardConfig = {
+    --话费劵
+    [10] = {name = '10元话费劵',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_PhoneSecurities_10'},
+    [20] = {name = '20元话费劵',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_PhoneSecurities_20'},
+    [30] = {name = '30元话费劵',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_PhoneSecurities_30'},
+    [50] = {name = '50元话费劵',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_PhoneSecurities_50'},
+    [100] = {name = '100元话费劵',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_PhoneSecurities_100'},
+    --青铜
+    [1000] = {name = '',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_DropProp1000'},
+    --白银
+    [1001] = {name = '',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_DropProp1001'},
+    --黄金
+    [1002] = {name = '',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_DropProp1002'},
+    --铂金
+    [1003] = {name = '',bundleName = 'FreeMode',spriteName = 'PW_FreeItem_DropProp1003'},
+}
+
+--判断是否是鱼雷
+function M.CheckIsTorpedo(id)
+    return id >= 1000 and id <= 1003
+end
+
+-- 获取奖励名称
+function M.GetAwardName(type)
+    local config = M.AwardConfig[type]
+
+    if(not config) then
+        return ""
+    end
+    return config.name;
+end
+
+--刷新实物奖励  第一个参数是Image  第二个transform  如果设置失败  隐藏trans
+function M.RefreshAwardImage(imageComp,trans,type)
+    local config = M.AwardConfig[type]
+
+    if(not config) then
+        trans:SetActive(false)
+        return
+    end
+
+    trans:SetActive(true)
+    imageComp.sprite = GC.Extend.LoadSprite(config.bundleName,config.spriteName)
+    imageComp:SetNativeSize()
+end
+
+M.BuyGiftError = {
+    [2100] = '购买失败,请重试',    --比赛礼物配置不存在
+    [2101] = '当前不在比赛时间，无法购买',   --不在比赛时间
+    [2102] = '已购买当前礼包，无法重复购买',   --重复购买礼物
+    [2103] = '购买失败,请重试',   --加载礼物记录错误
+    [2104] = '您已获得最高等级鼓舞加成，加成效果不会叠加，只取最高值',  --已购买更高等级礼物
+    [2105] = '抱歉，您的金币不足',   --购买礼物消耗不足
+}
+
+M.MoneyNotEnough = '金币不足，是否前往商店购买?'
+
+M.AdditionText = '比赛积分加成:%d%%'
+M.AdditionText2 = '积分加成:%d%%'
+
+M.MatchStartCountDown = '比赛开始倒计时'
+
+M.MatchEndCountDown = '比赛中'
+
+M.MatchNextCountDown = '下一场：'
+
+
+--比赛系统礼包配置
+M.MatchGiftIds = {
+    [1] = {bundleName = 'PlanMatch',imageName = 'gw1',awardName = '欢欣鼓舞(小)'},     --鼓舞 小
+    [2] = {bundleName = 'PlanMatch',imageName = 'gw2',awardName = '欢欣鼓舞(大)'},     --鼓舞 大
+}
+
+--比赛系统结算界面按钮的文字
+M.ResultBtnText = {
+    [1] = '领取',
+    [2] = '确定',
+}
+
+M.MatchTimeStr = '比赛时间: %s'
+
+--未上榜
+M.NoRankTip = "未上榜"
+--未参赛
+M.NoMatchTip = "未参赛"
+
+M.MatchRankTipBtns = {
+    --赢分赛
+    [1] = '星际杯',
+    --礼包
+    [2] = '鼓舞',
+}
+
+--帮助界面
+M.MatchHelp = {
+    [1] = {
+        name = "星际杯",
+        textNum = 15,
+        text1 = "<size=20>星际杯介绍：</size>",
+        text2 = "<size=20>1.活动期间<color=#EEB548>每晚20：00</color>将定时开启星际杯比赛</size>",
+        text3 = "<size=20>2.比赛时长<color=#EEB548>120分钟</color></size>",
+        text4 = "<size=20>奖池累积规则：</size>",
+        text5 = "<size=20>1.比赛期间，奖金池会不断累积，参数人数越多，奖金池内奖金越多</size>",
+        text6 = "<size=20><color=#EEB548>2.比赛正式开始前5分钟开始累积，奖金池会一直累积持续到活动结束</color></size>",
+        text7 = "<size=20>奖励规则：</size>",
+        text8 = "<size=20>1.星际杯根据玩家在规定时间内的总赢分进行排行，使用倍率越高，赢分越多，排名越高</size>",
+        text9 = "<size=20><color=#EEB548>2.比赛积分仅在当前比赛生效，不同比赛的积分不会交叉累积，比赛结束后积分将清零</color></size>",
+        text10 = "<size=20>奖励发放：</size>",
+        text11 = "<size=20>1.比赛结束，<color=#EEB548>按积分排名瓜分比赛奖金池金币</color></size>",
+        text12 = "<size=20>2.每场星际杯比赛均有幸运奖额外发放，分为3个档次，达到越高等级档次，</size>",
+		text13 = "<size=20>中奖概率越大，奖励金币越多</size>",
+        text14 = "<size=20><color=#EEB548>3.比赛奖励将在当场比赛结束时发放，请注意查收</color></size>",
+        text15 = "<size=20><color=#EEB548>（若比赛结束时不在线，奖励将在下次进入游戏时发放）</color></size>",
+    };
+    [2] = {
+        name = "欢欣鼓舞",
+        textNum = 8,
+        text1 = "<size=20>鼓舞介绍：</size>",
+        text2 = "<size=20>1.在比赛中可使用鼓舞获得积分加成效果</size>",
+        text3 = "<size=20>2.鼓舞效果分俩种：欢欣鼓舞（小）、欢欣鼓舞（大）</size>",
+        text4 = "<size=20>积分加成规则：</size>",
+        text5 = "<size=20>1.使用鼓舞后可获得相应的积分加成：欢欣鼓舞（小）<color=#EEB548>5%</color>，欢欣鼓舞（大）<color=#EEB548>15%</color></size>",
+        text6 = "<size=20><color=#EEB548>2.鼓舞的积分加成比例不会累加，只取最高值</color></size>",
+        text7 = "<size=20>奖励规则：</size>",
+        text8 = "<size=20>1.比赛奖励=奖池奖励+前N名的物品奖励</size>",
+    };
+}
+
+function M.OnMatchError(errCode)
+    if(errCode == 2105) then
+        GC.ViewMgr.OpenOnlyOneMsgbox("PW_Common", M.MoneyNotEnough, function()
+			GC.ViewAdapter.OpenShoppingView(GC.HallClientCfg.ShopType.Gold, true)
+		end);
+    else
+        local tips = M.BuyGiftError[errCode]
+		if(tips) then
+            GC.HallShowTip(tips)
+        else
+            GC.HallUtils.LogWarn('比赛系统错误码:'..errCode)
+		end
+    end
+end
+
+
+return M;

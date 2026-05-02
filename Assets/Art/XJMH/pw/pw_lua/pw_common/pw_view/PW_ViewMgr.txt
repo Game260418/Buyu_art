@@ -1,0 +1,158 @@
+local GC = require("PW_GC")
+local M = {};
+
+local iViewMap = {};
+local iMsgboxMap = {};
+local iWaitTip = nil
+local iOnlyOneMsgbox = nil;
+
+local function CreateView(viewName, ...)
+    local obj = nil
+    local viewClass = require("PW_View/" .. viewName)
+    if viewClass then
+        obj = viewClass.new()
+        obj:Create(...)
+    end
+    return obj
+end
+
+local function CreateMsgbox(boxName, ...)
+    local obj = nil
+    local boxClass = require("PW_Msgbox/" .. boxName)
+    if boxClass then
+        obj = boxClass.new()
+        obj:Create(...)
+    end
+    return obj
+end
+
+local function PushView(bReplace, viewName, ...)
+	if bReplace then
+		--Replace的话，或把当前所有页面先关闭
+		M.Release()
+	end
+	local view = CreateView(viewName, ...)
+	if view then
+		--监听页面被销毁，清除他在iViewList中的保存
+		view.OnDestroyFinish = function(view)
+			iViewMap[viewName] = nil;
+		end
+		iViewMap[viewName] = view;
+	end
+	return view
+end
+
+function M.Release()
+	M.CloseAllView();
+	M.CloseAllMsgbox();
+end
+
+function M.CloseAllView()
+	for _, view in pairs(iViewMap) do 
+		view.OnDestroyFinish = function() end
+		view:Destroy();
+	end
+	iViewMap = {};
+end
+
+function M.CloseAllMsgbox()
+	for _, box in pairs(iMsgboxMap) do 
+		box.OnDestroyFinish = function() end
+		box:Destroy();
+	end
+	iMsgboxMap = {};
+
+	if iOnlyOneMsgbox then 
+		iOnlyOneMsgbox.OnDestroyFinish = function() end
+		iOnlyOneMsgbox:Destroy();
+		iOnlyOneMsgbox = nil;
+	end
+end
+
+function M.OpenOnce(viewName,...)
+	if iViewMap[viewName] then 
+		return iViewMap[viewName];
+	end
+	return PushView(false,viewName,...);
+end
+
+function M.Open( ... )
+	return PushView(false, ...)
+end
+
+function M.Replace( ... )
+	return PushView(true, ...)
+end
+
+function M.OpenMsgbox(boxName,... )
+	local box = CreateMsgbox(boxName, ...)
+	box.OnDestroyFinish = function( msgBox )
+		iMsgboxMap[boxName] = nil;
+	end
+	iMsgboxMap[boxName] = box;
+	return box
+end
+
+function M.GetOnlyOneMsgBox()
+	return iOnlyOneMsgbox
+end
+
+function M.OpenOnlyOneMsgbox(boxName,...)
+	if iOnlyOneMsgbox then return iOnlyOneMsgbox end
+	local box = CreateMsgbox(boxName, ...)
+	box.OnDestroyFinish = function( msgBox )
+		iOnlyOneMsgbox = nil;
+	end
+	iOnlyOneMsgbox = box;
+	return iOnlyOneMsgbox
+end
+
+function M.CloseView(viewName)
+	if not iViewMap[viewName] then return end
+	local view = iViewMap[viewName];
+	view.OnDestroyFinish = function() end;
+	view:Destroy();
+	iViewMap[viewName] = nil;
+end
+
+function M.CloseMsgbox(boxName)
+	if not iMsgboxMap[boxName] then return end
+	local box = iMsgboxMap[boxName];
+	box.OnDestroyFinish = function() end;
+	box:Destroy();
+	iMsgboxMap[boxName] = nil;
+end
+
+function M.GetView(viewName)
+	if iViewMap[viewName] then 
+		return iViewMap[viewName];
+	end
+end
+
+function M.GetMsgbox(boxName)
+	if iMsgboxMap[boxName] then 
+		return iMsgboxMap[boxName];
+	end
+end
+
+--- 转菊花的等待页面
+function M.ShowWaitTip(str, second, timeOutFunc)
+	M.CloseWaitTip()
+	iWaitTip = M.Open("PW_WaitTipView", str, second, timeOutFunc or M.CloseWaitTip)
+	iWaitTip.OnDestroyFinish = function( tip )
+		if iWaitTip == tip then
+			iWaitTip = nil
+		end
+	end
+	return iWaitTip
+end
+
+--- 关闭转菊花的等待页面
+function M.CloseWaitTip()
+	if iWaitTip then
+		iViewMap["PW_WaitTipView"] = nil
+		iWaitTip:Destroy()
+	end
+end
+
+return M

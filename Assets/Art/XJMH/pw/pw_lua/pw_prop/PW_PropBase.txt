@@ -1,0 +1,162 @@
+local GC = require("PW_GC")
+local Prop = GC.HallClass("PropBase");
+
+function Prop:Ctor()
+    self._actionKey = 0;
+    self._actionMap = {};
+end
+
+function Prop:Init(id, prefab, parent, name)
+    self.id = id;
+    self.prefab = prefab;
+    self.prop = GC.Extend.LoadPrefab(self.prefab, parent, name);
+    self.prop:Hide();
+    self:OnInit();
+end
+
+function Prop:Create(chairId, uid, data)
+    self.chairId = chairId;
+    self.isSelf = GC.Data.CheckIsSelf(chairId);
+    self.sourceUID = uid;
+    self.state = GC.PropsMgr.PropState.Unable;
+    self:OnCreate(data);
+end
+
+---获取当前道具状态
+---@return number 1: 未使用 2: 使用中 3: 结束
+function Prop:GetCurState()
+    return self.state;
+end
+
+function Prop:RunAction(target, action)
+    self._actionKey = self._actionKey + 1;
+    self._actionMap[self._actionKey] = GC.Action.Run(target, action);
+    return self._actionKey;
+end
+
+function Prop:StopAction(key)
+    local action = self._actionMap[key];
+    if not action then
+        return
+    end
+    action:Kill(false);
+    self._actionMap[key] = nil;
+end
+
+function Prop:StopAllAction()
+    if self._actionMap then
+        for _, action in pairs(self._actionMap) do
+            action:Kill(false);
+        end
+    end
+    self._actionKey = 0;
+    self._actionMap = {};
+end
+
+function Prop:Destroy()
+    --GC.HallUtils.LogWarn(tostring(self.prefab).." base Destroy");
+    self:StopAllAction();
+    self:StopAllItem();
+    self:OnDestroy();
+    self.prop:Hide();
+    self.chairId = nil;
+    self.isSelf = nil;
+    self.UID = nil;
+    self.state = GC.PropsMgr.PropState.Unable;
+end
+
+function Prop:Release()
+    self:OnRelease();
+    GC.Extend.Destroy(self.prop.transform.gameObject);
+    self.id = nil;
+    self.prefab = nil;
+    self.prop = nil;
+    self.state = nil;
+    self.deathData = nil;
+end
+
+function Prop:CreateItem(itemName, node, prefab, name)
+    local item = require("PW_Item/PW_" .. itemName).new();
+    if not item then
+        return nil;
+    end
+    local parentNode = self.prop:FindChild(node);
+    if not parentNode then
+        return nil;
+    end
+    item:Init(parentNode, prefab, name);
+    if not self.itemList then
+        self.itemList = {};
+    end
+    table.insert(self.itemList, item);
+    return item;
+end
+
+function Prop:StopAllItem()
+    if self.itemList then
+        for _, v in ipairs(self.itemList) do
+            v:StopAll();
+        end
+    end
+end
+
+function Prop:DestroyAllItem()
+    if self.itemList then
+        for _, v in ipairs(self.itemList) do
+            v:StopAll();
+            v:Destroy();
+        end
+        self.itemList = nil;
+    end
+    self:OnItemDestroy();
+end
+
+---删除所有组件时调用
+function Prop:OnItemDestroy()
+
+end
+
+---初次创建时调用
+function Prop:OnInit()
+
+end
+
+---创建调用 子类重写
+function Prop:OnCreate(data)
+
+end
+
+function Prop:SetStateEnd(data)
+    self.deathData = data;
+    self.state = GC.PropsMgr.PropState.Death;
+end
+
+---销毁调用 子类重写
+function Prop:OnDestroy()
+end
+
+---资源释放 子类重写
+function Prop:OnRelease()
+end
+
+---道具开始使用 子类重写
+function Prop:Execute(data)
+end
+
+---道具使用过程中的刷新 子类重写
+---@param data any
+function Prop:Refresh(data)
+
+end
+
+---道具使用完毕调用 子类重写
+function Prop:Finish()
+
+end
+
+---道具恢复使用事调用 子类重写
+function Prop:Continue()
+
+end
+
+return Prop;

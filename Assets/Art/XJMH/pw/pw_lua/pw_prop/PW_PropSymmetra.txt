@@ -1,0 +1,409 @@
+local GC = require("PW_GC");
+---@class PW_SymmetraProp:PW_PropBase
+local Prop = GC.HallClass("Symmetra", GC.PropBase);
+
+local AttackDelay = 0.6;
+local MoveSpeed = 1;
+local limitT, limitB, limitL, limitR = GC.GameMgr.GetLayerLimit();
+local TopY = (limitT - 2) / 3;
+local BottomY = (limitB + 2) / 3;
+local MoveMode = {
+    Stop = 1,
+    Top = 2,
+    Down = 3
+}
+local MoveToCenterSpeed = 3;
+local LaserShowSpeed = 8;
+local LaserVanishSpeed = 2;
+
+function Prop:OnInit()
+    self.collider = self.prop:FindChild("Collider");
+    self.collider:GetComponent("BoxCollider2D").size = Vector2(limitR / 3 * 2, 2);
+    local utility = self.collider:GetComponent("CollisionTriggerUtility");
+    utility.onTriggerStay2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+    utility.onTriggerEnter2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+
+    self.lock = self.prop:FindChild("Lock");
+    self.lockSkAnim = self.lock:GetComponent("SkeletonAnimation");
+    self.propList = {};
+    for i = 1, 2 do
+        local prop = self.prop:FindChild("Prop" .. (i == 1 and "L" or "R"));
+        local tab = {
+            prop = prop,
+            skAnim = prop:GetComponent("SkeletonAnimation"),
+            laser = prop:FindChild("laser"):GetComponent("LineRenderer"),
+            effect = prop:FindChild("effect"),
+        }
+        self.propList[i] = tab;
+    end
+    self.contactEffect = self.prop:FindChild("ContactEffect");
+end
+
+function Prop:OnRelease()
+    self.collider = nil;
+    self.lock = nil;
+    self.lockSkAnim = nil;
+    self.propList = nil;
+    self.contactEffect = nil;
+end
+
+function Prop:OnCreate(data)
+    local V3Zero = Vector3.zero;
+    self.prop:Hide();
+    self.ratio = data.info and data.info.ratio or 0;
+    self.prop.position = (data and data.pos) or V3Zero;
+    self.prop.localScale = Vector3(0.3, 0.3, 1);
+    self.contactEffect:Hide();
+    self.lock:Show();
+    self:PlayAnim(self.lockSkAnim, "stand01", true);
+    self.pointList = {
+        Vector3(0, 0, -1),
+        Vector3(0, 0, -1)
+    }
+    for i = 1, 2 do
+        local props = self.propList[i];
+        props.prop.localPosition = V3Zero;
+        self:PlayAnim(props.skAnim, "stand01", true);
+        props.laser:SetPositions(self.pointList);
+        props.effect:Hide();
+        props.laser.transform:Hide();
+        self.propList[i].laser.startWidth = 4.5;
+        self.propList[i].laser.endWidth = 4.5;
+    end
+
+    self.collider:Hide();
+    self.activeCollider = false;
+    self.colliderPlaneList = {};
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end)
+    self.moveTag = MoveMode.Stop;
+    self.reqDelay = 0;
+end
+
+function Prop:OnDestroy()
+    self.activeCollider = nil;
+    self.colliderPlaneList = nil;
+    self.pointList = nil;
+    if self.updateKey then
+        GC.Extend.StopTimer(self.updateKey);
+        self.updateKey = nil;
+    end
+    self.targetY = nil;
+    self.reqDelay = nil;
+
+    if self.loopSound then
+        SoundMgr:StopLoopSound(self.loopSound);
+        self.loopSound = nil
+    end
+end
+
+function Prop:Update()
+    if self.colliderPlaneList then
+        for i, v in pairs(self.colliderPlaneList) do
+            v = v - 0.02;
+            self.colliderPlaneList[i] = v;
+        end
+    end
+    if self.moveTag ~= MoveMode.Stop then
+        self.targetY = self.moveTag == MoveMode.Top and TopY or BottomY;
+        if self.moveTag == MoveMode.Top then
+            local _pos = self.prop.localPosition
+            self.prop.localPosition = Vector3(_pos.x, _pos.y + Time.deltaTime * MoveSpeed, _pos.z);
+        else
+            local _pos = self.prop.localPosition
+            self.prop.localPosition = Vector3(_pos.x, _pos.y - Time.deltaTime * MoveSpeed, _pos.z);
+        end
+
+        local _pos = self.prop.localPosition
+        if math.abs(_pos.y - self.targetY) < 0.2 then
+            self.moveTag = self.moveTag == MoveMode.Top and MoveMode.Down or MoveMode.Top;
+        end
+        if self.isSelf then
+            self.reqDelay = self.reqDelay + Time.deltaTime;
+            if self.reqDelay > 0.5 then
+                self.reqDelay = 0;
+                self:RequestPropState(GC.PropsMgr.PropStep.Attack);
+            end
+        end
+    end
+end
+
+function Prop:Continue(data)
+    self.state = GC.PropsMgr.PropState.Using;
+    local info = data.info;
+    local step, pos, moveMode;
+    if info.weaponState then
+        local weaponState = info.weaponState;
+        step = weaponState.step;
+        pos = Vector3(weaponState.position.x, weaponState.position.y, 0);
+        moveMode = weaponState.moveMode;
+    else
+        step = GC.PropsMgr.PropStep.Flying;
+        pos = Vector3.zero;
+        moveMode = MoveMode.Stop;
+    end
+
+    self.prop:Show();
+    if step == GC.PropsMgr.PropStep.Flying then
+        self.prop.localScale = Vector3(0.6, 0.6, 1);
+        self.prop.position = pos;
+        self.moveTag = moveMode;
+        self:MoveToCenter();
+    elseif step == GC.PropsMgr.PropStep.Attack then
+        self.prop.localPosition = Vector3(pos.x / 3, pos.y / 3, 0);
+        self.prop.localScale = Vector3.one;
+        local localLimitR = limitR / 3;
+        local toLX = (limitL + 3.5) / 3;
+        local toRX = (limitR - 3.5) / 3;
+        self.lock:Hide();
+        for i = 1, 2 do
+            local _pos = self.propList[i].prop.localPosition
+            self.propList[i].prop.localPosition = Vector3(i == 1 and toLX or toRX, _pos.y, _pos.z);
+            self.propList[i].effect:Show();
+            self:PlayAnim(self.propList[i].skAnim, "stand02_3", false);
+            self.propList[i].laser.transform:SetActive(i == 2);
+        end
+
+        self.pointList[2].z = localLimitR * 2 - 1.5;
+        self.propList[2].laser:SetPositions(self.pointList);
+        self.collider:Show();
+        self.activeCollider = true;
+        self.moveTag = moveMode;
+    elseif step == GC.PropsMgr.PropStep.Destroy then
+    else
+        self.prop:Hide();
+    end
+end
+
+function Prop:Execute()
+    self.state = GC.PropsMgr.PropState.Using;
+    self.prop:Show();
+    self:RunAction(self.prop, {
+        "spawn",
+        { "scaleTo", 0.6, 0.6, 0.2, ease = GC.Action.EInQuad },
+        {
+            { "localMoveBy", 0, 0.5, 0.2 },
+            { "localMoveBy", 0, -0.5, 0.2 }
+        },
+        { "delay", 0.2 },
+        onEnd = function()
+            self:MoveToCenter();
+        end
+    });
+    GC.EffectMgr.CreateEffect("AppearProp", "PW_Effect_Appear_Prop", self.chairId, {
+        tag = "Symmetra",
+        duration = 3.1;
+        isSelf = self.isSelf,
+    })
+    if self.isSelf then
+        self:RequestPropState(GC.PropsMgr.PropStep.Flying);
+        GC.PropsMgr.ShowFullEffect(self.chairId,self.id);
+    end
+end
+
+function Prop:MoveToCenter()
+    local delay = 0;
+    local duration = Vector3.Distance(self.prop.position, Vector3.zero);
+    duration = duration * 0.3 / MoveToCenterSpeed;
+    duration = duration - duration % 0.01;
+    self:RunAction(self.prop, {
+        { "spawn",
+          { "scaleTo", 1.1, 1.1, 1 },
+          { "localMoveTo", 0, 0, duration },
+          { "update", duration, function()
+              if self.isSelf then
+                  delay = delay + 0.1;
+                  if delay > 1 then
+                      delay = 0;
+                      self:RequestPropState(GC.PropsMgr.PropStep.Flying);
+                  end
+              end
+          end }
+        },
+        {
+            { "scaleTo", 1, 1, 0.1, ease = GC.Action.EInBack }
+        },
+        { "delay", 0.1 },
+        onEnd = function()
+            self:DoMoveToEdge();
+        end
+    })
+end
+
+function Prop:DoMoveToEdge()
+    local toLX = (limitL + 3.5) / 3;
+    local toRX = (limitR - 3.5) / 3;
+    if self.isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.Prop_Symmetra_To_Edge)
+    end
+    self:PlayAnim(self.lockSkAnim, "stand02_1", false);
+    for i = 1, 2 do
+        self:PlayAnim(self.propList[i].skAnim, "stand02_1", false);
+    end
+    self:RunAction(self.prop, {
+        { "delay", 1.3, onEnd = function()
+            self.lock:Hide();
+        end },
+        { "to", 0, 100, 0.6, ease = GC.Action.EOutQuad, function(value)
+            for i = 1, 2 do
+                local _pos = self.propList[i].prop.localPosition
+                self.propList[i].prop.localPosition = Vector3(Mathf.Lerp(0, i == 1 and toLX or toRX, value * 0.01), _pos.y, _pos.z);
+            end
+        end, onEnd = function()
+            self:DoAttack();
+        end },  
+    })
+end
+
+function Prop:DoAttack()
+    local localLimitR = limitR / 3;
+    for i = 1, 2 do
+        self:PlayAnim(self.propList[i].skAnim, "stand02_3", false)
+    end
+    self:RunAction(self.prop, {
+        { "delay", 0.7, onEnd = function()
+            for i = 1, 2 do
+                self.propList[i].effect:Show();
+                self.propList[i].laser.transform:Show();
+            end
+        end },
+        { "delay", 0.2, onEnd = function()
+            if self.isSelf then
+                SoundMgr:PlaySound(GC.SoundConfig.Prop_Laser_Shoot)
+            end
+        end },
+        { "to", 0, 100, 1 / LaserShowSpeed, function(value)
+            self.pointList[2].z = (localLimitR) * value * 0.01 - 1;
+            for i = 1, 2 do
+                self.propList[i].laser:SetPositions(self.pointList);
+            end
+        end },
+        onEnd = function()
+            if self.isSelf then
+                SoundMgr:PlaySound(GC.SoundConfig.Prop_Symmetra_Contact)
+            end
+            self.pointList[2] = Vector3(0, 0, localLimitR * 2 - 2);
+            self.contactEffect:Show();
+            self.propList[1].laser.transform:Hide();
+            self.propList[2].laser:SetPositions(self.pointList);
+            self.collider:Show();
+            self.activeCollider = true;
+            self.moveTag = MoveMode.Top;
+            if self.isSelf then
+                self.loopSound = SoundMgr:PlayLoopSound(GC.SoundConfig.Prop_Symmetra_Attack);
+            end
+        end
+    })
+end
+
+function Prop:Collider(id)
+    if not self.activeCollider then
+        return ;
+    end
+
+    if not GC.EnemyMgr.GetEnemy(id) then
+        return ;
+    end
+
+    if GC.EnemyMgr.GetEnemy(id) then 
+        if not GC.EnemyMgr.GetEnemy(id).inScreen then
+            return;
+        end
+    end
+
+    if self.colliderPlaneList[id] and self.colliderPlaneList[id] > 0 then
+        return ;
+    else
+        self.colliderPlaneList[id] = AttackDelay;
+    end
+
+    GC.EnemyMgr.OnHit(id);
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Hit_Prop5", self.chairId, {
+        pos = GC.EnemyMgr.GetEnemyPos(id),
+        time = 1,
+    });
+
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function Prop:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, GC.Config.BulletType.PropBullet, self.sourceUID, 0)
+end
+
+function Prop:PlayAnim(sk, animName, loop)
+    local state = sk.AnimationState;
+    if animName ~= "None" then
+        state:SetAnimation(0, animName, loop or false);
+    else
+        state:SetEmptyAnimation(0, loop or 0);
+        return ;
+    end
+end
+
+function Prop:SetStateEnd()
+    self:DoExit();
+end
+
+function Prop:DoExit()
+    if self.isSelf then
+        if self.loopSound then
+            SoundMgr:StopLoopSound(self.loopSound);
+            self.loopSound = nil
+        end
+    end
+    self.moveTag = MoveMode.Stop;
+    local targetX = {};
+    local curX = {};
+    for i = 1, 2 do
+        local x = self.propList[i].prop.localPosition.x;
+        curX[i] = x;
+        x = x > 0 and x + 1 or x - 1;
+        targetX[i] = x;
+    end
+    self.activeCollider = false;
+    self.collider:Hide();
+    self:RunAction(self.prop, {
+        { "to", 100, 0, 1 / LaserVanishSpeed, function(value)
+            self.propList[2].laser.startWidth = 4.5 * value * 0.01;
+            self.propList[2].laser.endWidth = 4.5 * value * 0.01;
+        end, onEnd = function()
+            for i = 1, 2 do
+                self.propList[i].effect:Hide();
+            end
+        end },
+        {
+            "delay", 0.1
+        },
+        { "to", 0, 100, 0.3, function(value)
+            for i = 1, 2 do
+                local _pos =  self.propList[i].prop.localPosition
+                self.propList[i].prop.localPosition = Vector3(Mathf.Lerp(curX[i], targetX[i], value * 0.01), _pos.y, _pos.z);
+            end
+        end },
+        onEnd = function()
+            self.state = GC.PropsMgr.PropState.Death;
+            GC.PropsMgr.HideFullEffect(self.chairId,self.id);
+        end
+    })
+end
+
+function Prop:RequestPropState(step)
+    GC.Request.SyncWeaponState(self.id, self.chairId, self.sourceUID, {
+            step = step,
+            position = {
+                x = self.prop.position.x,
+                y = self.prop.position.y,
+            },
+            moveMode = self.moveTag;
+        }
+    )
+end
+
+return Prop;

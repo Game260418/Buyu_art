@@ -1,0 +1,1284 @@
+local GC = require("PW_GC")
+local PW_Config = {};
+
+PW_Config.Text = {
+    --单位
+    Qian = "千",
+    Wan = "万",
+    Yi = "亿",
+    Multiple = "倍",
+    --网络
+    Connect = "连接中...",
+    SyncServerData = "同步服务器数据中...",
+    Disconnect = "与服务器断开连接, 请重新登录",
+    RemainValue = "系统返还特殊事件以及特殊怪折算的金币",
+    VerifyTokenFail = "账号校验失败, 请重新登陆",
+
+    StopEnter = "房间未开启";
+
+    Lock = "锁定",
+    LongPressSet = "长按设置",
+
+    Scatter = "散射",
+    Auto = "自动",
+    Takeoff = "起飞",
+    Land = "归位",
+    ScratchCardName = "刮刮卡",
+    Free = "免费",
+    RocketName = "核弹头",
+    FreeLotteryName = "免费奖池",
+    FreeLotteryOther = "免费奖池中...",
+
+    WaitForPlayer = "等待玩家加入..",
+    PlayerInBackground = "玩家切后台中..",
+    PlayerDisConnet = "玩家连接中..",
+
+    --selectArena
+    SelectArenaTip = "文明游戏,健康生活",
+    GameVersion = "游戏版本",
+    CantEnterArena = "您的金币不足以进入该场, 是否前往商店购买?",
+    ForceUpdateText = "游戏有新版本更新, 请返回大厅重新进入游戏",
+    EnterRoomText = "正在进入房间...",
+
+    HoleMode = "黑洞模式",
+    FreeMode = "免费模式",
+    SharkMode = "爆裂金鲨",
+    WreckingBall = "破坏球",
+    FlameStrike = "烈焰风暴",
+
+    Poker = "翻牌大奖",
+    PokerType0 = "散牌",
+    PokerType1 = "对子",
+    PokerType2 = "顺子",
+    PokerType3 = "同花",
+    PokerType4 = "同花顺",
+    PokerType5 = "豹子",
+
+    Dial = "幸运转盘",
+
+    --设置帮助
+    BonusPlane = "奖金飞机",
+    Close = "关",
+    Open = "开",
+    LowPower1 = "低帧",
+    LowPower2 = "流畅" ,
+    LowPower3 = "华丽" ,
+    LowPower4 = "绚烂"  ,
+
+    AllChoose = "全选",
+    NoneChoose = "全不选",
+    SetLockDes = "<color=#EEB548>勾选锁定敌机, 设定锁定范围</color>勾选敌机将会自动锁定勾选的敌机进行射击; 若不勾选, 则需手动点击敌机进行预订射击自动开启后, <color=#EEB548>点击敌机切换锁定目标</color>",
+
+    --选炮台
+    CantChangeBattery = "当前状态下无法更换炮台",
+    LevelLimit = "玩家等级≥",
+    VipLimit = "Vip等级≥",
+    VipLevelNotEnough = "Vip等级不足",
+    LevelNotEnough = "游戏等级不足",
+    TouchTip = "点击打开个人信息",
+    SelectTip = "请选择属于你自己的炮台吧",
+    CanSendMagicEmotion = "才能使用魔法表情",
+    MemberBattery1 = "月卡会员专属炮台",
+    MemberBattery2 = "月卡会员专属炮台",
+    MemberBatteryLimit1 = "仅月卡会员开启",
+    MemberBatteryLimit2 = "仅月卡会员开启",
+    CountdownText = "倒计时:",
+    Day = "天",
+    Hour = "时",
+    Minute = "分",
+    Second = "秒",
+    MemberForever = "永久",
+    --女神爆奖
+    NvShenAwardText1 = "太牛了！",
+    NvShenAwardText2 = "真厉害！",
+    NvShenAwardText3 = "天生赢家",
+    NvShenAwardText4 = "真棒！",
+    NvShenAwardText5 = "运气爆棚！",
+    NvShenAwardText6 = "财富就在眼前！",
+    NvShenAwardText7 = "幸运女神向你微笑",
+    NvShenAwardText8 = "好运连连！",
+    NvShenAwardText9 = "厉害了我的哥！",
+    NvShenAwardText10 = "还不错哟！",
+    NvShenAwardText11 = "老哥, 稳！",
+    NvShenAwardText12 = "很牛, 很强大！",
+    NvShenAwardText13 = "完美一击！",
+    NvShenAwardText14 = "简直难以置信！",
+    NvShenAwardText15 = "人品就是好！",
+
+    --medal
+    MedalName1 = "游侠",
+    MedalName2 = "骑士",
+    MedalName3 = "子爵",
+    MedalName4 = "伯爵",
+    MedalName5 = "公爵",
+    MedalName6 = "国王",
+    MedalName7 = "帝皇",
+    MedalDes = "1.VIP经验获得方式: 充值可获得VIP经验, 提升VIP等级;\n2.VIP有丰富的特权和专属炮台;\n3.满足VIP等级要求即可获得对应VIP勋章",
+    NickName = "昵称",
+    CurVipLevel = "当前VIP等级",
+    CurMedalName = "VIP功勋",
+    Level = "级",
+    OverLevel = "级以上",
+
+    --exit
+    ChangeGame = "真的要退出了, 不再多玩一会吗？",
+    ExitText = "残忍退出",
+    ContinuesText ="继续游戏",
+    DownloadFinish = "更新完成",
+    EnterText = "正在进入",
+    TipNotEnoughScore = "您当前金币不足",
+
+    CollectText = "收集",
+    ConfirmText = "确定",
+    ForceDisconnected = "您的账号在其他设备登陆, 请重新登录！",
+    NoOperateDisconnected = "由于长时间未操作, 与服务器断开连接！",
+    SocketError = "网络异常",
+    GoToShopTip = "金币不足, 是否前往商店购买?",
+    TipNotEnoughMissile = "核弹头数量不足, 捕获机械蝎或免费奖池获得",
+    TocketBatchText = "一键\n释放",
+    MissileBatchTips = "是否确认使用“一键释放”释放<color=#EEB548>所有的核弹头</color>？",
+
+    OpenLockEnemy = "开启锁定",
+    OpenAutoShoot = "开启自动射击",
+    OpenScatterShoot = "开启散射",
+    FreeModeOpenScatterShoot = "免费子弹期间, 散射技能无效",
+    OpenTakeoff = "起飞",
+
+    --loading
+    LoadingPercent = "正在加载",
+    LoadingTip1 = "提示:  锁定功能就是追击弹, 可以锁定并持续攻击指定目标哦！",
+    LoadingTip2 = "提示:  使用自动技能, 可以自动发射子弹, 自动操作、射击帮手！",
+    LoadingTip3 = "提示:  使用散射技能, 可以同时发射三发子弹, 三弹齐发威力无比！",
+    LoadingTip4 = "提示:  使用起飞技能, 可以在炮台和飞机两种形态中自由切换！",
+    LoadingTip5 = "提示:  击毁黑洞飞机, 可触发黑洞, 黑洞的强大引力, 可以吞噬周围敌机获得奖励！",
+    LoadingTip6 = "提示:  击毁小丑扑克, 可触发特殊玩法-翻牌大奖, 最高奖励1600倍！",
+    LoadingTip7 = "提示:  击毁幸运飞碟, 可触发特殊玩法-幸运转盘, 最高奖励1500倍！",
+    LoadingTip8 = "提示:  击毁BOSS-女王龙, 可获得3组免费子弹, 共24~36秒免费模式时间！",
+    LoadingTip9 = "提示:  击毁弹药箱, 可获得8~12秒免费模式时间！",
+    LoadingTip10 = "提示:  爆裂金鲨掉落金币后, 分值会变高, 击毁爆裂金鲨还可攻击全屏哦~",
+    LoadingTip11 = "提示:省电模式开启后, 手机耗电量会减少, 但可能会影响您的游戏手感哦~",
+    LoadingTip12 = "提示:  免费子弹-分裂属性:  击中目标后有概率分裂出多发子弹, 攻击附近敌机！",
+    LoadingTip13 = "提示:  免费子弹-连电属性:  击中目标后有概率触发连电效果, 攻击屏幕内敌机！",
+    LoadingTip14 = "提示:  免费子弹-暴击属性:  击毁目标, 有概率获得暴击, 3级暴击最高可获得5倍奖励暴击！",
+    LoadingTip15 = "提示:  免费子弹-加速属性:  提升免费模式期间发射子弹的速度, 3级加速攻速提升至300%！",
+
+    --商店
+    AutoChange = "购买点券时自动兑换金币",
+    ConfirmChange = "确认兑换",
+    ChangeText = "可兑换",
+    ScoreName = "金币",
+    TicketName = "点券",
+
+    --刮刮卡
+    ScratchCardGetAwardText = "刮刮卡获得",
+    ScratchCardExplain = "玩法说明:  免费刮刮卡金币奖励数=金币区x倍数区, 捕获任意飞机都有几率掉落免费刮刮卡最高奖励为";
+    ScratchCardMaxAward = "8000万";
+    ScratchCardBtnAll = "批量兑换";
+    ScratchCardBtnAllNum = "免费刮刮卡数量:  ";
+    ScratchCardBtnText = "兑奖";
+    ScratchCardExchangeAllTip1 = "是否确认使用\"批量兑换\"消耗掉您身上";
+    ScratchCardExchangeAllTip2 = "张刮刮卡",
+    ScratchCardScore = "金币区",
+    ScratchCardMult = "倍数区",
+    ScratchCardListMaxAward = "最高奖金8000万金币",
+    ScratchCardListCardIndex1 = "第",
+    ScratchCardListCardIndex2 = "张",
+    ScratchCardListDes1 = "卡序列",
+    ScratchCardListDes2 = "金币区",
+    ScratchCardListDes3 = "倍数区",
+    ScratchCardListDes4 = "总奖金",
+
+    --恭喜获得
+    GainScratchCard = "免费刮刮卡",
+    TouchClose = "点击任意位置关闭",
+
+    FreeLotteryNormalText = "捕获奖金飞机, 可累积奖池",
+    FreeLotteryLotteryText = "点击开始抽奖",
+    FreeLotteryStopText = "奖池累积关闭",
+    FreeLotteryFullText = "奖池已达上限, 停止累积",
+
+    FreeLotteryPool = "奖池:",
+
+    FreeLotteryChange = "礼票兑换",
+    FreeLotteryRule = "规则说明",
+    FreeLotteryNoShow = "敬请期待",
+
+    FreeLotteryChangeText1 = "在游戏大厅, 点击右上角图标“             ”打开“转转乐” ",
+    FreeLotteryChangeText2 = "点击按钮                               , 可进行礼票兑换",
+    FreeLotteryChangeText3 = "", --330000礼票可兑换100话费卡哦",--隐藏兑换话费字样
+
+    FreeLotteryRuleText = "<size=20>1.玩家在游戏内击毁奖金飞机:  <color=#EEB548>双子天使、烈焰、极寒、赤鸦、幻\n影, </color>会有3%的金币进入奖池, 用来抽奖; \n2.关闭奖池累积开关,击毁奖金飞机将获得100%的金币, 不会有3%的金币进入奖池; \n3.免费抽奖分为5档, 不同档位奖池需要在对应场次中抽取:  青铜抽奖=初级场，白银抽奖=中级场，黄金抽奖=高级场，铂金\n抽奖=专家场，至尊抽奖=荒漠蟹王; \n4.消耗对应档次的奖池金币进行免费抽奖, 获得对应奖品:<color=#EEB548>\n核弹头、金币; </color></size>",
+
+    FreeLotterySwitchTip = "是否确认关闭奖池开关？\n\n<size=22><color=#EEB548>关闭奖池开关后, 击毁奖金飞机将获得100%的金币, \n不会有3%的金币进入奖池</color></size>",
+
+    FreeLotteryState1Text1 = "<color=#f0c941>炮台倍数越高, 奖金累积越快！</color>",
+    FreeLotteryState1Text2 = "击毁奖金飞机会有3%的金币进入奖池, 用来抽奖",
+    FreeLotteryState2Text1 = "您可以进行更高级别的抽奖哦！",
+
+    FreeLotteryCurPool = "当前奖池",
+    FreeLotteryPoolSwitch = "奖池开关",
+
+    FreeLotteryCountDown = "秒后系统将自动抽取其中1个",
+
+    FreeLotteryTipCanLottery1 = "您距离";
+    FreeLotteryTipCanLottery2 = "仅差";
+    FreeLotteryTipCanLottery3 = "金币\n您确定继续抽奖吗？",
+
+    FreeLotterySharePoolTip = "飞机捕鱼场与经典四人场、乱斗二人场共用当前奖池！",
+
+    TipNotEnoughFreeLotteryScore = "您的奖池累积值不足",
+    FreeLotteryConfirmTip = "您确定进行一次%s吗?",
+
+
+    ---Piggybank
+    OpenPiggybank = "<size=16>点击开启</size>",
+    Settle = "结算",
+    PiggybankRuleText = "<size=20>1、在游戏中使用金币进行射击, 存钱罐会累积金币, 存钱罐存储上限为2亿金币; \n2、存钱罐分为2个状态:  待开启状态, 累积状态; \n3、每天的<color=#EEB548>0点, 8点, 16点</color>, 储钱罐金币会全部从“累积中状态”\n转移到“待开启状态”; \n4、存钱罐内<color=#EEB548>金币≥100, 才可进入“待开启状态”; </color>\n5、敲碎存钱罐后, 可获得“待开启状态”的存钱罐中的<color=#EEB548>全额金\n币, 更有机会搜出其他额外奖励</color></size>",
+    PiggybankNotEnough = "存钱罐不足%s,不可开启",
+    PiggybankNextText = "再搜搜",
+    PiggybankFinishText = "一键开启",
+    PiggybankFailText = "很遗憾, 什么都没找到",
+    PiggybankName = "存钱罐",
+    PiggybankOther = "开启存钱罐中...",
+    PiggybankFull = "存钱罐已达上限, 停止累积",
+    PiggybankStartText = "敲碎它",
+    PiggybankTipHit = "点击屏幕, 敲碎它可以获得金币",
+}
+
+PW_Config.SwitchGameConfig = {
+	[GC.HallClientCfg.GameID.LDBY] = {
+		name = "乱斗二人场", image = "tc_q"
+    },
+	[GC.HallClientCfg.GameID.F4BY] = {
+		name = "经典四人场", image = "tc_3"
+    },
+	[GC.HallClientCfg.GameID.DDS] = {
+		name = "欢乐打地鼠", image = "tc_3"
+    },
+	[GC.HallClientCfg.GameID.CX] = {
+		name = "扯旋", image = "tc_3"
+    },
+}
+
+PW_Config.WeaponIndex = {
+    [3001] = 1,
+    [3002] = 2,
+    [3003] = 3,
+    [3004] = 4
+}
+
+PW_Config.MedalConfig = {
+    [1] = {min = 0, max = 0, image = "Assets/Bundles/PW/PW_Atals/userinfo/hz_gx_0.png",},
+    [2] = {min = 1, max = 2, image = "Assets/Bundles/PW/PW_Atals/userinfo/hz_gx_1.png",},
+    [3] = {min = 3, max = 4, image = "Assets/Bundles/PW/PW_Atals/userinfo/hz_gx_2.png",},
+    [4] = {min = 5, max = 6, image = "Assets/Bundles/PW/PW_Atals/userinfo/hz_gx_3.png",},
+    [5] = {min = 7, max = 8, image = "Assets/Bundles/PW/PW_Atals/userinfo/hz_gx_4.png",},
+    [6] = {min = 9, max = 9, image = "Assets/Bundles/PW/PW_Atals/userinfo/hz_gx_5.png",},
+    [7] = {min = 10, image = "Assets/Bundles/PW/PW_Atals/userinfo/hz_gx_6.png",},
+}
+
+PW_Config.CheckUseFirework = function(baseValue)
+    return baseValue >= 500
+end
+
+-- 检查勋章系统
+PW_Config.CheckMedalIndex = function(vipLevel)
+    for i, v in ipairs(PW_Config.MedalConfig) do
+        if v.max and vipLevel <= v.max then
+            return i;
+        end
+    end
+    return 7;
+end
+
+--检测是否使用转盘
+PW_Config.CheckUseWheel = function(baseValue)
+	if baseValue >= 10 and baseValue < 35 then
+		return true
+	end
+	return false
+end
+
+--检测是否使用女神
+PW_Config.CheckUseNvShen = function(baseValue)
+	if baseValue >= 35 and baseValue < 60 then
+		return true
+	end
+	return false
+end
+
+-- 检测是否使用暴富
+PW_Config.CheckUseBaoFu = function(baseValue)
+	if baseValue >= 60 and baseValue < 105 then
+		return true
+	end
+	return false
+end
+
+-- 检测是否使用富甲天下
+PW_Config.CheckUseFuJiaTianXia = function(baseValue)
+	if baseValue >= 105 then
+		return true
+	end
+	return false
+end
+
+PW_Config.zOrder = {
+    [1000] = 7,
+    [2000] = 6,
+    [3000] = 6,
+    [4000] = 5,
+    [5000] = 4,
+    [6000] = 3,
+    [7000] = 2,
+    [115] = 1
+}
+
+-- 层级
+PW_Config.EnemyZOrder = setmetatable(PW_Config.zOrder, {
+    __index = function(myTable, key)
+        return 1;
+    end
+})
+
+PW_Config.CheckIsStarShip = function(type)
+    return type == 4000;
+end
+
+PW_Config.GetWreckingBallId = function()
+    return 5000;
+end
+
+PW_Config.Enemy = {
+    {
+        type = 6000,
+        name = "幸运轮",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xylboss.png",
+        freezeRotation = true,
+        explosionShakeScreen = 1,
+        explosionShakePhone = true,
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            type = "Boss",
+            mul = "Boss",
+            name = "幸运轮",
+            image = "Assets/Bundles/PW/PW_Sprite/Handbook/tsfj_xyl.png",
+        },
+        --这个值填了就固定z轴
+        zOrder = PW_Config.EnemyZOrder[6000],
+        className = "FortuneWheel",
+        canAutoLock = true,
+    },
+    {
+        type = 5000,
+        name = "破坏球",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_phq.png",
+        freezeRotation = true,
+        --死亡爆金币等级
+        explosionCoin = 3,
+        --死亡是否抖动屏幕
+        explosionShakeScreen = 1,
+        --死亡是否抖动手机
+        explosionShakePhone = true,
+        --锁死移动角度
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            type = "Boss",
+            mul = "Boss",
+            name = "破坏球入场",
+            image = "Assets/Bundles/PW/PW_Sprite/Handbook/tsfj_phq.png",
+        },
+        --这个值填了就固定z轴
+        zOrder = PW_Config.EnemyZOrder[5000],
+        className = "WreckingBall",
+        canAutoLock = true,
+    },
+    {
+        type = 4000,
+        name = "星际巡航",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_fcboss.png",
+        freezeRotation = true,
+        --死亡爆金币等级
+        explosionCoin = 3,
+        --死亡是否抖动屏幕
+        explosionShakeScreen = 1,
+        --死亡是否抖动手机
+        explosionShakePhone = true,
+        --锁死移动角度
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            type = "Boss",
+            mul = "大Boss",
+            name = "星际巡航入场",
+            image = "Assets/Bundles/PW/PW_Sprite/Handbook/tsfj_xjxh.png",
+        },
+        --这个值填了就固定z轴
+        zOrder = PW_Config.EnemyZOrder[4000],
+        className = "StarShip",
+        canAutoLock = true,
+    },
+    {
+        type = 3000,
+        name = "机械蝎",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xzboss.png",
+        freezeRotation = true,
+        explosionShakeScreen = 1,
+        explosionShakePhone = true,
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            type = "Boss",
+            mul = "大Boss",
+            name = "机械蝎入场",
+            image = "Assets/Bundles/PW/PW_Sprite/Handbook/tsfj_xiez.png",
+        },
+        --这个值填了就固定z轴
+        zOrder = PW_Config.EnemyZOrder[3000],
+        className = "Scorpion",
+        canAutoLock = true,
+    },
+    {
+        type = 2000,
+        name = "女王龙",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_flboss.png",
+        explosionShakeScreen = 1,
+        explosionShakePhone = true,
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            type = "Boss",
+            mul = "大Boss",
+            name = "女王龙入场",
+            image = "Assets/Bundles/PW/PW_Sprite/Handbook/tsfj_nfl.png",
+        },
+        --这个值填了就固定z轴
+        zOrder = PW_Config.EnemyZOrder[2000],
+        className = "Dragon",
+        canAutoLock = true,
+    },
+    {
+        type = 1000,
+        name = "爆裂金鲨",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_js.png",
+        freezeRotation = true,
+        --死亡爆金币等级
+        explosionCoin = 3,
+        --死亡是否抖动屏幕
+        explosionShakeScreen = 1,
+        --死亡是否抖动手机
+        explosionShakePhone = true,
+        --锁死移动角度
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            type = "Boss",
+            mul = "Boss",
+            name = "爆裂金鲨入场",
+            image = "Assets/Bundles/PW/PW_Sprite/Handbook/tsfj_njs.png",
+        },
+        --这个值填了就固定z轴
+        zOrder = PW_Config.EnemyZOrder[1000],
+        --爆炸鱼的类名, 普通鱼不用填
+        className = "ExplosionShark",
+        canAutoLock = true,
+    },
+    {
+        type = 115,
+        name = "烈焰风暴",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_lyfb.png",
+        freezeRotation = false,
+        explosionCoin = 3,
+        explosionShakeScreen = 0.5,
+        explosionShakePhone = true,
+        enemyScale = 0.85,
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            mul = "特殊奖励",
+            name = "烈焰风暴入场",
+        },
+        zOrder = PW_Config.EnemyZOrder[115],
+        className = "FlameStrike",
+        canAutoLock = true,
+    },
+    {
+        type = 102,
+        name = "弹药箱",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_jzx.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        explosionShakeScreen = 0.5,
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            mul = "特殊奖励",
+            name = "弹药箱入场",
+        }
+    },
+    {
+        type = 112,
+        name = "黑洞飞船",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_hd.png",
+        freezeRotation = true,
+        explosionCoin = 3,
+        explosionShakeScreen = 0.5,
+        special = true,
+        score = "<size=21>特殊奖励</size>",
+        appearTip = {
+            mul = "特殊奖励",
+            name = "黑洞飞船入场",
+        }
+    },
+    {
+        type = 113,
+        name = "小丑扑克",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_xcqq.png",
+        freezeRotation = true,
+        explosionCoin = 3,
+        explosionShakeScreen = 0.5,
+        special = true,
+        score = "<size=21>特殊玩法</size>",
+        appearTip = {
+            mul = "最高奖励1600倍",
+            name = "小丑扑克入场",
+        },
+        canAutoLock = true,
+    },
+    {
+        type = 114,
+        name = "幸运飞碟",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_zp.png",
+        freezeRotation = true,
+        explosionCoin = 3,
+        explosionShakeScreen = 0.5,
+        special = true,
+        score = "<size=21>特殊玩法</size>",
+        appearTip = {
+            mul = "最高奖励1500倍",
+            name = "幸运飞碟入场",
+        },
+        canAutoLock = true,
+    },
+    {
+        type = 31,
+        name = "光环飞机F1",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_31.png",
+        special = true,
+        enemyScale = 1.3,
+        score = "<size=21>随机</size>",
+        --爆炸鱼的类名, 普通鱼不用填
+        className = "HaloEnemy"
+    },
+    {
+        type = 32,
+        name = "光环飞机F2",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_32.png",
+        special = true,
+        enemyScale = 1.3,
+        score = "<size=21>随机</size>",
+        --爆炸鱼的类名, 普通鱼不用填
+        className = "HaloEnemy"
+    },
+    {
+        type = 111,
+        name = "双子天使",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_1.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>100"
+    },
+    {
+        type = 110,
+        name = "烈焰",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_2.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>80"
+    },
+    {
+        type = 109,
+        name = "极寒",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_3.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>70"
+    },
+    {
+        type = 104,
+        name = "赤鸦",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_8.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>60"
+    },
+    {
+        type = 103,
+        name = "幻影",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_9.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>50"
+    },
+    {
+        type = 105,
+        name = "嫣然",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_7.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>35"
+    },
+    {
+        type = 107,
+        name = "天鹰",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_5.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>30"
+    },
+    {
+        type = 106,
+        name = "迷彩",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_6.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>20"
+    },
+    {
+        type = 101,
+        name = "蓝鸟",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_10.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>18"
+    },
+    {
+        type = 108,
+        name = "赤日",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_4.png",
+        freezeRotation = true,
+        explosionCoin = 2,
+        score = "<size=21>分值:</size>15"
+    },
+    {
+        type = 5,
+        name = "紫虹",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xxj_3.png",
+        score = "<size=21>分值:</size>10"
+    },
+    {
+        type = 8,
+        name = "星火",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_11.png",
+        score = "<size=21>分值:</size>9"
+    },
+    {
+        type = 7,
+        name = "雷霆",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xxj_1.png",
+        score = "<size=21>分值:</size>8"
+    },
+    {
+        type = 3,
+        name = "蔷薇",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xxj_5.png",
+        score = "<size=21>分值:</size>7"
+    },
+    {
+        type = 6,
+        name = "白羽",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xxj_2.png",
+        score = "<size=21>分值:</size>6",
+
+    },
+    {
+        type = 1,
+        name = "红刹",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xxj_7.png",
+        score = "<size=21>分值:</size>5"
+    },
+    {
+        type = 4,
+        name = "黄蜂",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xxj_4.png",
+        score = "<size=21>分值:</size>4"
+    },
+    {
+        type = 9,
+        name = "蝎子",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_zxj_12.png",
+        score = "<size=21>分值:</size>3"
+    },
+    {
+        type = 2,
+        name = "绿风",
+        image = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xxj_6.png",
+        score = "<size=21>分值:</size>2"
+    },
+}
+
+PW_Config.EnemyMap = {};
+for _, v in ipairs(PW_Config.Enemy) do
+    PW_Config.EnemyMap[v.type] = v;
+end
+
+PW_Config.Shoot = {
+    shootLimitTime = 0.2,
+}
+
+-- 左右玩家的位置
+PW_Config.Position = {
+    [1] = {
+        batteryPos = {x = -320, y = 0},
+        medalPos = {x = -110, y = -30},
+        vipTagPos = {x = -110, y = -26},
+        takeoffPos = {x = 140, y = 28},
+        magicEmotionPos = {x = 150, y = 20},
+    },
+    [2] = {
+        batteryPos = {x = 320, y = 0},
+        medalPos = {x = 100, y = -30},
+        vipTagPos = {x = 100, y = -26},
+        takeoffPos = {x = -140, y = 28},
+        magicEmotionPos = {x = -150, y = 20},
+    },
+}
+
+PW_Config.BulletType = {
+    Normal = 0,
+    Free = 1,
+    Hole = 2,
+    Shark = 3,
+    Link = 4,
+    DialWeapon = 5,
+    Missile = 6,      --核弹类型
+    MachineGun = 7,
+    FlameRound = 8,
+    CaptureAll = 9,
+    PropBullet = 10,
+}
+
+PW_Config.LockEnemyList = {};
+local t = GC.HallLocalData.GetStrPlayerPrefs("PW_LockEnemyList");
+if t ~= "" then
+    local t = Json.decode(t);
+    for _, v in pairs(t) do
+        PW_Config.LockEnemyList[v] = true;
+    end
+end
+
+PW_Config.SetLockEnemyList = function(list)
+	PW_Config.LockEnemyList = list;
+    local t = {}
+    for i, v in pairs(PW_Config.LockEnemyList) do
+        table.insert(t,i);
+    end
+    local t = Json.encode(t);
+    GC.HallLocalData.SaveStrPlayerPrefs("PW_LockEnemyList", t);
+end
+
+PW_Config.IsLockEnemyListEmpty = function()
+    local empty = true;
+    for i,v in pairs(PW_Config.LockEnemyList) do
+        if v then
+            empty = false;
+            break
+        end
+    end
+    return empty
+end
+
+--操作说明配置
+PW_Config.Operation = {
+    [1] = {
+        w = 270,
+        h = 398,
+        name = {str = "锁定射击", x = -20, y = 185},
+        --可填6个, 不够再程序加
+        des1 =  {str = "<size=19>点击“             ”</size>", x = 5, y = 80},
+        des2 =  {str = "<size=19>图标, 可开启锁定</size>", x = 0, y = 37},
+        des3 =  {str = "<size=19>功能; 开启该功能</size>", x = -5, y = 7},
+        des4 =  {str = "<size=19>后, 可以锁定并持</size>", x = -8, y = -23},
+        des5 =  {str = "<size=19>续攻击目标<color=#EEB548>长按</color></size>", x = -13, y = -53},
+        des6 =  {str = "<size=19><color=#EEB548>图标, 可打开锁定</color></size>", x = -16, y = -83},
+        des7 =  {str = "<size=19><color=#EEB548>设置界面</color></size>", x = -51, y = -113},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/Common/zd_jn_sd.png", x = 26,y = 83,scale = 0.8},
+    },
+    [2] = {
+        w = 270,
+        h = 398,
+        name = {str = "自动技能", x = -20, y = 185},
+        des1 =  {str = "<size=19>点击“             ”</size>", x = 0, y = 80},
+        des2 =  {str = "<size=19>图标, 可以自动发</size>", x = -5, y = 37},
+        des3 =  {str = "<size=19>射子弹, 但需要玩</size>", x = -10, y = 7},
+        des4 =  {str = "<size=19>家自己控制方向</size>", x = -15, y = -23},
+        des5 =  {str = "<size=19><color=#EEB548>自动操作, 射击帮</color></size>", x = -20, y = -53},
+        des6 =  {str = "<size=19><color=#EEB548>手</color></size>", x = -80, y = -83},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/Common/zd_jn_zd.png", x = 22, y = 83, scale = 0.8},
+    },
+    [3] = {
+        w = 270,
+        h = 398,
+        name = {str = "散射技能", x = -20, y = 185},
+        des1 =  {str = "<size=19>点击“             ”</size>", x = 5, y = 80},
+        des2 =  {str = "<size=19>图标, 可开启散射</size>", x = 0, y = 37},
+        des3 =  {str = "<size=19>技能, 可以同时发</size>", x = -5, y = 7},
+        des4 =  {str = "<size=19>射三发子弹<color=#EEB548>三弹</color></size>", x = -10, y = -23},
+        des5 =  {str = "<size=19><color=#EEB548>齐发,威力无比</color></size>", x = -20, y = -53},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/Common/zd_jn_ss.png", x = 27, y = 83, scale = 0.8},
+    },
+    [4] = {
+        w = 270,
+        h = 398,
+        name = {str = "起飞技能", x = -20, y = 185},
+        des1 =  {str = "<size=19>点击炮台右侧<color=#EEB548>“起飞”</color></size>", x = 16, y = 80},
+        des2 =  {str = "<size=19>按钮, 玩家可以自</size>", x = -7, y = 37},
+        des2 =  {str = "<size=19>按钮, 玩家可以自</size>", x = -7, y = 37},
+        des3 =  {str = "<size=19>由切换飞机和炮台</size>", x = -11, y = 7},
+        des4 =  {str = "<size=19>这两种形态<color=#EEB548>自由</color></size>", x = -15, y = -23},
+        des5 =  {str = "<size=19><color=#EEB548>切形, 趣味无穷</color></size>", x = -20, y = -53},
+    },
+}
+
+--玩法说明配置
+PW_Config.PlayMethod = {
+    [1] = {
+        w = 320,
+        h = 398,
+        name = { str = "烈焰风暴", x = -30, y = 185 },
+        des1 = { str = "<size=19>击毁“            ”，有概率</size>", x = 5, y = 80 },
+        des2 = { str = "<size=19>触发<color=#EEB548>烈焰火轮攻击</color></size>", x = -5, y = 50 },
+        des4 = { str = "<size=19>共有4个火轮协助战斗</size>", x = -10, y = 20 },
+        des5 = { str = "<size=19>有机会获得<color=#EEB548>巨额财富</color></size>", x = -15, y = -10 },
+        image1 = { path = "Handbook", name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_lyfb.png", x = -15, y = 90, scale = 0.4 },
+    },
+    [2] = {
+        w = 320,
+        h = 398,
+        name = { str = "超级幸运轮", x = -30, y = 185 },
+        des1 = { str = "<size=19>击毁“              ”，有概率</size>", x = 5, y = 80 },
+        des2 = { str = "<size=19>触发特殊玩法-<color=#EEB548>幸运连连连</color>，</size>", x = 0, y = 50 },
+        des3 = { str = "<size=19>抽中带“        ”的倍率，</size>", x = -5, y = 20 },
+        des4 = { str = "<size=19>则可以继续<color=#EEB548>下一轮</color>游戏，</size>", x = -10, y = -10 },
+        des5 = { str = "<size=19>每轮<color=#EEB548>8</color>个倍率，每个倍率</size>", x = -15, y = -50 },
+        des6 = { str = "<size=19>抽中概率为<color=#EEB548>12.5%</color></size>", x = -15, y = -85 },
+        image1 = { path = "Handbook", name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xylboss.png", x = -10, y = 90, scale = 0.4 },
+        image2 = { path = "AwardFrame", name = "Assets/Bundles/PW/PW_Sprite/Handbook/ts_xyl.png", x = -15, y = 20, scale = 0.14 },
+    },
+    [3] = {
+        w = 320,
+        h = 398,
+        name = { str = "破坏球玩法", x = -30, y = 185 },
+        des1 = { str = "<size=19>击毁“              ”，可触发</size>", x = 5, y = 80 },
+        des2 = { str = "<size=19><color=#EEB548>仓鼠火炮支援</color>，全自动冲锋火</size>", x = 0, y = 30 },
+        des3 = { str = "<size=19>炮可粉碎一切威胁，火炮击毁</size>", x = -0, y = 0 },
+        des4 = { str = "<size=19>敌机，有概率获得</size>", x = -20, y = -30 },
+        des5 = { str = "<size=19><color=#EEB548>2-10倍金币奖励</color></size>", x = -22, y = -60 },
+        image1 = { path = "Handbook", name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_phq.png", x = -10, y = 90, scale = 0.4 },
+    },
+    [4] = {
+        w = 320,
+        h = 398,
+        name = { str = "星际巡航玩法", x = -30, y = 185 },
+        des1 = { str = "<size=19>击毁“              ”，有概率</size>", x = 5, y = 80 },
+        des2 = { str = "<size=19>触发普通模式或高级模式</size>", x = 0, y = 50 },
+        des3 = { str = "<size=19>普通模式：可获得<color=#EEB548>金币奖励</color></size>", x = -5, y = 20 },
+        des4 = { str = "<size=19>高级模式：可获得<color=#EEB548>特殊武器</color></size>", x = -10, y = -10 },
+        des5 = { str = "<size=19>“         ”有概率获得<color=#EEB548>双倍奖励</color></size>", x = -15, y = -50 },
+        des6 = { str = "<size=19>“         ”最高<color=#EEB548>5倍暴击奖励</color></size>", x = -20, y = -85 },
+        des7 = { str = "<size=19>“         ”高爆发大范围攻击</size>", x = -25, y = -120 },
+        image1 = { path = "Handbook", name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_fcboss.png", x = -10, y = 90, scale = 0.4 },
+        image2 = { path = "Handbook", name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ironfist.png", x = -98, y = -50, scale = 0.22 },
+        image3 = { path = "Handbook", name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_gamma.png", x = -90, y = -85.6, scale = 0.22 },
+        image4 = { path = "Handbook", name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_symmetra.png", x = -98, y = -120, scale = 0.22 },
+    },
+    [5] = {
+        w = 320,
+        h = 398,
+        name = {str = "机械蝎玩法", x = -30, y = 185},
+        des1 =  {str = "<size=19>击毁“             ”, 可触发</size>", x = -5, y = 80},
+        des2 =  {str = "<size=19>神秘十连抽,十连抽可获得</size>", x = 0, y = 50},
+        des3 =  {str = "<size=19><color=#EEB548>金币、专家级武器碎片、</color></size>", x = -5, y = 20},
+        des4 =  {str = "<size=19><color=#EEB548>核弹头</color>奖励</size>", x = -10, y = -10},
+        des5 =  {str = "<size=19>卡牌等级由低到高分别为</size>", x = -15, y = -35},
+        des6 =  {str = "<size=19><color=#EEB548>绿、蓝、紫、红</color></size>", x = -20, y = -60},
+        des7 =  {str = "<size=19>级别越高, 奖励越丰厚</size>", x = -25, y = -85},
+		des8 =  {str = "<size=19>概率:  绿卡30%、蓝卡40%、</size>", x = -15, y = -110},
+		des9 =  {str = "<size=19>紫卡20%、红卡10%</size>", x = -25, y = -135},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_xzboss.png", x = -24, y = 90, scale = 0.4},
+    },
+    [6] = {
+        w = 320,
+        h = 398,
+        name = {str = "小丑扑克玩法", x = -30, y = 185},
+        des1 =  {str = "<size=19>击毁“             ”, 可触发</size>", x = -8, y = 80},
+        des2 =  {str = "<size=19>特殊玩法-翻牌大奖</size>", x = -28, y = 50},
+        des3 =  {str = "<size=19><color=#EEB548>最高可获得1,600倍奖励</color></size>", x = -19.4, y = 20},
+        des4 =  {str = "<size=19><color=#EEB548>牌型:  </color>散牌10倍,对子30倍</size>", x = -14.5, y = -10},
+        des5 =  {str = "<size=19>顺子50倍,同花80倍</size>", x = -47, y = -35},
+        des6 =  {str = "<size=19><color=#EEB548>同花顺100倍,豹子200倍</color></size>", x = -28.85, y = -60},
+        des7 =  {str = "<size=19><color=#EEB548>金牌:1张2倍,2张4倍,3张8倍</color></size>", x = -16, y = -85},
+        des8 =  {str = "<size=19>最终的金币计算:  </size>", x = -66.7, y = -110},
+        des9 =  {str = "<size=19><color=#EEB548>炮台倍数x牌型奖励x金牌奖励</color></size>", x = -21, y = -135},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_xcqq.png", x = -24, y = 90, scale = 0.4},
+    },
+    [7] = {
+        w = 320,
+        h = 398,
+        name = {str = "幸运转盘玩法", x = -30, y = 185},
+        des1 =  {str = "<size=19>击毁“             ”, 可触发</size>", x = -4.85, y = 80},
+        des2 =  {str = "<size=19>特殊玩法-幸运转盘</size>", x = -26, y = 50},
+        des3 =  {str = "<size=19><color=#EEB548>最高可获得1,500倍奖励</color></size>", x = -18.75, y = 20},
+        des4 =  {str = "<size=19>内圈最高倍数:  <color=#EEB548>500倍</color></size>", x = -32.7, y = -10},
+        des5 =  {str = "<size=19>外圈最高倍数:  <color=#EEB548>3倍</color></size>", x = -49, y = -40},
+        des6 =  {str = "<size=19>最终的金币计算:</size>", x = -63.9, y = -70},
+        des7 =  {str = "<size=19><color=#EEB548>炮台倍数x内圈倍数x外圈倍数</color></size>", x = -12.8, y = -100},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_zp.png", x = -21, y = 90, scale = 0.4},
+    },
+    [8] = {
+        w = 310,
+        h = 398,
+        name = {str = "免费模式玩法", x = -30, y = 185},
+        des1 =  {str = "<size=19>击毁“             ”, 可获得</size>", x = 0, y = 80},
+        des2 =  {str = "<size=19><color=#EEB548>8~12秒</color>免费模式时间; </size>", x = -10.2, y = 55},
+        des3 =  {str = "<size=19>击毁“             ”, 可获得</size>", x = -7.8, y = 1.9},
+        des4 =  {str = "<size=19>3组免费子弹, 共<color=#EEB548>24~36</color></size>", x = -18.3825, y = -24.4},
+        des5 =  {str = "<size=19><color=#EEB548>秒</color>免费模式时间; </size>", x = -49.3, y = -50.9},
+        des6 =  {str = "<size=19>免费模式期间:  </size>", x = -63.7, y = -78.2},
+        des7 =  {str = "<size=19>1.发射速度比普通模式高1倍</size>", x = -13.2, y = -104.56},
+        des8 =  {str = "<size=19>2.无法调整炮台倍数</size>", x = -47.7, y = -129},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_ts_jzx.png", x = -13, y = 92, scale = 0.4},
+        image2 = {name = "Assets/Bundles/PW/PW_Sprite/Handbook/tj_flboss.png", x = -22.2, y = 13.3, scale = 0.4},
+    },
+    [9] = {
+        w = 300,
+        h = 398,
+        name = {str = "分裂属性:         ", x = -30, y = 185},
+        des1 =  {str = "<size=19>分裂:  击中目标后, <color=#EEB548>有概率</color></size>", x = 6.7, y = 89.29},
+        des2 =  {str = "<size=19><color=#EEB548>分裂出多发子弹</color>, 攻击附近</size>", x = 4.720001, y = 61.7},
+        des3 =  {str = "<size=19>敌机</size>", x = -80.7, y = 32.2},
+        des4 =  {str = "<size=19>1级分裂:  <color=#EEB548>8%概率</color>触发分裂</size>", x = -5.8, y = -2.92},
+        des5 =  {str = "<size=19>2级分裂(大对子):  <color=#EEB548>20%</color></size>", x = -10.8, y = -32.13},
+        des6 =  {str = "<size=19><color=#EEB548>概率</color>触发分裂</size>", x = -62.8, y = -57.64},
+        des7 =  {str = "<size=19>3级分裂(大三元):  <color=#EEB548>50%</color></size>", x = -15.19, y = -83.6},
+        des8 =  {str = "<size=19><color=#EEB548>概率</color>触发分裂</size>", x = -68.1, y = -108.7},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_1.png", x = 93.53, y = 187.5, scale = 0.6},
+    },
+    [10] = {
+        w = 300,
+        h = 398,
+        name = {str = "连电属性:         ", x = -30, y = 185},
+        des1 =  {str = "<size=19>连电:  击中目标后, <color=#EEB548>有概率</color></size>", x = 6.7, y = 89.29},
+        des2 =  {str = "<size=19><color=#EEB548>触发连电效果</color>, 攻击屏幕内</size>", x = 4.720001, y = 61.7},
+        des3 =  {str = "<size=19>敌机</size>",x = -80.7,y = 32.2},
+        des4 =  {str = "<size=19>1级连电:  <color=#EEB548>8%概率</color>触发连电</size>", x = -5.8, y = -2.92},
+        des5 =  {str = "<size=19>2级连电(大对子):  <color=#EEB548>20%</color></size>", x = -10.8, y = -32.13},
+        des6 =  {str = "<size=19><color=#EEB548>概率</color>触发连电</size>", x = -62.8, y = -57.64},
+        des7 =  {str = "<size=19>3级连电(大三元):  <color=#EEB548>50%</color></size>", x = -15.19, y = -83.6},
+        des8 =  {str = "<size=19><color=#EEB548>概率</color>触发连电</size>", x = -68.1, y = -108.7},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_2.png", x = 93.53, y = 187.5, scale = 0.6},
+    },
+    [11] = {
+        w = 300,
+        h = 398,
+        name = {str = "暴击属性:         ", x = -30, y = 185},
+        des1 =  {str = "<size=19>暴击:  击毁目标, 有概率</size>", x = 6.699997, y = 89.29},
+        des2 =  {str = "<size=19>触发<color=#EEB548>多倍奖励暴击</color></size>", x = -18.6, y = 61.7},
+        des3 =  {str = "<size=19>1级暴击:  <color=#EEB548>20%概率</color>触发<color=#EEB548>2倍</color></size>", x = 3.8, y = 31.2},
+        des4 =  {str = "<size=19><color=#EEB548>奖励暴击</color></size>", x = -69.16, y = 7.1},
+        des5 =  {str = "<size=19>2级暴击(大对子):  <color=#EEB548>40%</color></size>", x = -4.4, y = -21.84},
+        des6 =  {str = "<size=19><color=#EEB548>概率</color>触发<color=#EEB548>2~3倍奖励暴击</color></size>", x = -17.1, y = -46.6},
+        des7 =  {str = "<size=19>3级暴击(大三元):  <color=#EEB548>80%</color></size>", x = -11.2, y = -78.6},
+        des8 =  {str = "<size=19>概率触发<color=#EEB548>3~5倍奖励暴击</color></size>", x = -23.7, y = -105.1},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_3.png", x = 93.53, y = 187.5, scale = 0.6},
+    },
+    [12] = {
+        w = 300,
+        h = 398,
+        name = {str = "加速属性:         ", x = -30, y = 185},
+        des1 =  {str = "<size=19>加速:  <color=#EEB548>提升免费模式期间</color></size>", x = 6.699997, y = 89.29},
+        des2 =  {str = "<size=19>发射子弹的速度</size>", x = -22.89, y = 61.7},
+        des3 =  {str = "<size=19>1级加速:  攻速<color=#EEB548>提升20%</color></size>", x = -7.4, y = 27.11},
+        des4 =  {str = "<size=19>2级加速(大对子):  攻速</size>", x = -2.94, y = -3.8},
+        des5 =  {str = "<size=19><color=#EEB548>提升80%</color></size>", x = -72.68, y = -30.1},
+        des6 =  {str = "<size=19>3级加速(大三元):  攻速</size>", x = -6.68, y = -56.7},
+        des7 =  {str = "<size=19><color=#EEB548>提升300%</color></size>", x = -70.52, y = -80.08},
+        image1 = {name = "Assets/Bundles/PW/PW_Sprite/FreeModel/PW_FreeItem_4.png", x = 93.53, y = 187.5, scale = 0.6},
+    },
+}
+
+PW_Config.FreeLotteryName = {
+    [1] = "青铜抽奖",
+    [2] = "白银抽奖",
+    [3] = "黄金抽奖",
+    [4] = "铂金抽奖",
+    [5] = "至尊抽奖",
+}
+
+--免费奖池道具映射表
+PW_Config.FreeLotteryItem = {
+    ["Rocket1"] = {
+        id = 1000, imagePath = "Assets/Bundles/PW/PW_Sprite/Common/mfcj_ej_1.png", clientId = "1",BoomRange = 2
+    },
+    ["Rocket2"] = {
+        id = 1001, imagePath = "Assets/Bundles/PW/PW_Sprite/Common/mfcj_ej_2.png", clientId = "2",BoomRange = 2.5
+    },
+    ["Rocket3"] = {
+        id = 1002, imagePath = "Assets/Bundles/PW/PW_Sprite/Common/mfcj_ej_3.png", clientId = "3",BoomRange = 3
+    },
+    ["Rocket4"] = {
+        id = 1003, imagePath = "Assets/Bundles/PW/PW_Sprite/Common/mfcj_ej_4.png", clientId = "4",BoomRange = 4
+    },
+}
+
+PW_Config.FreeLotteryAwardConfig = {
+    [1] = { id = 1, name = "金币", clientId = 6, icon = "special_item_10" },
+    [2] = { id = 2, name = "钻石", clientId = 7, icon = "special_item_11" },
+    [3] = { id = 3, name = "点券", clientId = 5, icon = "special_item_12" },
+    [1000] = { id = 1000, name = "青铜弹头", clientId = 1, icon = "mfcj_jl_p1_13" },
+    [1001] = { id = 1001, name = "白银弹头", clientId = 2, icon = "mfcj_jl_p2_13" },
+    [1002] = { id = 1002, name = "黄金弹头", clientId = 3, icon = "mfcj_jl_p3_13" },
+    [1003] = { id = 1003, name = "铂金弹头", clientId = 4, icon = "mfcj_jl_p4_13" },
+}
+
+--服务器回包id找到配置
+PW_Config.GetRocketItemIdById = function(id)
+    for _,v in pairs(PW_Config.FreeLotteryItem) do
+        if v.id == id then
+            return v;
+        end
+    end
+end
+
+--客户端通过索引找到配置
+PW_Config.GetRocketItemIdByIndex = function(index)
+    if PW_Config.FreeLotteryItem["Rocket" .. index] then
+        return PW_Config.FreeLotteryItem["Rocket" .. index].id;
+    elseif index == 5 then
+        return index;
+    else
+        GC.HallUtils.LogError("Config 配置的"..index.."核弹错误");
+    end
+end
+
+--碎片抽奖
+PW_Config.SpecialLoop = {
+    contortLaser = "PW_ContinuousLaser";
+    arrowHit = "PW_Blast";
+    --用了要替换, 现在镭射炮使用的contortLaser
+    laser = "";
+    ball = "PW_BallEnergy";
+}
+
+PW_Config.AudioEffect = {
+    --转盘转
+    dialWeapon1 = "PW_Turn";
+    --转盘武器抽到
+    dialWeapon2 = "PW_reward";
+    --扭曲激光发射
+    contortLaserShoot = "PW_LaserEmission";
+    contortLaserBattery = "PW_LaserDown";
+    --激光炮
+    laserBattery = "PW_LaserDown";
+    laserShoot = "PW_LspFshe";
+    --箭雨
+    arrowBattery = "PW_ArrowReadyOne";
+    arrowShoot = "PW_ArrowLaunch";
+    --球形炮
+    ballBattery = "PW_LaserDown";
+    ballShoot = "PW_BallLauuch";
+    --暴击炮
+    doubleBattery = "PW_LaserDown";
+
+    dialWeaponEndEff = "PW_Settle_BaoFu1";
+}
+
+PW_Config.DialWeapon = {
+    Name = "轮盘武器";
+
+    Name2 = "<color=#FCFF00FF>点击开启</color>";
+
+    StateText1 = "抽奖可获得特殊武器";
+
+    StateText2 = "恭喜获得1次抽奖机会";
+
+    Record1 = "角色名";
+
+    Record2 = "武器名称";
+
+    Record3 = "获奖记录";
+
+    Help1 = {
+        -- [1] = {str = "<size=25>轮盘武器使用说明:  </size>", x = 60, y = 9.2},
+        [1] = {str = "<size=20>1.点击转盘上的<color=#EEB548>“旋转”</color>按钮, 消耗对应的<color=#EEB548>“武器碎片”</color>可获得特殊武器</size>", x = 56, y = -21},
+        [2] = {str = "<size=20>2.攻击屏幕上的飞机, 都有概率获得武器碎片</size>", x = 52, y = -51.2},
+        [3] = {str = "<size=20>3.各场次启动转盘需要消耗的碎片分别是:  初级场:  <color=#EEB548>初级武器碎片</color>, 中级场:  <color=#EEB548>中级武器碎片</color>, </size>", x = 48, y = -81.4},
+        [4] = {str = "<size=20>高级场:  <color=#EEB548>高级武器碎片</color>, 专家场:  <color=#EEB548>专家武器碎片</color></size>", x = 44, y = -111.6},
+        [5] = {str = "<size=20>4.使用特殊武器可击毁屏幕上的飞机, 获得金币奖励</size>", x = 40, y = -141.8},
+        [6] = {str = "<size=20>5.特殊武器介绍:  </size>", x = 32, y = -172.2},
+        [7] = {str = "<size=20>(1)暴击炮:  击毁所有飞机都会触发暴击, 可获得<color=#EEB548>双倍奖励</color></size>", x = 28, y = -202.4},
+        [8] = {str = "<size=20>(2)镭射炮:  向指定方向, 发射镭射光波进行 <color=#EEB548>范围攻击</color></size>", x = 24, y = -232.6},
+        [9] = {str = "<size=20>(3)毁天灭地:  发射后可触发<color=#EEB548>全屏攻击</color>, 超高伤害瞬间爆炸</size>", x = 20, y = -262.8},
+        [10] = {str = "<size=20>(4)万炮齐发:  发射后, 在屏幕中间<color=#EEB548>分裂出大量子弹</color>攻击屏幕上的飞机</size>", x = 16, y = -293},
+        [11] = {str = "<size=20>(5)扭曲激光:  发射一条紫色激光, 横扫屏幕上的飞机<color=#EEB548>左右滑动, 可控制激光攻击区域</color></size>", x = 12, y = -323.2},
+        [12] = {str = "<size=20>6.每个场次特殊武器倍数不同, <color=#EEB548>初级场:  60, 中级场:  500, 高级场:  3000, 专家场:  10000</color></size>", x = 8, y = -353.4},
+		[13] = {str = "<size=20>7.VIP等级不同,<color=#EEB548>”武器碎片”</color>持有上限不同,<color=#EEB548>VIP≤1,碎片上限350、VIP=2,碎片上限400</color></size>", x = 3, y = -383.4},
+        [14] = {str = "<size=20><color=#EEB548>VIP=3,碎片上限500、VIP=4,碎片上限600、VIP=5,碎片上限800、VIP≥6,碎片上限无限制</color></size>", x = -3, y = -413.4},
+	};
+
+    Text1 = "武器碎片不足, 是否消耗 <color=#EEB548>%s金币</color> 进行抽奖\n\n剩余次数:  <color=#EEB548>%s</color>/%s";
+
+    Text2 = "<size=20>本次抽奖需要消耗 <color=#EEB548>%s金币</color>, 您当前的金币或碎片不足, \n是否前往<color=#EEB548>商城补充金币</color>进行抽奖</size>";
+
+    Text3 = "碎片不足,可攻击屏幕上的飞机掉落";
+
+    Text4 = "<size=20>您的VIP等级不足, 是否前往提升VIP等级, 获得暴击炮武器！\n<color=#EEB548>关闭后将视为放弃双倍奖励, 重新摇奖！</color></size>";
+
+    Text5 = "<size=20>旋转</size>";
+
+    Text6 = "武器倍数";
+
+    Text7 = "获奖记录";
+
+    Title1 = "玩法说明";
+
+    Text8 = "<size=20>关闭界面后视为<color=#EEB548>放弃暴击炮武器</color>将重新摇奖</size>";
+
+    Text9 = "开启轮盘武器中...";
+
+    Text10 = "开启蝎王秘宝中...";
+
+    Text11 = "鸿运乐翻天";
+
+    Text12 = "退场倒计时";
+
+    Text13 = "特殊奖励";
+
+    Text14 = "炮台倍率越高, 可获得<color=#FCFF00FF>特殊奖励越多</color>";
+
+    Tip1 = "轮盘武器抽奖中, 暂不可关闭弹窗";
+
+    Tip2 = "使用轮盘武器中, 暂不可点击";
+
+    Tip3 = "使用免费子弹中, 暂不可点击";
+
+    Tip4 = "特殊模式中, 暂不可使用",
+
+    Tip5 = "鸿运乐翻天",
+
+    Tip6 = "金币不足, 无法开启双倍",
+
+    Tip7 = "消耗双倍金币, 发射两颗子弹",
+
+    GoShop = "立即前往";
+
+    GoSho2 = "立即前往";
+
+    GoSho3 = "立即购买";
+
+    TimeText = "%02d:%02d:%02d %02d/%02d";
+}
+
+PW_Config.DialWeaponDropCardName = {
+    [1] = {
+        [0] = "金币",
+    },
+    [2] = {
+        [3001] = "初级武器碎片",
+        [3002] = "中级武器碎片",
+        [3003] = "高级武器碎片",
+        [3004] = "专家武器碎片",
+    },
+    [3] = {
+        [1000] = "青铜核弹头",
+        [1001] = "白银核弹头",
+        [1002] = "黄金核弹头",
+        [1003] = "铂金核弹头",
+    },
+}
+
+PW_Config.DialWeaponDropCardIndex = {
+    [0] = 0,
+    [3001] = 1,
+    [3002] = 2,
+    [3003] = 3,
+    [3004] = 4,
+    [1000] = 1000,
+    [1001] = 1001,
+    [1002] = 1002,
+    [1003] = 1003
+}
+
+PW_Config.DialWeaponBatteryType = {
+    ContortLaser = 1,
+    Laser = 2,
+    Arrow = 3,
+    Ball = 4,
+    Double = 5,
+}
+
+-- 转盘武器名称
+PW_Config.DialWeaponBattery = {
+    [1] = {name = "扭曲激光"};
+    [2] = {name = "镭射炮"};
+    [3] = {name = "毁天灭地"};
+    [4] = {name = "万炮齐发"};
+    [5] = {name = "暴击炮"};
+}
+
+-- 转盘武器使用VIP
+PW_Config.DialWeaponBatteryVIP = {
+    [1] = 3;
+    [2] = 0;
+    [3] = 0;
+    [4] = 0;
+    [5] = 0;
+}
+
+--十连抽卡片位置
+PW_Config.DialWeaponDropCardPos = {
+    Vector3(-13.5,-2,0),
+    Vector3(-10.5,0,0),
+    Vector3(-7.5,2,0),
+    Vector3(-4.5,4,0),
+    Vector3(-1.5,5,0),
+    Vector3(1.5,5,0),
+    Vector3(4.5,4,0),
+    Vector3(7.5,2,0),
+    Vector3(10.5,0,0),
+    Vector3(13.5,-2,0),
+}
+
+PW_Config.DialWeaponDropCardColors = {
+    [1] = "<color=#5BFF91>%s</color>",
+    [2] = "<color=#49C9F8>%s</color>",
+    [3] = "<color=#FFB7FB>%s</color>",
+    [4] = "<color=#FF7D5F>%s</color>",
+}
+
+PW_Config.DialWeaponWheel = {
+   [1] = { 200, 250, 300, 350 },
+   [2] = { 400,450,500,550 },
+   [3] = { 600,800 },
+   [4] = { 3000 },
+}
+
+local AnimationID = {
+    [1] = { id = 1, name = "FortuneWheel" },
+    [2] = { id = 2, name = "GoldenToad" },
+}
+
+--获取幸运轮动画
+PW_Config.GetAnimationID = function(name)
+    for _, config in ipairs(AnimationID) do
+        if config.name == name then
+            return config.id;
+        end
+    end
+    return -1;
+end
+
+
+return PW_Config

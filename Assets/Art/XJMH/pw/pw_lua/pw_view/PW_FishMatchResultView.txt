@@ -1,0 +1,198 @@
+local GC = require("PW_GC")
+
+local View = GC.ViewBase.Extend("PW_FishMatchResultView",'Top')
+
+local FishMatchConfig = GC.FishMatchConfig
+
+function View:OnCreate()
+    self:Init();
+    self:EnterAction()
+end
+
+function View:EnterAction()
+	if self.actionPlaying then return end
+    self.actionPlaying = true;
+	self.Root.localScale = Vector3(0.01,0.01,0.01);
+	self:RunAction(self.Root, {"scaleTo", 1, 1, 0.3, ease = GC.Action.EOutBack,function()
+		self.actionPlaying = false;
+	end})
+end
+
+function View:ExitAction()
+	if self.actionPlaying then return end
+	self.actionPlaying = true;
+    self:RunAction(self.Root, {"scaleTo", 0.01, 0.01, 0.3, ease = GC.Action.EInBack,function()
+		self:Destroy();
+	end})
+end
+
+function View:Init()
+    self.Root = self:FindChild('Root')
+    self.RankTran = self.Root:FindChild("Rank");
+    self.resultTran = self.Root:FindChild("Result");
+    self.bottomBtns = self.Root:FindChild("bottomBtns");
+    self.resultTotalNum = self.Root:FindChild("num"):GetComponent("Text");
+    self.MatchTime = self.Root:FindChild('MatchTime'):GetComponent('Text')
+    self.failTips = self.Root:FindChild("failTips");
+
+    self.WinnerList={};
+    for i=1,3 do
+        local item = self.RankTran:FindChild(i);
+        table.insert(self.WinnerList,item)
+    end
+
+    self:AddClick(self.bottomBtns:FindChild("sure"),function()
+        --发送领取奖励
+        GC.NetworkMgr.Request("GetMatchReward",{
+            match = self.matchInfo,
+        });
+        self:ExitAction()
+    end)
+
+    self.failTips.text = FishMatchConfig.failTips
+
+    self:InitResult();
+
+    self:TestResult()
+end
+
+function View:InitResult()
+    self.resultCoinText = self.resultTran:FindChild("center/1/center/num"):GetComponent("Text");
+    self.resultAddText = self.resultTran:FindChild("center/1/add"):GetComponent("Text");
+    self.luckyCoinText = self.resultTran:FindChild("center/2/center/num"):GetComponent("Text");
+    self.goodsImage = self.resultTran:FindChild("center/3/goods"):GetComponent("Image");
+    self.goodsNum = self.resultTran:FindChild("center/3/num"):GetComponent("Text");
+    self.cardImage = self.resultTran:FindChild("center/4/card"):GetComponent("Image");
+    self.BtnText = self.bottomBtns:FindChild("sure/text"):GetComponent('Text')
+
+    self.totalIdditionList = {};
+    for i=1,4 do
+        local item =self.resultTran:FindChild("center/"..i);
+        table.insert(self.totalIdditionList,item)
+    end
+end
+
+function View:TestResult()
+    local data = {
+        match = {
+            matchId = 1,
+            date = '1111',
+            roundId = 12,
+        },
+        rankList = {
+            [1] = {
+                rank = 1,icon = '',name = '第一名',
+            },
+            [2] = {
+                rank = 2,icon = '',name = '第二名',
+            },
+            [3] = {
+                rank = 3,icon = '',name = '第三名',
+            },
+        },
+        selfRank = 1,
+        matchReward = {
+            [1] = {id = 100,num = 65846},
+            [2] = {id = 1001,num = 10},
+        },
+        luckyReward = {
+            [1] = {id = 100,num = 123},
+        }
+    }
+    self:HandleMatchResult(data);
+end
+
+--比赛结果
+function View:HandleMatchResult(res)
+    self.matchInfo = res.match
+    local isPrize = false;--是否进入奖圈
+    local isLucky = false;--是否获得幸运奖
+    local rNum = #res.rankList;
+    for i,v in ipairs(self.WinnerList) do
+        if i<=rNum then
+            if res.rankList[i].icon then
+                GC.Extend.SetUrlImage(res.rankList[i].icon,v:FindChild("Head/Image"),'FishMatchResult')
+            end
+            v:FindChild("Name/Text"):GetComponent("Text").text = res.rankList[i].name;
+            v:SetActive(true);
+        else
+            v:SetActive(false);
+        end
+    end
+
+    self.totalIdditionList[1]:SetActive(false);
+    self.totalIdditionList[2]:SetActive(false);
+    self.totalIdditionList[3]:SetActive(false);
+    self.totalIdditionList[4]:SetActive(false);
+    
+    local rewardNum = 0;
+    local isGetGoods = false;
+    if res.matchReward then
+        for i,v in ipairs(res.matchReward) do
+            if v.id == FishMatchConfig.CoinId then
+                rewardNum = v.num;
+                isPrize = true;    --进入奖圈
+            else
+                isGetGoods = true;
+                if FishMatchConfig.CheckIsTorpedo(v.id) then
+                    self.totalIdditionList[3]:SetActive(true);
+                    FishMatchConfig.RefreshAwardImage(self.goodsImage,self.goodsImage.transform,v.id)
+                    self.goodsNum.text = 'x'..v.num
+                elseif v.id == FishMatchConfig.PhoneSecuritiesId then
+                    self.totalIdditionList[4]:SetActive(true);
+                    FishMatchConfig.RefreshAwardImage(self.cardImage,self.cardImage.transform,v.num)
+                end
+            end
+        end
+    end
+
+    if isPrize then
+        self.resultAddText.text = "";
+        self.resultCoinText.text = GC.Extend.GoldNumberFormat(rewardNum, 3);
+        self.totalIdditionList[1]:SetActive(true);
+    end
+
+    if res.luckyReward then
+        for i,v in ipairs(res.luckyReward) do
+            if v.id == FishMatchConfig.CoinId then
+                isLucky = true
+                self.luckyCoinText.text = GC.Extend.GoldNumberFormat(v.num, 3);
+                self.totalIdditionList[2]:FindChild("luckyIcon/Text").text = ""
+                self.totalIdditionList[2]:FindChild("add"):SetActive(isPrize);
+                self.totalIdditionList[2]:SetActive(true);
+            end
+        end
+    end
+
+    if isPrize then
+        self.resultTotalNum.text = string.format(FishMatchConfig.matchRankTips, res.selfRank);
+    elseif isLucky then
+        self.resultTotalNum.text = FishMatchConfig.matchLuckyTips
+    else
+        self.resultTotalNum.text = FishMatchConfig.NoRankTip;
+    end
+
+    if isPrize or isLucky then
+        self.failTips:SetActive(false);
+        self.resultTran:SetActive(true);
+        self.bottomBtns:SetActive(true);
+        self.BtnText.text = FishMatchConfig.ResultBtnText[1]
+    else
+        self.failTips:SetActive(true);
+        self.bottomBtns:SetActive(true)
+        self.resultTran:SetActive(false);
+        self.BtnText.text = FishMatchConfig.ResultBtnText[2]
+    end
+
+    self.MatchTime.text = string.format(FishMatchConfig.MatchTimeStr,self.matchInfo.date)
+end
+
+function View:UnregisterEvent()
+	GC.Notification.UnregisterAll(self);
+end
+
+function View:OnDestroy()
+    self:UnregisterEvent();
+end
+
+return View

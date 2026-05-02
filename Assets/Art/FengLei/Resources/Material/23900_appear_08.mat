@@ -1,0 +1,200 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 23900_appear_08
+  m_Shader: {fileID: 4800000, guid: d2eef95953952a2408f5a091e562c373, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _CUSTOMLIGHT_ON_ON
+  - _FIXSUBSTANCEPAINTER_ON
+  - _HAIRMASK_ON
+  - _RIM_ON
+  - _USEINDIRSPECULAR_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _MainTex:
+        m_Texture: {fileID: 2800000, guid: 6e1ecc11e97022b4f8403854f8be5ae3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _texcoord:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _AOScale: 1
+      _AlphaClip: 0
+      _AlphaCutoff: 0.5
+      _AlphaTestEnable: 0
+      _AlphaThrehold: 0
+      _BloomClamp: 1
+      _Brightness: 1
+      _CUSTOMLIGHT_ADD: 0
+      _CUSTOMLIGHT_ON: 1
+      _CameraFOV: 126.81
+      _ClearcoatContrast: 1
+      _ClearcoatEnable: 0
+      _ClearcoatIntensity: 1
+      _ClearcoatMipmapLevel: 0
+      _ClearcoatSaturation: 1
+      _ClearcoatSmooth: 0.25
+      _ClearcoatThreshold: 0
+      _Contrast: 1
+      _CullMode: 2
+      _CustomAddLightIntensity: 0.4
+      _CustomMainLightIntensity: 0.6
+      _DISSOLVE_ON: 0
+      _DarkSmooth: 0.35
+      _DarkThreshold: 0.58
+      _DirectionalFresnel: 0
+      _DissAmount: 0
+      _DissolveSpread: 0.11
+      _DstBlend: 0
+      _EdgeIntensity: 10
+      _EdgeWidth: 0.5
+      _EmissionBlend: 0
+      _EmissionChannel: 0
+      _EmissionExposure: 0
+      _EnablePersp: 0
+      _FalloffFactor: 0.5
+      _FixBrightness: 1.05
+      _FixContrast: 1.05
+      _FixSaturation: 1.05
+      _FixSubstancePainter: 1
+      _FresnelIntensity: 1
+      _FresnelSmooth: 0.5
+      _FresnelThreshold: 1
+      _Fresnel_qd: 3.13
+      _FrozenAlpha: 1
+      _FrozenCubeIndensity: 1.3
+      _FrozenCubeMipmapLevel: 1
+      _FrozenDiffuseIntensity: 0.2
+      _FrozenDisortion: 0
+      _FrozenEnable: 0
+      _FrozenNormalMapScale: 1
+      _FrozenSpecularPow: 5
+      _HairCutoff: 0.5
+      _HairMaskEnable: 1
+      _HairOffset2X: 4.3
+      _HairOffset2Y: -0.8
+      _HairOffsetX: -1
+      _HairOffsetY: 1
+      _HairSpecular2Intensity: 1
+      _HairSpecularIntensity: 1
+      _HalfLambertFactor: 0
+      _HitRimHardness: 7
+      _HitRimRange: 1
+      _Hit_RIM: 0
+      _IgnoreRoughness: 0
+      _IndirPow: 5
+      _IndirRadius: 0
+      _Iridescence: 1
+      _IridescenceEnhance: 1
+      _IridescenceThickness: 1
+      _IridescenceThickness2: 1
+      _Iridescence_Enhance_On: 0
+      _Iridescence_On: 0
+      _MainTexMipmapBias: 0
+      _MatcapEnable: 0
+      _MatcapPow: 1
+      _MatcapRotation: 0
+      _MatcapScale: 1
+      _MedSmooth: 0.25
+      _MedThreshold: 1
+      _MetalCompensate: 0
+      _MetalReflProbeIntensity: 0
+      _MetalicRemapMax: 1
+      _MetalicRemapMin: 0
+      _MetallicScale: 1
+      _MipmapLevel: 0
+      _Mode: 0
+      _NometalReflProbeIntensity: 0
+      _NormalScale: 1.2
+      _ObejectUVSwitch: 0
+      _Power: 2
+      _QueueOffset: 0
+      _RIM_ON: 1
+      _RealAlpha: 1
+      _ReflectSmooth: 0.25
+      _ReflectThreshold: 0
+      _RimHardness: 5
+      _RimMultiSelfColor: 0
+      _RimRange: 10
+      _RotateAngleX: 0
+      _RotateAngleY: 0
+      _RotateSpeedX: 0
+      _RotateSpeedY: 0
+      _RoughnessRemapMax: 1
+      _RoughnessRemapMin: 0
+      _RoughnessScale: 1
+      _SSSEnable: 0
+      _SSSStrength: 1
+      _Saturation1: 1
+      _SecondLobeWeight: 0.5
+      _SelfShadowSwitch: 0
+      _SparkDensity: 20
+      _SparkIntensity: 1
+      _SparkRange: 0.5
+      _SrcBlend: 1
+      _StencilComp: 0
+      _StencilFailOp: 0
+      _StencilPassOp: 0
+      _StencilRef: 0
+      _ThicknessMax: 1
+      _ThicknessMin: 0
+      _UseCompAO: 0
+      _UseIndirSpecular: 1
+      _VertexFragNormalSwitch: 0
+      _ZWrite: 1
+      __CullMode: 0
+      __ZWrite: 0
+      _opacity: 0.5
+      _qd: 1
+    m_Colors:
+      _Color: {r: 1, g: 1, b: 1, a: 1}
+      _CustomAddLightColor: {r: 1, g: 1, b: 1, a: 1}
+      _CustomAddLightDir: {r: -0.56386787, g: -0.67986494, b: -0.46886757, a: 0}
+      _CustomMainLightColor: {r: 1, g: 1, b: 1, a: 1}
+      _CustomMainLightDir: {r: -0.15009968, g: 0.26870853, b: 0.9514546, a: 0}
+      _DarkColor: {r: 0.4339623, g: 0.4339623, b: 0.4339623, a: 1}
+      _EdgeColor: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 0}
+      _EmissionCol: {r: 2.0000002, g: 2.0000002, b: 2.0000002, a: 0}
+      _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
+      _FalloffColor: {r: 1, g: 1, b: 1, a: 1}
+      _Fresnel_Color: {r: 0.6032033, g: 2, b: 0.3283018, a: 1}
+      _FrozenColor: {r: 1, g: 1, b: 1, a: 1}
+      _FrozenCubeColor: {r: 1, g: 1, b: 1, a: 1}
+      _FrozenDiffuseDownColor: {r: 0.24999997, g: 0.24999997, b: 0.24999997, a: 1}
+      _FrozenDiffuseSideColor: {r: 0, g: 0.27999997, b: 0.45999992, a: 1}
+      _FrozenDiffuseUpColor: {r: 0.72, g: 0.9, b: 1, a: 1}
+      _FrozenLight: {r: 1, g: 1, b: 1, a: 1}
+      _HairSpecular2Color: {r: 0.4943396, g: 0.4943396, b: 0.4943396, a: 1}
+      _HairSpecularColor: {r: 0.645283, g: 0.645283, b: 0.645283, a: 1}
+      _HitRimDirection: {r: 0, g: 0, b: 0, a: 0}
+      _IndirColor: {r: 1, g: 1, b: 1, a: 1}
+      _MatcapColor: {r: 1, g: 1, b: 1, a: 1}
+      _MedColor: {r: 1, g: 1, b: 1, a: 1}
+      _OverlayColor: {r: 1, g: 0, b: 0, a: 0}
+      _ReflectColor: {r: 0.08235295, g: 0.16336432, b: 0.2, a: 0}
+      _RimColor: {r: 0.87169814, g: 0.87169814, b: 0.87169814, a: 0}
+      _RimViewDirOffsetXYZ: {r: 0.02, g: 0, b: 0.32, a: 0.62}
+      _SSSColor: {r: 1, g: 1, b: 1, a: 1}
+      _SpecularColor: {r: 1, g: 1, b: 1, a: 0}
+      _TintColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []

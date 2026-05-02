@@ -1,0 +1,870 @@
+local GC = require("PW_GC")
+local Dot = require("PW_Editor/PW_EditorDot");
+
+local View = GC.ViewBase.Extend("PW_EditorView")
+local ArrayPath = Application.dataPath .. "/_GameModule/PlaneWar/Script/PW_Array/";
+
+function View:Create(...)
+	self.transform = ResMgr:LoadPrefab("Editor", 
+		self.prefabName,
+		self.canvasType,
+		self.prefabName,
+		nil);
+	self:OnCreate(...);
+
+	self:AdaptScreen();
+end
+
+function View:OnCreate()
+    self:Init();
+    self:StartTimer(function()
+        self:Update();
+    end);
+end
+
+function View:PressUpdate()
+    if Input.GetKey(UnityEngine.KeyCode.LeftControl) then
+        local step = self.stepList[self.curStep];
+        if step then
+            local road = step.roadList[self.curEditorRoad];
+            if road then
+                if Input.GetAxis("Mouse ScrollWheel") > 0 then
+                    local pos = road.dotList[1]:GetPosition();
+                    for i = 2,#road.dotList,1 do 
+                        road.dotList[i]:Rotate(pos,1);
+                    end
+                elseif Input.GetAxis("Mouse ScrollWheel") < 0 then
+                    local pos = road.dotList[1]:GetPosition();
+                    for i = 2,#road.dotList,1 do 
+                        road.dotList[i]:Rotate(pos,-1);
+                    end
+                elseif Input.GetKeyDown(UnityEngine.KeyCode.C) then
+                    local dotList = {};
+                    for i,v in ipairs(road.dotList) do 
+                        local config = {};
+                        config.pos = v:GetPosition();
+                        config.speed = v:GetSpeed();
+                        config.offset = v:GetOffset();
+                        table.insert(dotList,config);
+                    end
+
+                    self:CreateRoad(#step.roadList + 1);
+
+                    local road = step.roadList[self.curEditorRoad];
+
+                    for i = 1,#dotList - 1,1 do 
+                        local dot = Dot.new();
+                        dot:OnCreate(self:FindChild("Road"));               
+                        table.insert(road.dotList,dot)
+                        dot:SetIndex(#road.dotList);
+                        dot:SetColor(road.color);
+                    end  
+
+                    for i,v in ipairs(dotList) do 
+                        road.dotList[i]:SetPosition(v.pos);
+                        road.dotList[i]:SetOffset(v.offset,v.offset.x ~= 0  and v.offset.y ~= 0);
+                        road.dotList[i]:SetSpeed(v.speed);
+                    end
+
+                elseif Input.GetKey(UnityEngine.KeyCode.UpArrow) then
+                    for i,v in ipairs(road.dotList) do 
+                        local curPos = v:GetPosition();
+                        curPos.y = curPos.y + 0.05;
+                        v:SetPosition(curPos);
+                    end
+                elseif Input.GetKey(UnityEngine.KeyCode.DownArrow) then
+                    for i,v in ipairs(road.dotList) do 
+                        local curPos = v:GetPosition();
+                        curPos.y = curPos.y - 0.05;
+                        v:SetPosition(curPos);
+                    end
+                elseif Input.GetKey(UnityEngine.KeyCode.LeftArrow) then
+                    for i,v in ipairs(road.dotList) do 
+                        local curPos = v:GetPosition();
+                        curPos.x = curPos.x - 0.05;
+                        v:SetPosition(curPos);
+                    end
+                elseif Input.GetKey(UnityEngine.KeyCode.RightArrow) then
+                    for i,v in ipairs(road.dotList) do 
+                        local curPos = v:GetPosition();
+                        curPos.x = curPos.x + 0.05;
+                        v:SetPosition(curPos);
+                    end
+                end 
+            end
+        end
+    else
+        if Input.GetAxis("Mouse ScrollWheel") > 0 then
+            self.roadScale = self.roadScale + 0.02;
+            self:FindChild("Road").localScale = Vector3(self.roadScale,self.roadScale,1);
+        elseif Input.GetAxis("Mouse ScrollWheel") < 0 then
+            self.roadScale = self.roadScale - 0.02;
+            if self.roadScale < 0 then
+                self.roadScale = 0.02;
+            end 
+            self:FindChild("Road").localScale = Vector3(self.roadScale,self.roadScale,1);
+        end 
+
+        if Input.GetKey(UnityEngine.KeyCode.D) then
+            local step = self.stepList[self.curStep];
+            if step then
+                local flag = false;
+                for _,list in ipairs(step.roadList) do 
+                    for i,v in ipairs(list.dotList) do 
+                        if v.isPress then
+                            self:Stop();
+                            v:Destroy();
+                            table.remove(list.dotList,i);
+                            flag = true;
+                            break;
+                        end
+                    end 
+                    if flag then
+                        for i,v in ipairs(list.dotList) do 
+                            v:SetIndex(i);
+                        end
+                        flag = false;
+                    end
+                end
+            end
+        end
+
+        if Input.GetKeyDown(UnityEngine.KeyCode.Space) then
+            self.roadScale = 1;
+            self:FindChild("Road").localScale = Vector3(1,1,1);
+            Dump(self.stepList);  
+        end
+        
+        if Input.GetKeyDown(UnityEngine.KeyCode.Minus) then 
+            if self.curStep == 0 then return end
+            self.curEditorRoad = self.curEditorRoad - 1;
+            if self.curEditorRoad == 0 then
+                self.curEditorRoad = #self.stepList[self.curStep].roadList;
+            end 
+        end
+    
+        if Input.GetKeyDown(UnityEngine.KeyCode.Equals) then 
+            if self.curStep == 0 then return end
+            self.curEditorRoad = self.curEditorRoad + 1;
+            if self.curEditorRoad > #self.stepList[self.curStep].roadList then
+                self.curEditorRoad = 1;
+            end 
+        end
+
+        if Input.GetKeyDown(UnityEngine.KeyCode.Escape) then 
+            GC.Extend.Release();
+            self:Destroy();
+            package.loaded["PW_Editor.PW_EditorView"] = nil
+            package.loaded["PW_Editor.PW_EditorDot"] = nil
+            GC.ViewMgr.Replace("PW_SelectArenaView",GC.Data.ClientScore);
+        end
+    
+        if Input.GetKeyDown(UnityEngine.KeyCode.F1) then 
+            GC.Extend.Release();
+            self:Destroy();
+            package.loaded["PW_Editor.PW_EditorView"] = nil
+            package.loaded["PW_Editor.PW_EditorDot"] = nil
+            local viewClass = require("PW_Editor/PW_EditorView")
+            if viewClass then
+                obj = viewClass.new()
+                obj:Create()
+            end
+        end
+    end
+end
+
+function View:Update()
+    if self.playMode == 2 then
+        if Input.GetKeyDown(UnityEngine.KeyCode.Escape) then 
+            self:StopAll();
+        end
+    else
+        self:PressUpdate();
+    end
+
+    if self.playMode == 1 then
+        self:RoadUpdate(self.curStep);
+        self:MoveUpdate(self.curStep);
+    elseif self.playMode == 2 then
+        for i,v in ipairs(self.stepList) do
+            self:MoveUpdate(i); 
+            local time = self:StepProcessUpdate(i,Time.deltaTime);   
+            if time <  1 then
+                break;
+            end
+        end
+    else
+        self:RoadUpdate(self.curStep); 
+    end 
+
+    self:EditorRoadUpdate();
+end 
+
+function View:Init()
+    self.stepList = {};
+
+    self.curStep = 0;
+
+    self.playMode = 0;
+
+    self.roadScale = 1;
+
+    self:SetFileName("未加载");
+
+    self:AddClick(self.transform,function(obj,eventData)
+        if self.curStep == 0 then return end
+
+        local step = self.stepList[self.curStep];
+
+        local cam = eventData.pressEventCamera;
+        local pos = cam:ScreenToWorldPoint(eventData.position);
+
+        local dot = Dot.new();
+        dot:OnCreate(self:FindChild("Road"));
+        local curPos = dot:GetPosition();
+        curPos.x = pos.x;
+        curPos.y = pos.y;
+        dot:SetPosition(curPos);
+
+        local list = step.roadList[self.curEditorRoad];
+
+        table.insert(list.dotList,dot)
+
+        dot:SetIndex(#list.dotList);
+
+        dot:SetColor(list.color);
+    end)
+
+    self:AddClick(self:FindChild("Ui/NewStep"),function()
+        self:CreateStep();
+    end)
+
+    self:AddClick(self:FindChild("Ui/RemoveStep"),function()
+        local index = self:FindChild("Ui/RemoveStep/InputField"):GetComponent("InputField").text;
+        index = tonumber(index);
+        if index then
+            self:RemoveStep(index);
+        end
+    end)
+
+    self:AddClick(self:FindChild("Ui/CopyStep"),function()
+        local index = self:FindChild("Ui/CopyStep/InputField"):GetComponent("InputField").text;
+        index = tonumber(index);
+        if index then
+            self:CopyStep(index);
+        end
+    end)
+
+    self:AddClick(self:FindChild("Ui/NewRoad"),function()
+        if self.curStep == 0 then return end 
+        local step = self.stepList[self.curStep];
+        self:CreateRoad(#step.roadList + 1);
+    end)
+
+    self:AddClick(self:FindChild("Ui/RemoveRoad"),function()
+        if self.curStep == 0 then return end
+        local index = self:FindChild("Ui/RemoveRoad/InputField"):GetComponent("InputField").text;
+        index = tonumber(index);
+        if index then
+            self:RemoveRoad(index);
+        end
+    end)
+
+    self:AddClick(self:FindChild("Ui/EditorRoad"),function()
+        if self.curStep == 0 then return end
+        local index = self:FindChild("Ui/EditorRoad/InputField"):GetComponent("InputField").text;
+        index = tonumber(index);
+        if index then
+            self.curEditorRoad = index;
+		end
+    end)
+
+    self:AddClick(self:FindChild("Ui/Play"),function()
+        self:Play();
+    end)
+
+    self:AddClick(self:FindChild("Ui/Stop"),function()
+        self:Stop();
+    end)
+
+    self:AddClick(self:FindChild("Ui/PlayAll"),function()
+        self:PlayAll();
+    end)
+    
+    self.speed = 1 * 0.1;
+
+    UIEvent.AddSliderOnValueChange(self:FindChild("Ui/Slider"), function (v)
+        self.speed = v * 0.1;
+    end)
+    
+    self:AddClick(self:FindChild("Ui/Save"),function()
+        local index = self:FindChild("Ui/Save/InputField"):GetComponent("InputField").text;
+        if index ~= "" then
+            self.roadScale = 1;
+            self:FindChild("Road").localScale = Vector3(1,1,1);
+            -- GC.HallUtils.LogWarn("储存:"..ArrayPath..index..".lua");
+
+            package.loaded["PW_Array."..index] = nil
+            
+            local file = io.open (ArrayPath..index..".lua","w");
+
+            local str = "return {\n"
+            for i,stepConfig in ipairs(self.stepList) do 
+                str = str .. "\t["..i.."] = {\n"
+                str = str .. "\t\ttime = " ..stepConfig.time..",\n"
+                str = str .. "\t\troadList = {\n"
+                for i,roadConfig in ipairs(stepConfig.roadList) do
+                    str = str .. "\t\t\t["..i.."] = {\n" 
+                    str = str .. "\t\t\t\tdotList = {\n"                   
+                    for i,dotConfig in ipairs(roadConfig.dotList) do 
+                        str = str .. "\t\t\t\t\t["..i.."] = {\n" 
+                        local pos = dotConfig:GetPosition();
+                        str = str .. "\t\t\t\t\t\tpos = {"
+                        str = str .. "x = " .. pos.x .. ",y = " .. pos.y .. ",z = " .. pos.z;
+                        str = str .. "},\n";
+
+                        local offset = dotConfig:GetOffset();
+                        str = str .. "\t\t\t\t\t\toffset = {"
+                        str = str .. "x = " .. offset.x .. ",y = " .. offset.y .. ",z = " .. offset.z;
+                        str = str .. "},\n";
+
+                        local speed = dotConfig:GetSpeed();
+                        str = str .. "\t\t\t\t\t\tspeed = " .. speed..",\n";
+                        str = str .. "\t\t\t\t\t},\n";
+                     end
+                    str = str .. "\t\t\t\t},\n";
+                    str = str .. "\t\t\t},\n";
+                end
+                str = str .. "\t\t},\n";
+                str = str .. "\t},\n";
+            end
+            str = str .. "}";        
+            file:write(str);
+            file:close();
+        end
+    end)
+
+    self:AddClick(self:FindChild("Ui/Load"),function()
+        local index = self:FindChild("Ui/Load/InputField"):GetComponent("InputField").text;
+        if index ~= "" then
+            self.roadScale = 1;
+            self:FindChild("Road").localScale = Vector3(1,1,1);
+
+            for i = #self.stepList,1,-1 do 
+                self:RemoveStep(i);
+            end
+            -- GC.HallUtils.LogWarn("读取:".."PW_Array/"..index);
+            package.loaded["PW_Array."..index] = nil
+            local config = require("PW_Array/"..index);
+            for _,stepConfig in ipairs(config) do 
+                local newStep = self:CreateStep(stepConfig.time);
+
+                for i = 1,#stepConfig.roadList - 1,1 do 
+                    self:CreateRoad();
+                end
+        
+                for i,v in ipairs(stepConfig.roadList) do
+                    local road = newStep.roadList[i];
+        
+                    for i,v in ipairs(v.dotList) do 
+                        local dot = road.dotList[i];
+                        if not dot then
+                            dot = Dot.new();
+                            table.insert(road.dotList,dot);
+                            dot:OnCreate(self:FindChild("Road"));         
+                        end
+                                
+                        dot:SetIndex(#road.dotList);
+                        dot:SetColor(road.color);
+        
+                        road.dotList[i]:SetPosition(Vector3(v.pos.x,v.pos.y,v.pos.z));
+                        road.dotList[i]:SetOffset(Vector3(v.offset.x,v.offset.y,v.offset.z),v.offset.x ~= 0  and v.offset.y ~= 0);
+                        road.dotList[i]:SetSpeed(v.speed);
+                    end
+                end
+            end
+
+            self.curEditorRoad = 1;
+        end
+    end)
+
+    self:AddClick(self:FindChild("Ui/XFlip"),function()
+        self:Flip(1);
+    end)
+
+
+    self:AddClick(self:FindChild("Ui/YFlip"),function()
+        self:Flip(2);
+    end)
+end
+
+function View:Flip(type)
+    local step = self.stepList[self.curStep];
+    if step then 
+        for i,v in ipairs(step.roadList) do     
+            for i,v in ipairs(v.dotList) do    
+                local pos = v:GetPosition();
+                local offset = v:GetOffset();  
+
+                if type == 1 then
+                    pos.x = -pos.x;
+                elseif type == 2 then
+                    pos.y = -pos.y;
+                end
+                v:SetPosition(pos);
+
+                if type == 1 then
+                    offset.x = -offset.x;
+                elseif type == 2 then
+                    offset.y = -offset.y;
+                end
+                v:SetOffset(offset,v.offset.x ~= 0  and v.offset.y ~= 0);   
+            end
+        end
+    end    
+end
+
+function View:SetFileName(name)
+    self:FindChild("Ui/FileName"):SetText(name);
+end
+
+function View:GetRoadConfig()
+    return {
+        color = Color(math.random(0,100) * 0.01,math.random(0,100) * 0.01,math.random(0,100) * 0.01);
+        dotList = {};
+        line = nil;
+        plane = nil;
+    }
+end
+
+function View:CreateRoad(roadIndex)
+    local step = self.stepList[self.curStep];
+
+    local config = self:GetRoadConfig();
+    table.insert(step.roadList,config);
+
+    local dot = Dot.new();
+    dot:OnCreate(self:FindChild("Road"));
+    dot:SetPosition(Vector3(0,0,0));
+
+    table.insert(config.dotList,dot)
+
+    dot:SetIndex(#config.dotList);
+
+    dot:SetColor(config.color);
+
+    if roadIndex then
+        self.curEditorRoad = roadIndex;
+    end
+
+    return config;
+end
+
+function View:CreateStep(time)
+    local step = {};
+    table.insert(self.stepList,step);
+
+    local index = #self.stepList;
+
+    local name = "Step"..index;
+    local button = GC.Extend.LoadEditorPrefab("PW_EditorStep",self:FindChild("Ui/StepNode"));
+    button:FindChild("Text"):SetText(name);
+    button:FindChild("Time"):GetComponent("InputField").text = time or 1;
+    
+    button.color = Color(0.5,0.5,0.5);
+    button:FindChild("Time"):GetComponent("InputField").color = Color(0.5,0.5,0.5);
+
+    self:AddClick(button,function()
+        self:ShowStep(index);
+        self.curEditorRoad = 1;
+    end)
+
+    step.button = button;
+
+    step.roadList = {};
+
+    step.time = time or 1;
+
+    step.timeT = 0;
+
+    self:ShowStep(index);
+
+    self:CreateRoad(1);
+    
+
+    UIEvent.AddInputFieldOnValueChange(button:FindChild("Time"), function( str )
+        step.time = tonumber(str) or 1;
+    end)
+
+    return step;
+end
+
+function View:ShowStep(index)
+    local step = self.stepList[self.curStep];
+    if step then
+        step.button.color = Color(0.5,0.5,0.5);
+        step.button:FindChild("Time"):GetComponent("InputField").color = Color(0.5,0.5,0.5);
+        for _,list in ipairs(step.roadList) do 
+            for _,v in ipairs(list.dotList) do 
+                v:Hide();
+            end 
+
+            if list.line then
+                list.line:SetActive(false);
+            end      
+
+            if list.plane then
+                list.plane:SetActive(false);
+            end
+        end
+    end 
+
+    self.curStep = index;
+   
+    step = self.stepList[self.curStep];
+    if step then
+        step.button.color = Color(1,1,1);
+        step.button:FindChild("Time"):GetComponent("InputField").color = Color(1,1,1);
+        for _,list in ipairs(step.roadList) do 
+            for _,v in ipairs(list.dotList) do 
+                v:Show();
+            end 
+
+            if list.line then
+                list.line:SetActive(true);
+            end      
+
+            if list.plane then
+                list.plane:SetActive(true);
+            end
+        end
+    end
+end
+
+function View:EditorRoadUpdate()
+    local step = self.stepList[self.curStep];
+    if step and step.roadList[self.curEditorRoad] then 
+        self:FindChild("Ui/EditorRoad/InputField"):GetComponent("InputField").text = self.curEditorRoad;
+        for i,list in ipairs(step.roadList) do
+            local flag = i ~= self.curEditorRoad
+            for _,v in ipairs(list.dotList) do 
+                v:SetWeak(flag); 
+                v:SetCanTouch(not flag);
+            end 
+
+            if list.line then
+                local color1 = list.line:GetComponent("LineRenderer").startColor;
+                local color2 = list.line:GetComponent("LineRenderer").endColor
+
+                color1.a = flag and 0.3 or 1;
+                color2.a = flag and 0.3 or 1;
+
+                list.line:GetComponent("LineRenderer").startColor = color1;
+                list.line:GetComponent("LineRenderer").endColor = color2;
+            end
+        end
+    end
+end
+
+function View:RemoveRoad(index)
+    local step = self.stepList[self.curStep];
+    if step then
+        if #step.roadList == 1 then return end
+        local list = table.remove(step.roadList,index);
+        if list then
+            for _,v in ipairs(list.dotList) do 
+                v:Destroy();
+            end 
+            list.dotList = nil;
+
+            if list.line then
+                GC.Extend.Destroy(list.line.gameObject);
+                list.line = nil;
+            end
+
+            if list.plane then
+                GC.Extend.Destroy(list.plane.gameObject);
+                list.plane = nil;
+            end
+        end
+
+        if index <= self.curEditorRoad then
+            self.curEditorRoad = self.curEditorRoad - 1;
+        end
+    end
+end
+
+function View:CopyStep(index)
+    local step = self.stepList[index];
+    if step then
+        local newStep = self:CreateStep();
+        for i = 1,#step.roadList - 1,1 do 
+            self:CreateRoad();
+        end
+
+        for i,v in ipairs(step.roadList) do 
+            local road = newStep.roadList[i];
+
+            for i,v in ipairs(v.dotList) do 
+                local dot = road.dotList[i];
+                if not dot then
+                    dot = Dot.new();
+                    table.insert(road.dotList,dot);
+                    dot:OnCreate(self:FindChild("Road"));         
+                end
+                        
+                dot:SetIndex(#road.dotList);
+                dot:SetColor(road.color);
+
+                road.dotList[i]:SetPosition(v:GetPosition());
+                road.dotList[i]:SetOffset(v:GetOffset(),v:GetOffset().x ~= 0  and v:GetOffset().y ~= 0);
+                road.dotList[i]:SetSpeed(v:GetSpeed());
+            end
+        end
+
+        self.curEditorRoad = 1;
+    end
+end
+
+function View:RemoveStep(index)
+    local step = table.remove(self.stepList,index);
+    if step then
+        GC.Extend.Destroy(step.button.gameObject);
+        for _,list in ipairs(step.roadList) do 
+            for _,v in ipairs(list.dotList) do 
+                v:Destroy();
+            end 
+            list.dotList = nil;
+
+            if list.line then
+                GC.Extend.Destroy(list.line.gameObject);
+                list.line = nil;
+            end
+
+            if list.plane then
+                GC.Extend.Destroy(list.plane.gameObject);
+                list.plane = nil;
+            end
+        end
+    end
+
+    for i,v in ipairs(self.stepList) do
+        v.button:FindChild("Text"):SetText("Step"..i);
+        self:AddClick(v.button,function()
+            self:ShowStep(i);
+        end)
+    end
+
+    if index <= self.curStep then
+        self.curStep = self.curStep - 1;
+    end
+
+    self:ShowStep(self.curStep);
+end
+
+function View:StepProcessUpdate(stepIndex,deltaTime)
+    local step = self.stepList[stepIndex];
+    step.timeT = step.timeT + deltaTime / step.time;
+    if step.timeT > 1 then
+        step.timeT = 1;
+    end
+    step.button:FindChild("Process").sizeDelta = Vector2(70 * step.timeT,30);
+
+    for _,list in ipairs(step.roadList) do 
+        if list.plane and not list.plane.activeSelf then
+            list.plane:SetActive(true);
+        end
+    end
+
+    return step.timeT;
+end
+
+function View:RoadUpdate(stepIndex)
+    local step = self.stepList[stepIndex];
+    if step then
+        for _,list in ipairs(step.roadList) do 
+            local dotList = list.dotList;
+            local dotNum = #dotList;
+
+            if dotNum >= 2 then
+                if not list.line then
+                    list.line = self:CreateLine(list.color);
+                end
+
+                local line = list.line;
+
+                local posList = {};
+
+                for i = 1,dotNum - 1,1 do 
+                    for j = 0,100,10 do
+                        local _t = j * 0.01;
+                        local pos1 = dotList[i]:GetPosition();
+                        local pos2 = dotList[i + 1]:GetPosition();
+                        local offset = dotList[i + 1]:GetOffset();
+                        if offset:Equals(Vector3(0,0,0)) then
+                            table.insert(posList,Vector3.Lerp(pos1,pos2,_t));
+                        else 
+                            table.insert(posList,Vector3.Lerp(pos1,Vector3.Lerp(offset,pos2,_t),_t));
+                        end
+                    end
+                end 
+
+                line:GetComponent("LineRenderer").positionCount = #posList;
+                line:GetComponent("LineRenderer"):SetPositions(posList);
+            else
+                if list.line then
+                    list.line:GetComponent("LineRenderer").positionCount = 0;
+                end
+            end
+        end
+    end 
+end
+
+function View:MoveUpdate(stepIndex)
+    local step = self.stepList[stepIndex];
+    if step then
+        for _,list in ipairs(step.roadList) do 
+            local dotList = list.dotList;
+            local dotNum = #dotList;
+
+            if dotNum >= 2 then
+                local plane = list.plane;
+                if plane then
+                    local roadSpeed = 1;
+                    if dotList[list.dotIndex + 1] then
+                        roadSpeed = dotList[list.dotIndex + 1]:GetSpeed();
+                    end
+                    list.moveT = list.moveT + Time.deltaTime * self.speed * roadSpeed;
+                    if list.moveT > 1 then
+                        list.moveT = 0;
+                        list.dotIndex = list.dotIndex + 1;
+                        if list.dotIndex >= dotNum then
+                            GC.Extend.Destroy(list.plane.gameObject);
+                            list.plane = nil;
+                        else
+                            local nextPos = dotList[list.dotIndex]:GetPosition();
+                            local curPos = plane.position;
+                            plane.position = nextPos;
+    
+                            local curAngles = plane.localEulerAngles.z - 90
+        
+                            local angles = Mathf.Atan2((nextPos.y - curPos.y),(nextPos.x - curPos.x)) * Mathf.Rad2Deg;
+        
+                            local delta = (angles - curAngles) % 360;
+        
+                            if delta > 180 then 
+                                delta = delta - 360;
+                            elseif delta < -180 then
+                                delta = delta + 360;
+                            end
+                            curAngles = curAngles + Mathf.Clamp(delta,-5,5);
+                            
+                            plane.localEulerAngles = Vector3(0,0,curAngles + 90);
+                        end
+                    else
+                        local pos1 = dotList[list.dotIndex]:GetPosition();
+                        local pos2 = dotList[list.dotIndex + 1]:GetPosition();
+
+                        local offset = dotList[list.dotIndex + 1]:GetOffset();
+                        local nextPos;
+                        if offset:Equals(Vector3(0,0,0)) then
+                            nextPos = Vector3.Lerp(pos1,pos2,list.moveT);
+                        else
+                            nextPos = Vector3.Lerp(pos1,Vector3.Lerp(offset,pos2,list.moveT),list.moveT);
+                        end
+                        local curPos = plane.position;
+                        plane.position = nextPos;
+    
+                        local curAngles = plane.localEulerAngles.z - 90
+    
+                        local angles = Mathf.Atan2((nextPos.y - curPos.y),(nextPos.x - curPos.x)) * Mathf.Rad2Deg;
+    
+                        local delta = (angles - curAngles) % 360;
+    
+                        if delta > 180 then 
+                            delta = delta - 360;
+                        elseif delta < -180 then
+                            delta = delta + 360;
+                        end
+                        curAngles = curAngles + Mathf.Clamp(delta,-5,5);
+                        
+                        plane.localEulerAngles = Vector3(0,0,curAngles + 90);
+                    end
+                end
+            else
+                if list.plane then
+                    list.plane:SetActive(false);
+                end
+            end
+        end
+    end 
+end
+
+function View:PlayAll()
+    self:FindChild("Ui"):SetActive(false);
+
+    self.playMode = 2;
+    self:ShowStep(0);
+    for i,step in ipairs(self.stepList) do 
+        step.button:FindChild("Process").sizeDelta = Vector2(0,30);
+        step.timeT = 0;
+        for _,list in ipairs(step.roadList) do 
+            if not list.plane then
+                list.plane = GC.Extend.LoadEditorPrefab("PW_EditorPlane",self:FindChild("Road"));
+                list.plane:SetActive(false);
+                list.dotIndex = 1;
+                list.moveT = 0;
+            end
+        end
+    end 
+end
+
+function View:StopAll()
+    self:FindChild("Ui"):SetActive(true);
+
+    self.playMode = 0;
+    self:ShowStep(1);
+    for i,step in ipairs(self.stepList) do 
+        step.button:FindChild("Process").sizeDelta = Vector2(0,30);
+        for _,list in ipairs(step.roadList) do 
+            if list.plane then
+                GC.Extend.Destroy(list.plane.gameObject);
+                list.plane = nil;
+            end
+        end
+    end 
+end
+
+function View:Play()
+    self.playMode = 1;
+    local step = self.stepList[self.curStep];
+    if not step then return end
+    for _,list in ipairs(step.roadList) do 
+        if not list.plane then
+            list.plane = GC.Extend.LoadEditorPrefab("PW_EditorPlane",self:FindChild("Road"));
+            list.dotIndex = 1;
+            list.moveT = 0;
+        end
+    end
+end
+
+function View:Stop()
+    self.playMode = 0;
+    local step = self.stepList[self.curStep];
+    if not step then return end
+    for _,list in ipairs(step.roadList) do 
+        if list.plane then
+            GC.Extend.Destroy(list.plane.gameObject);
+            list.plane = nil;
+        end
+    end
+end
+
+function View:CreateLine(color)
+    local line = GC.Extend.LoadEditorPrefab("PW_EditorLine",self:FindChild("Road"));
+    line:GetComponent("LineRenderer").startColor = color;
+    line:GetComponent("LineRenderer").endColor = color;
+    return line;
+end 
+
+return View;

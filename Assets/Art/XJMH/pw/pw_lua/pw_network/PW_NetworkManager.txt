@@ -1,0 +1,208 @@
+local GC = require("PW_GC")
+local PW_NetworkManager = {};
+
+local socketClient = nil
+local curServerIp = nil        --用于游戏内切换房间时记录当前服务器地址
+local curServerPort = nil      --用于游戏内切换房间时记录当前服务器端口
+local gamePause = false        --是否处于游戏暂停
+local WaitTipBeatBeatKey = nil --菊花定时器
+local forceCloseCallBack = nil --主动断网回调处理
+local socketErrFunc = nil      --网络连接失败回调
+
+--_netState.InGameDisconnected状态下, 允许尝试重新连接的次数(假如是3次)
+local _MaxReconnectTime = 5
+
+--断线状态下, 多久才显示菊花转圈圈
+local _WaitTipBeatTime = 3
+
+--- 再次尝试重连是在x秒之后, 暂定10s
+local _nextTryReconnectTime = 5
+
+-- _netState.InGameDisconnected状态下, 当前尝试重新连接的次数
+local _tmpReconnectTime = 0
+
+local _netState = {
+    --无网络状态
+    Origin = 0,
+    --等待登录状态
+    Ready = 1,
+    --游戏进行中
+    InGame = 2,
+    --游戏中断线, 等待重连
+    InGameDisconnected = 3,
+}
+local ServerState = _netState.Origin;
+
+--- 连接服务器
+--- @param server string 服务器地址
+--- @param port string 端口
+--- @param func function 失败回调
+function PW_NetworkManager.Start(server, port, func)
+    ServerState = _netState.Ready;
+    curServerIp = server
+    curServerPort = port
+    socketErrFunc = func
+
+    socketClient = GameObject.Find("Game"):GetComponent("NetworkMgr");
+    socketClient:SetLuaCallFunc(PW_NetworkManager.OnSocketConnected, PW_NetworkManager.OnSocketMessage, PW_NetworkManager.OnDisconnect)
+    socketClient:Connect(server, port)
+end
+
+--- 网络协议监听(网络连接成功)
+function PW_NetworkManager.OnSocketConnected()
+    print("PW接服务器连接成功: " .. curServerIp)
+    socketErrFunc = nil
+    
+    if ServerState == _netState.Ready then
+        --链接服务器成功（登录--游戏）
+        ServerState = _netState.InGame;
+        GC.Notification.GamePost("Game_SocketConnetSuccess");
+    elseif ServerState == _netState.InGameDisconnected then
+        --重连链接服务器成功（断线重连--回到游戏）
+        GC.DataReport.ReConnect()
+        ServerState = _netState.InGame
+        _tmpReconnectTime = 0
+        GC.Notification.GamePost("Game_SocketReConnetSuccess");
+    end
+
+    if WaitTipBeatBeatKey then
+        GC.Extend.StopTimer(WaitTipBeatBeatKey)
+        WaitTipBeatBeatKey = nil
+    end
+end
+
+--- 网络协议监听(接收网络消息)
+--- @param mainID number 主ID
+--- @param subID number 子ID
+--- @param buffer bytes 数据流
+function PW_NetworkManager.OnSocketMessage(mainID, subID, buffer)
+    if ServerState == _netState.InGame then 
+        PW_NetworkManager.DealMessage(mainID, subID, buffer or "")
+    end
+end
+
+--- 网络协议监听(连接关闭)
+function PW_NetworkManager.OnDisconnect()
+    GC.HallUtils.LogWarn("PW服务器断开或异常, 当前网络状态：" .. ServerState)
+    if socketErrFunc then
+        socketErrFunc()
+        socketErrFunc = nil
+    end
+
+    if ServerState == _netState.Ready then
+        GC.HallShowTip("网络连接已断开")
+    elseif ServerState == _netState.InGameDisconnected then
+        --(重连--游戏)过程中网络Close或者Error, 回到当前状态
+        _tmpReconnectTime = _tmpReconnectTime + 1
+        if _tmpReconnectTime > _MaxReconnectTime then
+            _tmpReconnectTime = 0
+            PW_NetworkManager.ForceCloseSocket()
+            --TODO！！！游戏场景, 收到该消息, 在游戏退回大厅时检测网络状态, 直接返回登录界面
+            GC.Notification.GamePost("Game_DisconnectToLogin");
+        else
+            GC.Extend.DelayRun(_nextTryReconnectTime, function()
+                PW_NetworkManager.Reconnect()
+            end)
+        end
+    elseif ServerState == _netState.InGame then
+        --游戏中监听到网络Close或者Error, 状态转移
+        GC.DataReport.DisConnect()
+        ServerState = _netState.InGameDisconnected
+        _tmpReconnectTime = _tmpReconnectTime + 1
+        PW_NetworkManager.Reconnect()
+
+        WaitTipBeatBeatKey = GC.Extend.DelayRun(_WaitTipBeatTime, function()
+            if ServerState == _netState.InGameDisconnected then
+                --TODO！！！case2：游戏场景, 收到该消息, 提示网络重连中
+                GC.Notification.GamePost("Game_Disconnect");
+            end
+        end)
+    end
+
+    if forceCloseCallBack then
+        forceCloseCallBack()
+        forceCloseCallBack = nil
+    end
+end
+
+--- 发送PB
+--- @param mainID number 主ID
+--- @param subID number 子ID
+--- @param req table 消息体
+function PW_NetworkManager.Send(mainID, subID, req)
+    if mainID == nil or not GC.HallUtils.IsNumber(mainID) then
+        GC.HallUtils.LogWarn("主ID错误")
+        return false
+    end
+
+    if subID == nil or not GC.HallUtils.IsNumber(subID) then
+        GC.HallUtils.LogWarn("子ID错误")
+        return false
+    end
+
+    if ServerState == _netState.InGame and (not gamePause) then
+        socketClient:SendMsg(mainID, subID, req)
+    else
+        GC.HallUtils.LogWarn("error -> PW socket未连接 " .. mainID .. "  " .. subID)
+    end
+
+    return true
+end
+
+--- 分发PB
+function PW_NetworkManager.DealMessage(mainID, subID, buffer)
+    if ServerState == _netState.InGame and (not gamePause) then
+        GC.Response.Disptach(mainID, subID, buffer)
+    end
+end
+
+--- 重连
+function PW_NetworkManager.Reconnect()
+    socketClient:Connect(curServerIp, curServerPort)
+end
+
+--- 主动断开Socket
+--- @param callback function 回调处理
+function PW_NetworkManager.ForceCloseSocket(callback)
+    socketErrFunc = nil
+    forceCloseCallBack = callback
+    ServerState = _netState.Origin;
+
+    if socketClient then
+        socketClient:Close()
+    end
+end
+
+-- 游戏暂停
+function PW_NetworkManager.OnPause()
+    if gamePause then return end
+    gamePause = true;
+end
+
+-- 游戏恢复
+function PW_NetworkManager.OnResume()
+    if not gamePause then return end
+    gamePause = false;
+end
+
+-- 网络是否连接
+function PW_NetworkManager.IsConnect()
+	return ServerState == _netState.InGame
+end
+
+--- 网络是否断开
+--- @return boolean
+function PW_NetworkManager.IsDisconnect()
+	return ServerState == _netState.Origin;
+end
+
+
+
+--游戏内切换房间
+function PW_NetworkManager.OnSwitchRoom()
+    if(curServerIp) then
+        PW_NetworkManager.Start(curServerIp)
+    end
+end
+
+return PW_NetworkManager;

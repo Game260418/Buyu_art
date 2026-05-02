@@ -1,0 +1,115 @@
+local GC = require("CC")
+
+local PW_GC = {}
+
+PW_GC.CommonInit = function()
+    PW_GC.Action = GC.Action;
+    PW_GC.HallClass = GC.Class;
+    PW_GC.HallUtils = GC.Utils;
+    PW_GC.HallViewMgr = GC.ViewMgr;
+    PW_GC.HallRequest = GC.Request;
+    PW_GC.HallPlayer = GC.PlayerData;
+    PW_GC.HallClientCfg = GC.ClientCfg;
+    PW_GC.HallLocalData = GC.LocalData;
+    PW_GC.HallPlatform = GC.PlatformMgr;
+    PW_GC.HallRollMsgMgr = GC.RollMsgMgr;
+    PW_GC.HallGameConfig = GC.GameConfig;
+    PW_GC.HallPropsConfig = GC.PropsConfig;
+    PW_GC.HallMoreGameMgr = GC.MoreGameMgr;
+    PW_GC.HallShowTip = GC.ViewMgr.ShowTip;
+    PW_GC.HallNotifications = GC.NotifiDefine;
+    PW_GC.HallPlayerPrefsDefine = GC.PlayerPrefsDefine;
+    PW_GC.HallNotificationCenter = GC.HallCenter.LuaNotification;
+    PW_GC.DataReportMgr = GC.DataReportMgr;
+
+    PW_GC.ViewBase = require("PW_Common/PW_View/PW_ViewBase");
+    PW_GC.BoxBase = require("PW_Common/PW_View/PW_BoxBase");
+    PW_GC.ViewMgr = require("PW_Common/PW_View/PW_ViewMgr");
+
+    PW_GC.Extend = require("PW_Common/PW_Model/PW_Extend");
+    PW_GC.JsonCode = require("PW_Common/PW_Model/PW_JsonCode");
+    PW_GC.Notification = require("PW_Common/PW_Model/PW_Notification")
+
+    --- 用于游戏内打开商店时同步显示商店金币
+    PW_GC.gameScore = GC.PlayerData.GetScore()
+
+    --- 是否被人顶号
+    PW_GC.BforceDisconnected     = false;
+
+    PW_GC.GameInstance = nil
+    PW_GC.LastAttackTime = 0
+    PW_GC.JsonEnum = PW_GC.JsonCode.JsonEnum;
+end
+
+PW_GC.GameInit = function()
+    PW_GC.ViewAdapter = require("PW_View/PW_ViewAdapter");
+    
+    PW_GC.Config = require("PW_Config/PW_Config");
+    PW_GC.SoundConfig = require("PW_Config/PW_SoundConfig");
+    -- PW_GC.FishMatchConfig = require("PW_Config/PW_FishMatchConfig");
+
+    PW_GC.Data = require("PW_Common/PW_Data");
+    -- PW_GC.DataReport = require("PW_Common/PW_DataReport");
+
+    PW_GC.MessageDefine = require("PW_Network/PW_MessageDefine");
+    PW_GC.NetworkManager = require("PW_Network/PW_NetworkManager");
+    PW_GC.Message = require("PW_Network/PW_Message");
+    PW_GC.Request = require("PW_Network/PW_Request");
+    PW_GC.Response = require("PW_Network/PW_Response");
+
+    PW_GC.Battery = require("PW_Battery/PW_Battery");
+    PW_GC.BallBattery = require("PW_Battery/PW_BallBattery");
+    PW_GC.LaserBattery = require("PW_Battery/PW_LaserBattery");
+    PW_GC.ArrowBattery = require("PW_Battery/PW_ArrowBattery");
+    PW_GC.DoubleBattery = require("PW_Battery/PW_DoubleBattery");
+    PW_GC.ContortLaserBattery = require("PW_Battery/PW_ContortLaserBattery");
+
+    PW_GC.Enemy = require("PW_Enemy/PW_Enemy");
+    PW_GC.Dragon = require("PW_Enemy/PW_Dragon");
+    PW_GC.Scorpion = require("PW_Enemy/PW_Scorpion");
+    PW_GC.StarShip = require("PW_Enemy/PW_StarShip");
+    PW_GC.HaloEnemy = require("PW_Enemy/PW_HaloEnemy");
+    PW_GC.FlameStrike = require("PW_Enemy/PW_FlameStrike");
+    PW_GC.WreckingBall = require("PW_Enemy/PW_WreckingBall");
+    PW_GC.FortuneWheel = require("PW_Enemy/PW_FortuneWheel");
+    PW_GC.ExplosionShark = require("PW_Enemy/PW_ExplosionShark");
+
+    PW_GC.Bullet = require("PW_Bullet/PW_Bullet");
+    PW_GC.BulletBall = require("PW_Bullet/PW_BulletBall")
+    PW_GC.BulletHole = require("PW_Bullet/PW_BulletHole");
+    PW_GC.BulletLaser = require("PW_Bullet/PW_BulletLaser");
+    PW_GC.BulletDouble = require("PW_Bullet/PW_BulletDouble")
+    PW_GC.BulletArrow = require("PW_Bullet/PW_BulletArrow")
+    PW_GC.BulletBombArea = require("PW_Bullet/PW_BulletBombArea");
+    PW_GC.BulletFlameStrike = require("PW_Bullet/PW_BulletFlameStrike")
+    PW_GC.BulletLinkTrigger = require("PW_Bullet/PW_BulletLinkTrigger");
+    PW_GC.BulletCircleExpand = require("PW_Bullet/PW_BulletCircleExpand")
+    PW_GC.BulletSplitTrigger = require("PW_Bullet/PW_BulletSplitTrigger");
+    PW_GC.BulletLightTrigger = require("PW_Bullet/PW_BulletLightTrigger")
+    PW_GC.BulletContortLaser = require("PW_Bullet/PW_BulletContortLaser");
+    PW_GC.BulletExplosionTrigger = require("PW_Bullet/PW_BulletExplosionTrigger");
+
+    PW_GC.BgMgr = require("PW_Mgr/PW_BgMgr");
+    PW_GC.GameMgr = require("PW_Mgr/PW_GameMgr");
+    PW_GC.PropsMgr = require("PW_Mgr/PW_PropsMgr");
+    PW_GC.EnemyMgr = require("PW_Mgr/PW_EnemyMgr");
+    PW_GC.TableMgr = require("PW_Mgr/PW_TableMgr");
+    PW_GC.EffectMgr = require("PW_Mgr/PW_EffectMgr");
+    PW_GC.BulletMgr = require("PW_Mgr/PW_BulletMgr");
+    PW_GC.BatteryMgr = require("PW_Mgr/PW_BatteryMgr");
+    PW_GC.GoldColumnMgr = require("PW_Mgr/PW_GoldColumnMgr");
+    PW_GC.FreeLotteryMgr = require("PW_Mgr/PW_FreeLotteryMgr");
+    PW_GC.DataReport = require("PW_Mgr/PW_DataReport");
+    -- PW_GC.ScratchCardMgr = require("PW_Mgr/PW_ScratchCardMgr");
+
+    PW_GC.Effect = require("PW_Effect/PW_Effect");
+    PW_GC.PropBase = require("PW_Prop/PW_PropBase");
+    PW_GC.GoldColumn = require("PW_GoldColumn/PW_GoldColumn");
+end
+
+PW_GC.Init = function()
+    PW_GC.CommonInit();
+    PW_GC.GameInit();
+end
+
+return PW_GC;

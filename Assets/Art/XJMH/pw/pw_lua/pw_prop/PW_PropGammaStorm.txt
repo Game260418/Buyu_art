@@ -1,0 +1,394 @@
+local GC = require("PW_GC");
+local PW_PropGammaStorm = GC.HallClass("PW_PropGammaStorm", GC.PropBase);
+
+local AttackDelay = 0.6;
+local LaserLength = 10;
+local MoveSpeed = 3;
+
+function PW_PropGammaStorm:OnInit()
+    self.node = self.prop:FindChild("Node");
+    self.bone = self.node:FindChild("Bone");
+    self.skAnim = self.bone:GetComponent("SkeletonAnimation");
+    self.bullet = self.node:FindChild("Bone/Bullet");
+    self.collider2Ds = {};
+    self.lasers = {};
+    self.effects = {};
+    for i = 1, 4 do
+        self.lasers[i] = self.bullet:FindChild("laser" .. i):GetComponent("LineRenderer");
+        self.lasers[i].positionCount = 2;
+        if i <= 3 then
+            self.effects[i] = self.node:FindChild("Bone/effect" .. i);
+            self.effects[i]:Hide();
+        end
+        self.collider2Ds[i] = self.bullet:FindChild("collider" .. i):GetComponent("BoxCollider2D");
+        self.collider2Ds[i].enabled = false;
+        local utility = self.bullet:FindChild("collider" .. i):GetComponent("CollisionTriggerUtility");
+        utility.onTriggerStay2D = function(_, other)
+            -- GC.HallUtils.LogWarn("onTriggerStay2D: "..tostring(other.transform.parent.name));
+            self:Collider(tonumber(other.transform.parent.name));
+        end
+        utility.onTriggerEnter2D = function(_, other)
+            -- GC.HallUtils.LogWarn("onTriggerEnter2D: "..tostring(other.transform.name));
+            self:Collider(tonumber(other.transform.parent.name));
+        end
+    end
+
+    self.effects[4] = self.node:FindChild("effectSmoke");
+    self.effects[5] = self.node:FindChild("effectExplosion");
+    self:PlayAnim("None");
+
+    self.rotateTimer = nil
+end
+
+function PW_PropGammaStorm:OnRelease()
+    self.lasers = nil;
+    self.skAnim = nil;
+    self.bullet = nil;
+    self.effects = nil;
+end
+
+function PW_PropGammaStorm:OnCreate(data)
+    self.prop:Hide();
+    self.ratio = data.info and data.info.ratio or 0;
+    self.bullet:Hide();
+    self.prop.position = data.pos or Vector3.zero;
+    self.crit = data.info.weaponRatio or self.crit;
+    self.prop.localScale = Vector3(0.3, 0.3, 1);
+    --子弹是否碰撞
+    self.activeCollider = false;
+    self:SetColliderEnabled(false);
+    self.colliderPlaneList = {};
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end)
+    self.posList = {
+        Vector3(0, 0, 0),
+        Vector3(0, 0, 0)
+    }
+    for _, laser in ipairs(self.lasers) do
+        laser:SetPositions(self.posList);
+        laser.startWidth = 5;
+        laser.endWidth = 5;
+    end
+    for _, effect in ipairs(self.effects) do
+        effect:Hide();
+    end
+end
+
+function PW_PropGammaStorm:OnDestroy()
+    self.activeCollider = nil;
+    self.colliderPlaneList = nil;
+    self.posList = nil;
+    if self.updateKey then
+        GC.Extend.StopTimer(self.updateKey);
+        self.updateKey = nil;
+    end
+
+    if self.rotateTimer then
+        GC.Extend.StopTimer(self.rotateTimer);
+        self.rotateTimer = nil
+    end
+    
+    if self.loopSound then
+        SoundMgr:StopLoopSound(self.loopSound);
+        self.loopSound = nil
+    end
+    if self.critEffect then
+        self.critEffect:DestroySelf();
+        self.critEffect = nil;
+    end
+end
+
+function PW_PropGammaStorm:Update()
+    if self.colliderPlaneList then
+        for i, v in pairs(self.colliderPlaneList) do
+            v = v - 0.02;
+            self.colliderPlaneList[i] = v;
+        end
+    end
+end
+
+function PW_PropGammaStorm:Continue(data)
+    --GC.HallUtils.LogWarn("-----" .. tostring(info));
+    self.state = GC.PropsMgr.PropState.Using;
+    local step, pos;
+    local info = data.info;
+    if info.weaponState then
+        local weaponState = info.weaponState;
+        step = weaponState.step;
+        pos = Vector3(weaponState.position.x, weaponState.position.y, 0);
+    else
+        step = GC.PropsMgr.PropStep.Flying;
+        pos = Vector3.zero;
+    end
+    self.crit = info.weaponRatio or self.crit;
+
+    self.prop:Show();
+    if step == GC.PropsMgr.PropStep.Flying then
+        self.prop.localScale = Vector3(0.6, 0.6, 1);
+        self.prop.position = pos;
+        self:MoveToCenter();
+    elseif step == GC.PropsMgr.PropStep.Attack then
+        self.prop.localScale = Vector3.one;
+        self.prop.position = Vector3.zero;
+        for i = 1, 5 do
+            self.effects[i]:SetActive(i < 3);
+        end
+
+        self.posList[2].z = LaserLength;
+        for _, laser in ipairs(self.lasers) do
+            laser:SetPositions(self.posList);
+        end
+        self.bullet:Show();
+        self.activeCollider = true;
+        self:SetColliderEnabled(true);
+        self:PlayAnim("rotate", false);
+    elseif step == GC.PropsMgr.PropStep.Destroy then
+        self.prop.localScale = Vector3(1, 1, 1);
+        self.prop.position = Vector3(0, 0, 0);
+        self:DoExit();
+    else
+        self.prop:Hide();
+    end
+end
+
+function PW_PropGammaStorm:Execute()
+    self.state = GC.PropsMgr.PropState.Using;
+    self.prop:Show();
+    self:RunAction(self.prop, {
+        "spawn",
+        { "scaleTo", 0.6, 0.6, 0.2, ease = GC.Action.EInQuad },
+        {
+            { "localMoveBy", 0, 0.5, 0.2 },
+            { "localMoveBy", 0, -0.5, 0.2 }
+        },
+        onEnd = function()
+            self:MoveToCenter();
+        end
+    });
+    GC.EffectMgr.CreateEffect("AppearProp", "PW_Effect_Appear_Prop", self.chairId, {
+        tag = "GammaStorm",
+        duration = 2.5,
+        isSelf = self.isSelf,
+    });
+    if self.isSelf then
+        self:RequestPropState(GC.PropsMgr.PropStep.Flying);
+        GC.PropsMgr.ShowFullEffect(self.chairId, self.id);
+    end
+end
+
+function PW_PropGammaStorm:MoveToCenter()
+    local delay = 0;
+    local duration = Vector3.Distance(self.prop.position, Vector3(0, 0, 0));
+    duration = duration * 0.3 / MoveSpeed;
+    duration = duration - duration % 0.01;
+    self.effects[3]:Show();
+    self:PlayAnim("stand01", false);
+    self:RunAction(self.prop, {
+        { "spawn",
+          { "scaleTo", 1.2, 1.2, 1 },
+          { "localMoveTo", 0, 0, duration },
+          { "update", duration, function()
+              if self.isSelf then
+                  delay = delay + 0.1;
+                  if delay > 1 then
+                      delay = 0;
+                      self:RequestPropState(GC.PropsMgr.PropStep.Flying);
+                  end
+              end
+          end }
+        },
+        {
+            { "scaleTo", 1, 1, 0.1, ease = GC.Action.EInBack }
+        },
+        onEnd = function()
+            self:DoAttack();
+        end
+    })
+end
+
+function PW_PropGammaStorm:DoAttack()
+    local callback = function()
+        self.bullet:Show();
+        self.effects[3]:Hide();
+        self.effects[4]:Hide();
+        self.effects[1]:Show();
+        self.effects[2]:Show();
+        if self.isSelf then
+            SoundMgr:PlaySound(GC.SoundConfig.Prop_Laser_Shoot)
+        end
+        self:RunAction(self.node, {
+            "to", 0, 100, 0.3, function(value)
+                self.posList[2].z = LaserLength * value * 0.01;
+                for _, laser in ipairs(self.lasers) do
+                    laser:SetPositions(self.posList);
+                end
+                if value > 80 then
+                    self.activeCollider = true;
+                    self:SetColliderEnabled(true);
+                end
+            end, onEnd = function()
+                self:PlayAnim("rotate", false);
+                if self.isSelf then
+                    self.loopSound = SoundMgr:PlayLoopSound(GC.SoundConfig.Prop_GammaStorm_Attack);
+                end
+            end
+        })
+    end
+    if self.isSelf then
+        self:RequestPropState(GC.PropsMgr.PropStep.Attack);
+        SoundMgr:PlaySound(GC.SoundConfig.Prop_GammaStorm_Ready)
+    end
+    self.effects[4]:Show();
+    self:PlayAnim("stand02", false, function()
+        self.critEffect = GC.EffectMgr.CreateEffect("GammaStormCritFrame", "PW_Effect_Crit_GammaStorm", 1, {
+            pos = Vector3(0, 5, 0),
+            crit = self.crit,
+            isSelf = self.isSelf,
+        })
+        self:RunAction(self.node, {
+            "delay", 4, onEnd = function()
+                callback();
+            end
+        })
+    end);
+end
+
+function PW_PropGammaStorm:SetStateEnd()
+    self:DoExit();
+end
+
+function PW_PropGammaStorm:DoExit()
+    if self.isSelf then
+        if self.loopSound then
+            SoundMgr:StopLoopSound(self.loopSound);
+            self.loopSound = nil
+        end
+    end
+    if self.critEffect then
+        self.critEffect:DestroySelf();
+        self.critEffect = nil;
+    end
+    self.effects[1]:Hide();
+    self.effects[2]:Hide();
+    self.activeCollider = false;
+    self:SetColliderEnabled(false);
+    self:RunAction(self.prop, {
+        { "to", 100, 0, 0.3, function(value)
+            for _, laser in ipairs(self.lasers) do
+                laser.startWidth = 5 * value * 0.01;
+                laser.endWidth = 5 * value * 0.01;
+            end
+        end,
+          onEnd = function()
+              self.effects[5]:Show();
+              SoundMgr:PlaySound(GC.SoundConfig.StarShip_Explosion)
+          end
+        },
+        { "delay", 1.25, onEnd = function()
+            self:PlayAnim("None", false);
+            self.state = GC.PropsMgr.PropState.Death;
+            GC.PropsMgr.HideFullEffect(self.chairId, self.id);
+        end },
+    })
+end
+
+function PW_PropGammaStorm:PlayAnim(animName, loop, callback)
+    local state = self.skAnim.AnimationState;
+    local entry;
+
+    if animName == "rotate" then
+        if self.rotateTimer then
+            GC.Extend.StopTimer(self.rotateTimer);
+            self.rotateTimer = nil
+        end
+
+
+        self.rotateTimer = GC.Extend.StartTimer(function()
+            self.bone:Rotate(Vector3(0, 0, 1), -2.7355)
+        end)
+    else
+        if self.rotateTimer then
+            GC.Extend.StopTimer(self.rotateTimer);
+            self.rotateTimer = nil
+        end
+    end
+
+    if animName ~= "None" and animName ~= "rotate"  then
+        entry = state:SetAnimation(0, animName, loop or false);
+    else
+        entry = state:SetEmptyAnimation(0, 0);
+        return ;
+    end
+    if callback then
+        self:RunAction(self.prop, {
+            "delay", entry.AnimationEnd, onEnd = function()
+                callback();
+            end
+        })
+    end
+    return entry;
+end
+
+function PW_PropGammaStorm:ClearAnimComplete()
+    local state = self.skAnim.AnimationState;
+    if self.delegate then
+        state.Complete = state.Complete - self.delegate;
+        self.delegate = nil;
+    end
+end
+
+function PW_PropGammaStorm:Collider(id)
+    if not self.activeCollider then
+        return ;
+    end
+
+    if not GC.EnemyMgr.GetEnemy(id) then
+        return ;
+    end
+
+    if GC.EnemyMgr.GetEnemy(id) then 
+        if not GC.EnemyMgr.GetEnemy(id).inScreen then
+            return;
+        end
+    end
+    
+    if self.colliderPlaneList[id] and self.colliderPlaneList[id] > 0 then
+        return ;
+    else
+        self.colliderPlaneList[id] = AttackDelay;
+    end
+    
+    GC.EnemyMgr.OnHit(id);
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Hit_Prop2", self.chairId, {
+        pos = GC.EnemyMgr.GetEnemyPos(id),
+        time = 1,
+    });
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function PW_PropGammaStorm:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, GC.Config.BulletType.PropBullet, self.sourceUID, 0)
+end
+
+function PW_PropGammaStorm:SetColliderEnabled(enabled)
+    for _, collider in pairs(self.collider2Ds) do
+        collider.enabled = enabled;
+    end
+end
+
+function PW_PropGammaStorm:RequestPropState(step)
+    --GC.HallUtils.LogWarn("当前阶段 " .. tostring(step));
+    GC.Request.SyncWeaponState(self.id, self.chairId, self.sourceUID, {
+            step = step,
+            position = {
+                x = self.prop.position.x,
+                y = self.prop.position.y,
+            },
+        }
+    )
+end
+
+return PW_PropGammaStorm;

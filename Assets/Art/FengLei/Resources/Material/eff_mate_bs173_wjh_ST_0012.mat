@@ -1,0 +1,166 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: eff_mate_bs173_wjh_ST_0012
+  m_Shader: {fileID: 4800000, guid: 93581c46349245f45a971914b553835f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _FRESNEL
+  m_InvalidKeywords:
+  - _ENVIRONMENT_MAP
+  - _NORMALMAP
+  - _NQX_LERP_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _FresnelMap:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MaskTexture:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _NQX_Tex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _RJY_MaskTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _SecTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Texture:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _AdditionalToggle: 0
+      _AlphaClip: 1
+      _AlphaFade: 0
+      _BillboardActive: 0
+      _BlendNormalAdd: 0
+      _BumpScale: 1
+      _ChannelCubeMapRotate: 0
+      _ChannelCubeMapRotate2: 0
+      _ChannelCubeMapStrength: 0
+      _ChannelCubeMapStrength2: 0
+      _Coords: 0
+      _Cull: 2
+      _Cutoff: 1
+      _DetailNormalMapScale: 1
+      _Dissolve: 0
+      _DissolveCustomData: 0
+      _DissolveIntensity: 0
+      _DissolveUV: 0
+      _DissolveWidth: 0
+      _DstBlend: 0
+      _EnvironmentDetailIntensity: 1
+      _EnvironmentDetailMapRotateY: 0
+      _EnvironmentDetailMapRotateZ: 0
+      _EnvironmentMapRotate: 0
+      _EnvironmentMapRotateY: 73
+      _EnvironmentMapRotateZ: 0
+      _EnvironmentMetallic: 0
+      _EnvironmentMetallicIntensity: 0
+      _Foldout: 161
+      _FresnelSideA: 0.8
+      _FresnelSideB: 1
+      _FresnelSpeedU: 0
+      _FresnelSpeedV: 0
+      _GlossMapScale: 1
+      _Glossiness: 0.5
+      _GlossyReflections: 1
+      _MainColorIntensity: 1
+      _MaskActive: 0
+      _MaskTexFlow: 0
+      _Mask_A: 1
+      _Mask_C: 0
+      _Mask_FlowX: 0
+      _Mask_FlowY: 0
+      _Mask_Lerp: 0
+      _Mask_Rotation: 0
+      _Metallic: 1
+      _Mode: 5
+      _NQX_Intensity: 0
+      _NQX_Lerp: 1
+      _NQX_Weight: 0
+      _NiuQu: 0
+      _Occlusion: 1
+      _OcclusionStrength: 1
+      _Parallax: 0.02
+      _RJY_Edge: 0
+      _RJY_Intensity: 0
+      _RJY_LineWidth: 0
+      _RimLightPower: 3
+      _Roughness: 1
+      _SecTexActive: 0
+      _SecTex_Rotation: 0
+      _SelfGrayEffect: 0
+      _SmoothnessTextureChannel: 0
+      _SpecularHighlights: 1
+      _SrcBlend: 1
+      _Stencil: 0
+      _StencilComp: 8
+      _StencilOp: 0
+      _StencilReadMask: 255
+      _StencilWriteMask: 255
+      _TexRotation: 0
+      _TextureFlow: 0
+      _UVSec: 0
+      _UseBlurMatcapMap: 0
+      _UseBlurSubMatcapMap: 0
+      _UseVCol: 0
+      _VerticalBillboarding: 1
+      _YTCisBlend: 1
+      _YTECull: 5.41
+      _YTOriBlend: 5
+      _ZTest: 4
+      _ZWrite: 1
+    m_Colors:
+      _Color: {r: 1, g: 1, b: 1, a: 1}
+      _CoordsOffset: {r: 0, g: 0, b: 0, a: 0}
+      _CoordsTiling: {r: 1, g: 1, b: 1, a: 1}
+      _DiffuseMatcapMapTint: {r: 1, g: 1, b: 1, a: 1}
+      _DissolveColor: {r: 1, g: 1, b: 1, a: 1}
+      _DissolveFlow: {r: 0, g: 0, b: 0, a: 0}
+      _DissolveOffset: {r: 0.5, g: 0, b: 0, a: 0}
+      _DissolveTiling: {r: 1, g: 1, b: 1, a: 1}
+      _EmissionColor: {r: 9.082411, g: 1.1412454, b: 1.1412454, a: 1}
+      _EnvironmentDetailTint: {r: 1, g: 1, b: 1, a: 1}
+      _EnvironmentTint: {r: 4, g: 4, b: 4, a: 1}
+      _FresnelColor: {r: 1.4980392, g: 1.4980392, b: 1.4980392, a: 1}
+      _FresnelSide: {r: 0.52490807, g: 1, b: 0, a: 0}
+      _MainColor: {r: 0, g: 0, b: 0, a: 1}
+      _MainTint: {r: 1, g: 1, b: 1, a: 1}
+      _NQX_Tex_UV: {r: 0, g: 0, b: 0, a: 0}
+      _RJY_FirstColor: {r: 0, g: 0, b: 0, a: 0}
+      _RJY_SecondColor: {r: 0, g: 0, b: 0, a: 0}
+      _RJY_Tex_UV: {r: 0, g: 0, b: 0, a: 0}
+      _RimLightColor: {r: 0, g: 0, b: 0, a: 0}
+      _SecTex_UV: {r: 1, g: 1, b: 1, a: 1}
+      _SpecularBlurMatcapMapTint: {r: 1, g: 1, b: 1, a: 1}
+      _SpecularMatcapMapTint: {r: 1, g: 1, b: 1, a: 1}
+      _SubDiffuseMatcapMapTint: {r: 1, g: 1, b: 1, a: 1}
+      _SubSpecularBlurMatcapMapTint: {r: 1, g: 1, b: 1, a: 1}
+      _SubSpecularMatcapMapTint: {r: 1, g: 1, b: 1, a: 1}
+      _Tex_UV: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []

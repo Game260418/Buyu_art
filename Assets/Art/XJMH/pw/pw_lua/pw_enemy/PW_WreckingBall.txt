@@ -1,0 +1,261 @@
+-- 破坏球
+local GC = require("PW_GC")
+local WreckingBall = GC.Enemy.Extend("WreckingBall");
+local StandDotIndex;
+local MoveStage = {
+    Entry = 1,
+    Stand = 2,
+    Out = 3
+}
+
+function WreckingBall:Init(enemyId, parent)
+    self.super.Init(self, enemyId, parent);
+    self.enemy:Show();
+    self.skeletonAnim = self.body:GetComponent("SkeletonAnimation");
+
+    self.entryEffect = GetTransform(self.body, "Bone/Entry")
+    self.standFrontEffect = GetTransform(self.body, "Bone/Stand_F");
+    self.standBehindEffect = GetTransform(self.body, "Bone/Stand_B");
+    self.attackEffect = GetTransform(self.body, "Bone/Attack");
+    self.eruptEffect = GetTransform(self.body, "Bone/Erupt");
+    self.explosionEffect = GetTransform(self.body, "Bone/Explosion");
+    self.smallExpEffect = GetTransform(self.body, "Bone/SmallExplosion");
+    self.coverEffect = GetTransform(self.body, "Bone/ExpectoPatronum");
+    self.hitEffectNode = GetTransform(self.body, "Bone/HitEffect");
+
+    self.collider = GetTransform(self.body, "Bone/Collider");
+    self.collider1 = GetTransform(self.collider, "1");
+    self.collider2 = GetTransform(self.collider, "2");
+    self.collider3 = GetTransform(self.collider, "3");
+
+    self:PlayAnim(self.skeletonAnim, "start", false);
+    self.enemy:Hide();
+end
+
+function WreckingBall:OnCreate(id, data)
+    self.moveStage = nil;
+    self.super.OnCreate(self, id, data);
+    self:ActiveCollider(false);
+    self.entryEffect:Hide();
+    self.standFrontEffect:Hide();
+    self.standBehindEffect:Hide();
+    self.attackEffect:Hide();
+    self.explosionEffect:Hide();
+    self.coverEffect:Hide();
+
+    self.moveStage = 0;
+    self.canChangeStage = true;
+    self.body.localPosition = Vector3(0, -1.8, 0);
+    StandDotIndex = #self.dotList - 1;
+    self:PlayAnim(self.skeletonAnim, "start", false);
+end
+
+function WreckingBall:SetId(id)
+    self.super.SetId(self, id);
+    self.collider.gameObject.name = id;
+end
+
+function WreckingBall:CreateAppearTip()
+    if self.appearTip then
+        GC.EffectMgr.CreateEffect("EnemyAppearEffect", "PW_Effect_Boss_Appear", GC.Data.SelfChairId, {
+            prefab = self.enemyId,
+            isBoss = true,
+        })
+        -- SoundMgr:PlaySound(GC.SoundConfig.WreckingBall_Show);
+    end
+end
+
+function WreckingBall:CheckInScreen()
+    --破坏球不通过路径检查是否在屏幕内
+end
+
+function WreckingBall:ActiveCollider(flag)
+    for i = 1, 3 do
+        self["collider" .. i]:SetActive(flag);
+    end
+end
+
+function WreckingBall:Update()
+    self.super.Update(self);
+
+    local targetStage = self:GetTargetStage();
+    if self.canChangeStage and self.moveStage ~= targetStage then
+        self.canChangeStage = false;
+        self.moveStage = targetStage;
+        local sk = self.skeletonAnim;
+        if targetStage == MoveStage.Entry then
+            self.entryEffect:Hide();
+            self.entryEffect:Show();
+
+            --落地特效
+            GC.Extend.RunAction(self.body, {
+                { "delay", 0.1, function()
+                    self.landingEffect = GC.EffectMgr.CreateEffect("NormalEffect", "PW_Effect_WreckingBall_Entry", GC.Data.SelfChairId, {
+                        parent = self.body,
+                        pos = Vector3.zero
+                    });
+                    SoundMgr:PlaySound(GC.SoundConfig.WreckingBallShow);
+                end},
+                { "delay", 1.3, function()
+                    if self.landingEffect then
+                        self.landingEffect:DestroySelf();
+                        self.landingEffect = nil;
+                    end
+                end }
+            })
+            self:PlayAnim(sk, "In", false, function()
+                self.entryEffect:Hide();
+                self.attackEffect:Hide();
+                self.canChangeStage = true;
+                self:PlayAnim(sk, "stand", true);
+                self.standFrontEffect:Show();
+            end)
+        elseif targetStage == MoveStage.Stand then
+            self.canChangeStage = true;
+            self:InScreen();
+            self:PlayAnim(sk, "stand", true);
+            self.standFrontEffect:Show();
+            self:ActiveCollider(true);
+        elseif targetStage == MoveStage.Out then
+            self.standFrontEffect:Hide();
+            self:OutScreen();
+            self:PlayAnim(sk, "out", false, function()
+                self:SetIsDead();
+                self.isOut = true;
+                GC.EnemyMgr.DestroyEnemy(self.id);
+            end)
+        end
+    end
+end
+
+function WreckingBall:InHole(pos)
+    --破坏球被黑洞吸收没有表现
+    return ;
+end
+
+function WreckingBall:OnDestroy()
+    self.super.OnDestroy(self);
+    if self.holeEffect then
+        self.holeEffect:DestroySelf();
+        self.holeEffect = nil;
+    end
+    if self.actionKey then
+        GC.Extend.StopAction(self.actionKey);
+        self.actionKey = nil;
+    end
+    if self.expKey then
+        GC.Extend.StopAction(self.expKey);
+        self.expKey = nil;
+    end
+    self.moveStage = nil;
+    self.enemy:Hide();
+end
+
+function WreckingBall:OnExplosion(data)
+    local chairId = data.chair;
+    if data.gunInfo then
+        self:SetIsDead();
+    end
+    if self.isDead then
+        if data.bulletType == GC.Config.BulletType.Free then
+            --- 被免费子弹打死
+            self.smallExpEffect:Show();
+            if GC.Data.CheckIsSelf(data.chair) then
+                SoundMgr:PlaySound(GC.SoundConfig.WreckingBallExplosionSmall);
+            end
+            self.expKey = GC.Extend.RunAction(self.enemy,{
+                { "delay", 0.3, onEnd = function()
+                    GC.EffectMgr.UseWheelEffect(chairId, self:GetClampPos(), self.enemyId, data);
+                end },
+                { "delay", 0.8, onEnd = function()
+                    self.smallExpEffect:Hide();
+                    self.expKey = nil;
+
+                    GC.EnemyMgr.DestroyEnemy(self.id);
+                    self:ActiveCollider(false);
+                end }
+            })
+        else
+            --- 被普通子弹打死
+            local shakeScreen = GC.Config.EnemyMap[self.enemyId].explosionShakeScreen;
+            local shakePhone = GC.Config.EnemyMap[self.enemyId].explosionShakePhone;
+            if shakeScreen and GC.Data.CheckIsSelf(chairId) then
+                GC.GameMgr.ShakeScreen(shakeScreen);
+            end
+    
+            if shakePhone and GC.Data.CheckIsSelf(chairId) then
+                GC.GameMgr.ShakePhone();
+            end
+            
+            self.body.gameObject.name = "Body";
+            self.collider.gameObject.name = "Collider";
+            local prefab = GC.Extend.CloneNewPrefab(self.enemy, GC.GameMgr.GetEnemyLayer(), "PW_Enemy_" .. self.enemyId);
+    
+            local attackData = {
+                chairId = chairId,
+                bulletType = data.bulletType,
+                sourceUID = data.gunInfo.sourceUID,
+                info = data.gunInfo,
+            }
+            GC.EnemyMgr.DestroyEnemy(self.id);
+            self:ActiveCollider(false);
+            GC.EnemyMgr.CreateAttack(self.enemyId, prefab, attackData);
+            GC.BatteryMgr.CreateAwardFrame(chairId, data.originUID, "WreckingBall");
+            self:PlayAnim(self.skeletonAnim,"start");
+        end
+    else
+        self:OrdinaryHit(chairId, data);
+    end
+end
+
+function WreckingBall:OnMoveFinish()
+    self:StopMove();
+    self:ActiveCollider(false);
+end
+
+function WreckingBall:GetTargetStage()
+    local dotIndex = self.dotIndex;
+    if dotIndex <= 1 then
+        return MoveStage.Entry;
+    elseif dotIndex <= StandDotIndex then
+        return MoveStage.Stand;
+    else
+        return MoveStage.Out;
+    end
+end
+
+function WreckingBall:PlayAnim(sk, animName, loop, callback)
+    local state = sk.AnimationState;
+    local entry;
+    if animName ~= "None" then
+        entry = state:SetAnimation(0, animName, loop or false);
+        sk:Update(0.1);
+    else
+        entry = state:SetAnimation(0, 0);
+        return
+    end
+    if callback then
+        GC.Extend.RunAction(self.body, { "delay", entry.AnimationEnd, onEnd = function()
+            callback();
+        end })
+    end
+    return entry;
+end
+
+function WreckingBall:OrdinaryHit(chairId, data)
+    self.smallExpEffect:Show();
+    if GC.Data.CheckIsSelf(data.chair) then
+        SoundMgr:PlaySound(GC.SoundConfig.WreckingBallExplosionSmall);
+    end
+    self.expKey = GC.Extend.RunAction(self.enemy,{
+        { "delay", 0.3, onEnd = function()
+            GC.EffectMgr.UseWheelEffect(chairId, self:GetClampPos(), self.enemyId, data);
+        end },
+        { "delay", 0.8, onEnd = function()
+            self.smallExpEffect:Hide();
+            self.expKey = nil;
+        end }
+    })
+end
+
+return WreckingBall;

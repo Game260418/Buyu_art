@@ -1,0 +1,97 @@
+local GC = require("PW_GC")
+
+local Box = GC.BoxBase.Extend("PW_InputPhoneNumber")
+
+local FishMatchConfig = GC.FishMatchConfig
+
+function Box:OnCreate()
+	self.super.OnCreate(self);
+
+	self.box = GC.Extend.LoadPrefab("PW_InputPhoneNumber",self.content);
+
+	self:AddClick(self.box:FindChild("Root/CloseBtn"),function()
+		self:ExitAction();
+	end);
+
+	self:EnterAction();
+end
+
+function Box:Init(data)
+    self.isInputSuccess = false;
+    self.InputPhoneNum = "";
+
+    self.idx = data.index;
+    self.id = data.id;
+    self.callBack = data.callBack;
+
+    self.Root = self.box:FindChild("Root");
+
+    self.Root:FindChild("Title"):SetText(FishMatchConfig.PhoneNumberTitle);
+    
+    self.InputField = self.Root:FindChild("InputField");
+    self.InputField:SetActive(true);
+
+    self.InputField:FindChild("Tips"):SetText(FishMatchConfig.PhoneNumberTips);
+    
+    self.ContentText = self.Root:FindChild("Content");
+    self.ContentText:SetActive(false);
+
+    self.ConfirmBtn = self.Root:FindChild("ConfirmBtn");
+    self.ConfirmBtnText = self.ConfirmBtn:FindChild("Text");
+    self.ConfirmBtnText:SetText(FishMatchConfig.PhoneNumBerBoxBtn1);
+    
+    self:AddClick(self.Root:FindChild("CloseBtn"),function()
+        if self.isInputSuccess then
+            self.isInputSuccess = false;
+            self.InputPhoneNum = "";
+            self.ContentText:SetActive(false);
+            self.InputField:SetActive(true);
+            self.ConfirmBtnText:SetText(FishMatchConfig.PhoneNumBerBoxBtn1)
+        else
+            self:ExitAction();
+        end
+    end)
+    self:AddClick(self.ConfirmBtn,function()
+        if self.isInputSuccess then
+            local data = {
+                id = tostring(self.id),
+                phoneNum = self.InputPhoneNum,
+            };
+            GC.NetworkMgr.Request("GetPhoneBillReward",data);
+        else
+            self:ClickPhoneNumber();
+        end
+    end)
+    self:RegisterEvent()
+end
+
+function Box:ClickPhoneNumber()
+    local num = self.InputField:GetComponent("InputField").text;
+    if string.match(num,"[1][3,4,5,6,7,8,9]%d%d%d%d%d%d%d%d%d") == num then
+        self.isInputSuccess = true;
+        self.InputPhoneNum = num;
+
+        self.InputField:SetActive(false);
+        self.ContentText:SetActive(true);
+
+        self.ContentText:SetText(string.format(FishMatchConfig.PhoneNumberVerify,self.InputPhoneNum));
+        self.ConfirmBtnText:SetText(FishMatchConfig.PhoneNumBerBoxBtn2);
+    else
+        GC.HallShowTip(FishMatchConfig.PhoneNumberErr);
+    end
+end
+
+function Box:RegisterEvent()
+	GC.Notification.GameRegister(self,"GetPhoneBillReward",function()
+        if GC.isDebug then
+            GC.HallUtils.LogWarn("-----------GetPhoneBillReward")
+        end
+        GC.HallShowTip(FishMatchConfig.PhoneSecuritiesSuccess);
+        if self.callBack then
+            self.callBack(self.idx);
+        end
+        self:ExitAction();
+	end);
+end
+
+return Box

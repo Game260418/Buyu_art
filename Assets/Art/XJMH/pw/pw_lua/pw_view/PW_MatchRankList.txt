@@ -1,0 +1,481 @@
+local GC = require("PW_GC")
+
+local View = GC.ViewBase.Extend("PW_MatchRankList",'Top')
+
+local FishMatchConfig = GC.FishMatchConfig
+
+function View:Ctor()
+
+    self.UIFields = {}      --所有UI存储的容器
+
+    self.LeftBtnIndex = 0   --左侧按钮当前的选中index 1日赛 2周赛 3月赛 默认0
+    self.topBtnIndex = 0    --上面按钮当前的选中index 1普通赛 2高级赛 3流水赛 默认0
+    self.RankDatas = {}     --所有服务器返回的排行榜数据
+    self.RankList = {}      --存储所有初始化后的RankItem
+    self.isFirstLoad = true --是否是第一次刷新界面
+    self.isInitTips = false --是否初始化tips
+    self.isLoadRankDatas = {}
+    
+    self.RankIconSprite = {}
+    self.RankIconSprite[1] = GC.Extend.LoadSprite("PlanMatch","match_1")  --未选中图片
+    self.RankIconSprite[2] = GC.Extend.LoadSprite("PlanMatch","match_2")  --未选中图片
+    self.RankIconSprite[3] = GC.Extend.LoadSprite("PlanMatch","match_3")  --未选中图片
+    self.RankIconSprite[0] = GC.Extend.LoadSprite("PlanMatch","jl_pmzs1")  --未选中图片
+
+    local GiftConfig = FishMatchConfig.MatchGiftIds
+    self.GiftIcons = {}
+    self.GiftIcons["1"] = GC.Extend.LoadSprite(GiftConfig[1].bundleName,GiftConfig[1].imageName)
+    self.GiftIcons["2"] = GC.Extend.LoadSprite(GiftConfig[2].bundleName,GiftConfig[2].imageName)
+end
+
+function View:OnCreate()
+    self:InitUI()
+    self:RegisterEvent()
+
+    --默认选择大师赛和周榜
+    self.LeftBtnIndex = 1;
+    self:OnSelectTop(1)
+
+    self:EnterAction()
+end
+
+function View:InitUI()
+    local UIFields = self.UIFields
+    local boardTrans = self.transform:FindChild('Board')
+    UIFields.boardTrans = boardTrans
+    UIFields.TopPart = {}
+    local TopPart = UIFields.TopPart
+    TopPart.BtnHelp = boardTrans:FindChild('Top/BtnHelp')
+    TopPart.BtnBack = boardTrans:FindChild('Top/BtnBack')
+    local RankTypeBG = boardTrans:FindChild('Top/RankTypeBG')
+    TopPart.TopBtns = {}
+    for i=1,1 do
+        TopPart.TopBtns[i] = RankTypeBG:FindChild('topBtn'..i)
+        self:AddClick(TopPart.TopBtns[i],function()
+            self:OnSelectTop(i)
+        end)
+    end
+    self:AddClick(UIFields.TopPart.BtnHelp,function()
+        GC.ViewMgr.Open("PW_MatchHelp");
+    end)
+    self:AddClick(UIFields.TopPart.BtnBack,function()
+        self:ExitAction()
+    end)
+
+    local MidBGTrans = boardTrans:FindChild('MidBG')
+    UIFields.LeftBtns = {}
+    for i=1,1 do
+        UIFields.LeftBtns[i] = MidBGTrans:FindChild('LeftBtns/leftBtn'..i)
+        self:AddClick(UIFields.LeftBtns[i],function()
+            self:OnSelectLeft(i)
+        end)
+    end
+
+    UIFields.MidPart = {}
+    local MidPart = UIFields.MidPart
+    MidPart.ScrollerCtrller = MidBGTrans:GetComponent('ScrollerController')
+    MidPart.RightScrollView = MidBGTrans:FindChild('RightScrollView'):GetComponent('LoopVerticalScrollRect')
+    MidPart.selfRankItem = MidBGTrans:FindChild('SelfRank')
+    MidPart.Top1Name = MidBGTrans:FindChild('ChampionBG/name'):GetComponent('Text')
+    MidPart.Top1Icon = MidBGTrans:FindChild('ChampionBG/Mask/Icon')
+    MidPart.rankLucky = MidBGTrans:FindChild('ChampionBG/lucky')
+    MidPart.Top1Gift = MidBGTrans:FindChild('ChampionBG/gift'):GetComponent('Image')
+    MidPart.goodsList = MidBGTrans:FindChild('ChampionAward/goods')
+    MidPart.LeftPart = MidBGTrans:FindChild('ChampionAward/goods/LeftPart')
+    MidPart.RightPart = MidBGTrans:FindChild('ChampionAward/goods/RightPart')
+    MidPart.CardPard = MidBGTrans:FindChild('ChampionAward/goods/CardPart')
+    MidPart.LuckyPard = MidBGTrans:FindChild('ChampionAward/goods/LuckyPart')
+    MidPart.Top1ClipNum = MidBGTrans:FindChild('ChampionAward/goods/LeftPart/ClipNum'):GetComponent('Text')
+    MidPart.Top1Additon = MidBGTrans:FindChild('ChampionAward/goods/LeftPart/AdditionBG')
+    MidPart.Top1Goods = MidBGTrans:FindChild('ChampionAward/goods/LeftPart/GoodsBG')
+    MidPart.Top1ClipAward = MidBGTrans:FindChild('ChampionAward/goods/RightPart/Award'):GetComponent('Image')
+    MidPart.Top1ClipAwardNum = MidBGTrans:FindChild('ChampionAward/goods/RightPart/num'):GetComponent('Text')
+    MidPart.Top1CardAward = MidBGTrans:FindChild('ChampionAward/goods/CardPart/Award'):GetComponent('Image')
+    MidPart.LuckyClipNum = MidBGTrans:FindChild('ChampionAward/goods/LuckyPart/ClipNum'):GetComponent('Text')
+    MidPart.LuckyAddText = MidBGTrans:FindChild('ChampionAward/goods/LuckyPart/luckyIcon/Text'):GetComponent('Text')
+    MidPart.NoDataTips = MidBGTrans:FindChild('NoDataTips')
+
+    self.RankList[0] = self:InitRankItem(MidPart.selfRankItem)
+
+    if(GC.isDebug) then
+        self:StartTimer(function()
+            self:Update()
+        end,0)
+    end
+end
+
+function View:Update()
+    if Input.GetKeyDown(UnityEngine.KeyCode.F1) then
+        
+    elseif Input.GetKeyDown(UnityEngine.KeyCode.A) then
+        GC.Request.QueryHistoryRank(1001)
+    end
+end
+
+function View:RegisterEvent()
+    local UIFields = self.UIFields
+
+    UIFields.MidPart.RightScrollView:AddChangeItemListener(function(item,dataIndex)
+        -- GC.HallUtils.LogWarn('传入的index:'..dataIndex..'  item：'..tostring(item.name))
+        item.gameObject.name = dataIndex
+
+        if(not self.RankList[item]) then
+            local itemData = self:InitRankItem(item)
+            self.RankList[item] = itemData
+            --GC.HallUtils.LogWarn('初始化item:'..item.name)
+        end
+
+        local RankData = self.RankDatas[self:GetCurSelectMatchId()]
+        RankData = RankData or {}   --防止为空报错
+        self:RefreshRankItem(self.RankList[item],RankData[dataIndex + 2])
+    end)
+
+    GC.Notification.GameRegister(self,"SCHHistoryRank",function(_,data)
+        if GC.isDebug then
+            GC.HallUtils.LogWarn(data,'SCHHistoryRank:')
+        end
+		self:OnMatchRankInfo(data);
+    end);
+end
+
+function View:UnregisterEvent()
+    GC.Notification.UnregisterAll(self);
+end
+
+function View:OnDestroy()
+    GC.Extend.ClearUrl('MatchRankList')
+    self:UnregisterEvent();
+    self.UIFields.MidPart.RightScrollView:DelectPool()
+end
+
+--请求到的排行榜信息处理
+function View:OnMatchRankInfo(data)
+    local matchid = data.matchId > 0 and data.matchId or self:GetCurSelectMatchId();
+
+    self.RankDatas[data.matchId] = {}
+    local curTable = self.RankDatas[data.matchId]
+    self.isLoadRankDatas[matchid] = true;
+
+    --未入奖圈的幸运奖用户不显示排名，下标保持连续性依次往后加
+    local luckyIdx = 100;
+    for i=1,#data.rank_list do
+        local curRankInfo = data.rank_list[i]
+        local _idx = curRankInfo.idx;
+        if _idx>luckyIdx then
+            luckyIdx = luckyIdx + 1;
+            _idx = luckyIdx;
+        end
+        curTable[_idx] = curRankInfo
+    end
+
+    curTable[0] = data.oneself_rank --自己的排名在index = 0的位置
+
+    if(self:GetCurSelectMatchId() == matchid) then
+        self:RefreshView()
+    end
+end
+
+--通过选中的按钮情况返回比赛id
+--(1001:nvip日赛，1002:vip日赛，1003:nvip周赛，1004:vip周赛，1005:nvip月赛，1006:vip月赛)
+--(1011:底場日赛，1012:高場日赛，1013:底場周赛，1014:高場周赛，1015:底場月赛，1016:高場月赛)
+function View:GetCurSelectMatchId()
+    local matchType = 1000;--self.topBtnIndex == 3 and 1001 or 1010;--1/2积分赛 3流水赛(没有低级场，默认加1)
+    local timeType = self.LeftBtnIndex; --self.LeftBtnIndex * 2 - (self.topBtnIndex % 2 == 0 and 0 or 1);
+    
+    return matchType + timeType;
+end
+
+
+function View:EnterAction()
+	if self.actionPlaying then return end
+    self.actionPlaying = true;
+    local boardTrans = self.UIFields.boardTrans
+	boardTrans.localScale = Vector3(0.01,0.01,0.01);
+	self:RunAction(boardTrans, {"scaleTo", 1, 1, 0.3, ease = GC.Action.EOutBack,function()
+		self.actionPlaying = false;
+	end})
+end
+
+function View:ExitAction()
+	if self.actionPlaying then return end
+	self.actionPlaying = true;
+	self:RunAction(self.UIFields.boardTrans, {"scaleTo", 0.01, 0.01, 0.3, ease = GC.Action.EInBack,function()
+		GC.ViewMgr.CloseView('PW_MatchRankList')
+	end})
+end
+
+------------------------------start点击事件------------------------------
+
+--选中上侧的按钮
+function View:OnSelectTop(index)
+    if(index == self.topBtnIndex) then
+        return
+    end
+    self.topBtnIndex = index
+    self:OnLoadRankData()
+end
+
+function View:OnSelectLeft(index)
+    if(index == self.LeftBtnIndex) then
+        return 
+    end
+    self.LeftBtnIndex = index
+    self:OnLoadRankData()
+end
+
+function View:OnLoadRankData()
+    local matchid = self:GetCurSelectMatchId()
+    if self.isLoadRankDatas[matchid] then
+        self:RefreshView();    
+    else
+        GC.Request.QueryHistoryRank(matchid);
+    end
+end
+
+------------------------------点击事件end---------------------------------
+
+
+
+
+------------------------------start 界面刷新相关------------------------------
+
+--总的界面刷新入口
+function View:RefreshView()
+    local RankData = self.RankDatas[self:GetCurSelectMatchId()]
+    RankData = RankData or {}   --防止为空报错
+    self:RefreshTop1(RankData[1])
+    self:RefreshRankItem(self.RankList[0],RankData[0],true)
+
+    local totalCount = #RankData - 1
+    if(totalCount < 0) then
+        totalCount = 0
+    end
+
+    local RightScrollView = self.UIFields.MidPart.RightScrollView
+    RightScrollView:ClearCells()
+    RightScrollView.totalCount = totalCount
+    RightScrollView:RefillCells()
+    RightScrollView.verticalNormalizedPosition = 0
+
+    --这里当没有数据的时候  显示“尚未开赛”
+    self.UIFields.MidPart.NoDataTips:SetActive(#RankData == 0)
+end
+
+--刷新第一名相关
+function View:RefreshTop1(data)
+    local MidPart = self.UIFields.MidPart
+
+    MidPart.Top1Icon:SetActive(data ~= nil)
+    MidPart.Top1Name.transform:SetActive(data ~= nil)
+    MidPart.Top1ClipNum.text = 0
+    if(data ~= nil) then
+        GC.Extend.SetUrlImage(data.icon,MidPart.Top1Icon,'MatchRankList')
+        MidPart.Top1Name.text = data.name
+        MidPart.Top1Additon:SetActive(data.addition ~= 0 and data.addition_source == 0)
+        MidPart.Top1Additon:FindChild('AdditionNum'):GetComponent('Text').text = '+'..math.floor( data.addition )..'%'
+        MidPart.Top1Goods:SetActive(data.addition ~= 0 and data.addition_source == 1)
+        MidPart.Top1Goods:FindChild('GoodsNum'):GetComponent('Text').text = '+'..math.floor( data.addition )..'%'
+        MidPart.LuckyAddText.text = data.addition > 0 and '+'..math.floor( data.addition )..'%' or ""
+        local GiftSprite = self.GiftIcons[data.bigGiftId]
+        if(GiftSprite) then
+            MidPart.Top1Gift.sprite = GiftSprite
+            MidPart.Top1Gift.transform:SetActive(true)
+        else
+            MidPart.Top1Gift.transform:SetActive(false)
+        end
+
+        local showItemNum = 1;
+        local hasRealAward = false
+        local hasMoneyAward = false
+        local hasCardAward = false;
+        local hasLuckyAward = false;
+        for i=1,#data.match_goods do
+            local itemData = data.match_goods[i]
+            if(itemData.key == FishMatchConfig.CoinId) then
+                hasMoneyAward = true
+                local totalValue = math.floor(itemData.value * (1 + data.addition / 100))
+                MidPart.Top1ClipNum.text = GC.Extend.GoldNumberFormat(totalValue)
+            elseif FishMatchConfig.CheckIsTorpedo(itemData.key) then
+                hasRealAward = true
+                showItemNum = showItemNum + 1;
+                FishMatchConfig.RefreshAwardImage(MidPart.Top1ClipAward,MidPart.Top1ClipAward.transform,itemData.key)
+                MidPart.Top1ClipAwardNum.text = 'x'..itemData.value
+            elseif itemData.key == FishMatchConfig.PhoneSecuritiesId then
+                hasCardAward = true;
+                showItemNum = showItemNum + 1;
+                FishMatchConfig.RefreshAwardImage(MidPart.Top1CardAward,MidPart.Top1CardAward.transform,itemData.value)
+            end
+        end
+
+        for i,v in ipairs(data.pack_goods) do
+            GC.HallUtils.LogWarn("--------data.pack_goods-------")
+            -- hasCardAward = true;
+            -- showItemNum = showItemNum + 1;
+            -- FishMatchConfig.RefreshAwardImage(MidPart.Top1CardAward,MidPart.Top1CardAward.transform,v.key)
+        end
+
+        for i,v in ipairs(data.lucky_goods) do
+            if v.key == FishMatchConfig.CoinId then
+                hasLuckyAward = true;
+                showItemNum = showItemNum + 1;
+                MidPart.LuckyClipNum.text = GC.Extend.GoldNumberFormat(v.value);
+            end
+        end
+
+        if(not hasMoneyAward) then
+            MidPart.Top1ClipNum.text = 0
+        end
+        MidPart.RightPart:SetActive(hasRealAward)
+        -- hasCardAward = hasCardAward and (GC.HallPlayer.GetNickName() == data.name)
+        MidPart.CardPard:SetActive(hasCardAward);
+        MidPart.LuckyPard:SetActive(hasLuckyAward);
+        MidPart.rankLucky:SetActive(hasLuckyAward);
+
+        if showItemNum>=4 then
+            MidPart.goodsList.transform.localScale = Vector3(0.6,0.6,0.6);
+        else
+            MidPart.goodsList.transform.localScale = Vector3(0.8,0.8,0.8);
+        end
+    end
+end
+------------------------------界面刷新相关 end------------------------------
+
+
+
+
+-----------------------start RankItem相关处理-----------------------------
+
+function View:InitRankItem(trans)
+    local item = {}
+    item.transform = trans
+    item.rankIcon = trans:FindChild('rankIcon'):GetComponent('Image')
+    item.rankNum = trans:FindChild('rankIcon/rankNum'):GetComponent('Text')
+    item.rankLucky = trans:FindChild('lucky');
+    item.Icon = trans:FindChild('Mask/Icon')
+    item.PlayerName = trans:FindChild('name'):GetComponent('Text')
+    item.ClipNum = trans:FindChild('ClipIcon/ClipNum'):GetComponent('Text')
+    item.Award = trans:FindChild('goods/AwardBG/Award'):GetComponent('Image')
+    item.AwardNum = trans:FindChild('goods/AwardBG/num'):GetComponent('Text')
+    item.AwardBG = trans:FindChild('goods/AwardBG')
+    item.Card = trans:FindChild("goods/CardBG/Award"):GetComponent("Image");
+    item.CardBG = trans:FindChild("goods/CardBG")
+    item.LuckyNum = trans:FindChild('goods/LuckyPart/ClipNum'):GetComponent('Text')
+    item.LuckyBG = trans:FindChild('goods/LuckyPart')
+    item.LuckyAddText = trans:FindChild('goods/LuckyPart/luckyIcon/Text'):GetComponent('Text')
+    item.AdditionBG = trans:FindChild('ClipIcon/AdditionBG')
+    item.AdditionNum = trans:FindChild('ClipIcon/AdditionBG/AdditionNum'):GetComponent('Text')
+    item.GoodsBG = trans:FindChild('ClipIcon/GoodsBG')
+    item.GoodsNum = trans:FindChild('ClipIcon/GoodsBG/GoodsNum'):GetComponent('Text')
+    item.NoRank = trans:FindChild('NoRank')
+    item.ClipIcon = trans:FindChild('ClipIcon')
+    item.GiftIcon = trans:FindChild('gift'):GetComponent('Image')
+
+    return item
+end
+
+function View:RefreshRankItem(item,data,isSelf)
+    --传入数据为0 或者因为proto的optional的问题 data不为nil 只能用内容判断
+    if(data == nil) then
+        item.transform:SetActive(false)
+        return
+    end
+
+    item.transform:SetActive(true)
+
+    item.AdditionBG:SetActive(data.addition > 0 and data.addition_source == 0)
+    item.AdditionNum.text = '+'..math.floor( data.addition )..'%'
+    
+    item.GoodsBG:SetActive(data.addition > 0 and data.addition_source == 1)
+    item.GoodsNum.text = '+'..math.floor( data.addition )..'%'
+
+    item.LuckyAddText.text  = data.addition > 0 and '+'..math.floor( data.addition )..'%' or "";
+
+    local GiftSprite = self.GiftIcons[data.bigGiftId]
+    if(GiftSprite) then
+        item.GiftIcon.sprite = GiftSprite
+        item.GiftIcon.transform:SetActive(true)
+    else
+        item.GiftIcon.transform:SetActive(false)
+    end
+
+    if(isSelf) then
+        --GC.Extend.SetUrlImage(data.icon,item.Icon,'MatchRankList')
+        item.Icon:SetActive(true)
+        item.PlayerName.text = data.name == '' and GC.Halluu.utf8NameSub(GC.HallPlayer.GetNickName() or "用户名为空",1,6) or data.name
+    else
+        item.PlayerName.text = data.name
+    end
+
+    local hasMoneyAward = false;--是否有比赛奖励
+    local hasLuckyAward = false;--是否有幸运奖励
+
+    item.AwardBG:SetActive(false)
+    item.CardBG:SetActive(false);
+    item.LuckyBG:SetActive(false);
+    item.rankLucky:SetActive(false);
+    if data.match_goods then
+        for i=1,#data.match_goods do
+            local itemData = data.match_goods[i]
+            if(itemData.key == FishMatchConfig.CoinId) then
+                hasMoneyAward = itemData.value and itemData.value > 0;
+                local totalValue = math.floor(itemData.value * (1 + data.addition / 100))
+                item.ClipNum.text = GC.Extend.GoldNumberFormat(totalValue)
+            elseif FishMatchConfig.CheckIsTorpedo(itemData.key) then
+                item.AwardBG:SetActive(true)
+                FishMatchConfig.RefreshAwardImage(item.Award,item.AwardBG,itemData.key)
+                item.AwardNum.text = 'x'..itemData.value
+            elseif itemData.key == FishMatchConfig.PhoneSecuritiesId then
+                item.CardBG:SetActive(true);
+                FishMatchConfig.RefreshAwardImage(item.Card,item.CardBG,itemData.value)
+            end
+        end
+    end
+    
+    --根据获得比赛获得金币与否判断是否进入奖圈
+    item.rankIcon.transform:SetActive(hasMoneyAward and data.idx ~= 0)
+    item.rankIcon.sprite = self.RankIconSprite[data.idx] and self.RankIconSprite[data.idx] or self.RankIconSprite[0]
+    item.rankNum.transform:SetActive(hasMoneyAward and data.idx > 3)
+    item.rankNum.text = data.idx
+
+    if data.pack_goods then
+        GC.HallUtils.LogWarn("=========data.pack_goods=======")
+        -- for i,v in ipairs(data.pack_goods) do
+        --     local itemData = data.pack_goods[i];
+        --     if isSelf and itemData.key ~= FishMatchConfig.CoinId then
+        --         item.CardBG:SetActive(true);
+        --         FishMatchConfig.RefreshAwardImage(item.Card,item.CardBG,itemData.key)
+        --     end
+        -- end
+    end
+    if data.lucky_goods then
+        for i,v in ipairs(data.lucky_goods) do
+            if v.key == FishMatchConfig.CoinId then
+                hasLuckyAward = true;
+                item.rankLucky:SetActive(true);
+                item.LuckyBG:SetActive(true);
+                item.LuckyNum.text =  GC.Extend.GoldNumberFormat(v.value)
+            end
+        end
+    end
+    item.rankLucky.transform.localPosition = hasMoneyAward and hasLuckyAward and Vector3(-341.2,-24,0) or Vector3(-341.2,0,0);
+
+    local isInRankList = hasMoneyAward and data.idx ~= 0
+    item.ClipIcon:SetActive(isInRankList)
+    item.NoRank:SetActive(not isInRankList)
+    if(data.idx == 0) then  --未参赛
+        item.NoRank:GetComponent('Text').text = FishMatchConfig.NoMatchTip
+    else    --未上榜
+        item.NoRank:GetComponent('Text').text = FishMatchConfig.NoRankTip
+    end
+
+end
+
+-----------------------RankItem相关处理 end-----------------------------
+
+
+
+
+
+
+
+return View

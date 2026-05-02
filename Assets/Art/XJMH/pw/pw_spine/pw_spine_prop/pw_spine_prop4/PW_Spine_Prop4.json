@@ -1,0 +1,245 @@
+{
+"skeleton": {
+	"hash": "vbUukcPC/EvEWSOFMMZh59IBQAY",
+	"spine": "3.8.99",
+	"x": -52.05,
+	"y": -85.84,
+	"width": 105,
+	"height": 144,
+	"images": "../分解动画资源/5/",
+	"audio": "E:/游戏项目/雷霆战机/spine动画/原素材/spine/symmetra"
+},
+"bones": [
+	{ "name": "root" },
+	{ "name": "Root", "parent": "root", "length": 29.89 },
+	{ "name": "feixingqi", "parent": "Root", "length": 20.24 },
+	{ "name": "bone", "parent": "feixingqi", "length": 49.48, "rotation": 96.82 },
+	{ "name": "launche_Spin1", "parent": "feixingqi", "length": 28.65, "rotation": 90 },
+	{ "name": "launche_body", "parent": "feixingqi", "length": 70.62, "rotation": -90 },
+	{ "name": "switch", "parent": "feixingqi", "length": 24.57, "rotation": -180 }
+],
+"slots": [
+	{ "name": "L_organ3", "bone": "launche_body", "attachment": "L_organ3" },
+	{ "name": "R_organ3", "bone": "launche_body", "attachment": "R_organ3" },
+	{ "name": "Mid-Dark", "bone": "bone", "attachment": "Mid-Dark" },
+	{ "name": "L_organ2", "bone": "launche_body", "attachment": "L_organ2" },
+	{ "name": "L_organ1", "bone": "launche_body", "attachment": "L_organ1" },
+	{ "name": "R_organ2", "bone": "launche_body", "attachment": "R_organ2" },
+	{ "name": "R_organ1", "bone": "launche_body", "attachment": "R_organ1" },
+	{ "name": "Mid-glow", "bone": "bone", "attachment": "Mid-glow" },
+	{ "name": "launche_body", "bone": "launche_body", "attachment": "launche_body" },
+	{ "name": "launche_Spin2", "bone": "switch", "attachment": "launche_Spin2" },
+	{ "name": "launche_Spin_light2", "bone": "launche_Spin1", "attachment": "launche_Spin_light2" },
+	{ "name": "launche_Spin1", "bone": "launche_Spin1", "attachment": "launche_Spin1" },
+	{ "name": "switch", "bone": "switch", "attachment": "switch" }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"L_organ1": {
+				"L_organ1": { "x": -30.66, "y": -30.55, "rotation": 90, "width": 41, "height": 35 }
+			},
+			"L_organ2": {
+				"L_organ2": { "x": -17.16, "y": -38.05, "rotation": 90, "width": 20, "height": 36 }
+			},
+			"L_organ3": {
+				"L_organ3": { "x": 18.34, "y": -38.05, "rotation": 90, "width": 20, "height": 37 }
+			},
+			"Mid-Dark": {
+				"Mid-Dark": { "x": 44.83, "y": -5.46, "rotation": -97, "width": 46, "height": 10 }
+			},
+			"Mid-glow": {
+				"Mid-glow": { "x": 44.89, "y": -4.96, "rotation": -97, "width": 43, "height": 12 }
+			},
+			"R_organ1": {
+				"R_organ1": { "x": -30.66, "y": 34.45, "rotation": 90, "width": 33, "height": 35 }
+			},
+			"R_organ2": {
+				"R_organ2": { "x": -17.16, "y": 38.45, "rotation": 90, "width": 19, "height": 36 }
+			},
+			"R_organ3": {
+				"R_organ3": { "x": 18.34, "y": 37.95, "rotation": 90, "width": 20, "height": 37 }
+			},
+			"launche_Spin1": {
+				"launche_Spin1": { "x": -0.34, "y": -0.45, "rotation": -90, "width": 47, "height": 47 }
+			},
+			"launche_Spin2": {
+				"launche_Spin2": { "x": 0.05, "y": 0.34, "rotation": 180, "width": 64, "height": 65 }
+			},
+			"launche_Spin_light2": {
+				"launche_Spin_light2": { "x": -0.34, "y": 0.05, "rotation": -90, "width": 34, "height": 35 }
+			},
+			"launche_body": {
+				"launche_body": { "x": 13.84, "y": -0.05, "rotation": 90, "width": 94, "height": 144 }
+			},
+			"switch": {
+				"switch": { "x": -0.45, "y": -0.16, "rotation": -180, "width": 105, "height": 14 }
+			}
+		}
+	}
+],
+"animations": {
+	"stand01": {
+		"slots": {
+			"Mid-glow": {
+				"color": [
+					{ "color": "ffffffff", "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.3333, "color": "ffffff00", "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.6667, "color": "ffffffff", "curve": 0.25, "c3": 0.75 },
+					{ "time": 1, "color": "ffffff00", "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.3333, "color": "ffffffff", "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.6667, "color": "ffffff00", "curve": 0.25, "c3": 0.75 },
+					{ "time": 2, "color": "ffffffff", "curve": 0.25, "c3": 0.75 },
+					{ "time": 2.3333, "color": "ffffff00", "curve": 0.25, "c3": 0.75 },
+					{ "time": 2.6667, "color": "ffffffff" }
+				]
+			},
+			"launche_Spin_light2": {
+				"color": [
+					{ "color": "ffffffff", "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.6667, "color": "ffffff00", "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.3333, "color": "ffffffff", "curve": 0.25, "c3": 0.75 },
+					{ "time": 2, "color": "ffffff00", "curve": 0.25, "c3": 0.75 },
+					{ "time": 2.6667, "color": "ffffffff" }
+				]
+			}
+		},
+		"bones": {
+			"launche_Spin1": {
+				"rotate": [
+					{},
+					{ "time": 1.3333, "angle": 180 },
+					{ "time": 2.6667 }
+				]
+			},
+			"switch": {
+				"rotate": [
+					{ "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.1667, "angle": -1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.3333, "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.5, "angle": -1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.6667, "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.8333, "angle": -1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 1, "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.1667, "angle": -1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.3333, "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.5, "angle": -1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.6667, "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.8333, "angle": -1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 2, "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 2.1667, "angle": -1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 2.3333, "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 2.5, "angle": -1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 2.6667, "angle": 1 }
+				]
+			},
+			"Root": {
+				"translate": [
+					{ "curve": 0.25, "c3": 0.75 },
+					{ "time": 1.3333, "y": 20, "curve": 0.25, "c3": 0.75 },
+					{ "time": 2.6667 }
+				]
+			}
+		}
+	},
+	"stand02_1": {
+		"slots": {
+			"L_organ1": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"L_organ2": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"L_organ3": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"Mid-Dark": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"Mid-glow": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"R_organ1": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"R_organ2": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"R_organ3": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"launche_Spin1": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"launche_Spin2": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"launche_Spin_light2": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"launche_body": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			},
+			"switch": {
+				"color": [
+					{ "time": 0.5, "color": "ffffffff" },
+					{ "time": 1.3333, "color": "ffffff00" }
+				]
+			}
+		},
+		"bones": {
+			"switch": {
+				"rotate": [
+					{ "angle": 1, "curve": 0.25, "c3": 0.75 },
+					{ "time": 0.1667 },
+					{ "time": 0.3667, "angle": -88 },
+					{ "time": 0.5333, "angle": -90 }
+				]
+			},
+			"feixingqi": {
+				"scale": [
+					{ "time": 0.5 },
+					{ "time": 1.3333, "x": 0, "y": 0 }
+				]
+			}
+		}
+	}
+}
+}

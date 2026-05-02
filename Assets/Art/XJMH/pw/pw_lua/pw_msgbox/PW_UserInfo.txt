@@ -1,0 +1,54 @@
+local GC = require("PW_GC")
+local PW_UserInfo = GC.BoxBase.Extend("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_UserInfo.prefab", "PW_UserInfo")
+
+function PW_UserInfo:OnCreate(chairId)
+	self.super.OnCreate(self);
+	self.boxTransform = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_UserInfo.prefab", self.content, "PW_UserInfo");
+	self.chairId = chairId;
+
+	self:InitUI()
+end
+
+function PW_UserInfo:InitUI()
+	GetTransform(self.boxTransform, "mTextDes"):SetText(GC.Config.Text.MedalDes);
+
+	for i = 1, 6, 1 do
+		local v = GC.Config.MedalConfig[i + 1];
+		local medal = GetTransform(self.boxTransform, "MedalInfo/" .. i)
+		local _imgIcon = GetTransform(medal, "_imgIcon")
+		_imgIcon:SetSprite(v.image);
+
+		local _textLevel = GetTransform(medal, "_textLevel")
+		if v.max then 
+			_textLevel:SetText(v.min .. "-" .. v.max .. GC.Config.Text.Level);
+		else
+			_textLevel:SetText(v.min .. GC.Config.Text.OverLevel);
+		end
+	end
+
+	local showID = GC.Data.GetShowID(self.chairId);
+	local vip = GC.Data.GetVipLevel(self.chairId);
+	local medalIndex = GC.Config.CheckMedalIndex(vip);
+
+	local mTextName = GetTransform(self.boxTransform, "mTextName")
+	if GC.Data.GetVipTag(self.chairId) then
+		mTextName:SetText("ID: <color=#FF0000>" .. showID .. "</color>");
+	else
+		mTextName:SetText("ID: <color=#EEB647>" .. showID .. "</color>");
+	end
+
+	GetTransform(self.boxTransform, "mTextVipLevel"):SetText(GC.Config.Text.CurVipLevel .. ": " .. "<color=#EEB647>" .. vip .. "</color>");
+	GetTransform(self.boxTransform, "mTextVipName"):SetText(GC.Config.Text.CurMedalName .. ": " .. "<color=#EEB647>" .. GC.Config.Text["MedalName"..medalIndex] .. "</color>");
+
+	local mImgMedal = GetTransform(self.boxTransform, "mImgMedal")
+	mImgMedal:SetSprite(GC.Config.MedalConfig[medalIndex].image);
+
+	local mBtnBack = GetTransform(self.boxTransform, "mBtnBack")
+	self:AddClick(mBtnBack, function()
+		self:ExitAction();
+	end);
+
+	self:EnterAction();
+end
+
+return PW_UserInfo;

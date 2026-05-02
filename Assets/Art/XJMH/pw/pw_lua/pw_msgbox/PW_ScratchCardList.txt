@@ -1,0 +1,59 @@
+local GC = require("PW_GC")
+local Box = GC.BoxBase.Extend("PW_ScratchCardList")
+
+function Box:OnCreate(list,callBack)
+	self.super.OnCreate(self);
+	self:EnterAction();
+
+	self.list = list;
+	self.callBack = callBack;
+
+	self.box = GC.Extend.LoadPrefab("PW_ScratchCardList",self.content);
+	self:AddClick(self.box:FindChild("BtnBack"),function()
+		self:ExitAction();
+		if self.callBack then 
+			self.callBack();
+			self.callBack = nil;
+		end
+	end);
+
+	self:Init();
+
+	--游戏暂停(这个界面在切后台的时候需要删除, 因为回调有可能出现增加金币, 不删除切后台回来之后执行回调会多加金币)
+	GC.Notification.GameRegister(self,"OnGamePause",function(_, data)
+		self:Destroy();
+	end);
+end
+
+function Box:Init()
+	self.box:FindChild("Des"):SetText(GC.Config.Text.ScratchCardListMaxAward);
+	local parent = self.box:FindChild("ScrollView/Viewport/Content");
+	local index = parent:FindChild("Index");
+	index:FindChild("Des1"):SetText(GC.Config.Text.ScratchCardListDes1);
+	index:FindChild("Des2"):SetText(GC.Config.Text.ScratchCardListDes2);
+	index:FindChild("Des3"):SetText(GC.Config.Text.ScratchCardListDes3);
+	index:FindChild("Des4"):SetText(GC.Config.Text.ScratchCardListDes4);
+
+	for i,v in ipairs(self.list) do 
+		local item = GC.Extend.LoadPrefab("PW_ScratchCardListItem",parent);
+		item:FindChild("Des1"):SetText(GC.Config.Text.ScratchCardListCardIndex1..i..GC.Config.Text.ScratchCardListCardIndex2);
+
+		local base = item:FindChild("Des2");
+		base:GetComponent("NumberRoller").text = v.base;
+		base:SetText("<color=#EFB648>"..base.text.."</color>");
+
+		local mult = item:FindChild("Des3");
+		mult:GetComponent("NumberRoller").text = v.multiple;
+		mult:SetText("x"..mult.text);
+
+		local total = item:FindChild("Des4");
+		total:GetComponent("NumberRoller").text = v.base * v.multiple;
+		total:SetText("<size=20><color=#EFB648>"..total.text.."</color></size>");
+	end
+end
+
+function Box:OnDestroy()
+	GC.Notification.UnregisterAll(self);
+end
+
+return Box;

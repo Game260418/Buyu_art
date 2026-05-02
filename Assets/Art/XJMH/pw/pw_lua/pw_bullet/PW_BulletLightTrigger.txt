@@ -1,0 +1,138 @@
+--闪电触发子弹类
+local GC = require("PW_GC")
+
+local LightTrigger = {};
+
+function LightTrigger.New()
+    local t = {};
+    setmetatable(t, {
+        __index = LightTrigger;
+    })
+    return t;
+end
+
+function LightTrigger:Init(name, parent, path)
+    self.name = name;
+
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:SetActive(false);
+    self.light = self.bullet:GetComponent("LineRenderer");
+
+    self.splitNum = 10;
+    self.deltaT = 1 / (self.splitNum - 1);
+    self.existTime = 0.5;
+    self.triggerTime = 0.25;
+    self.randomOffset = 0.1;
+end
+
+function LightTrigger:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function LightTrigger:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+
+    self.bullet:SetActive(true);
+
+    self.lockId = data.lockId;
+
+    self.updateKey = GC.Extend.StartTimer(function()
+		self:Update();
+	end);
+
+    self.sourceUID = data.sourceUID;
+
+    self.generation = data.generation;
+
+    self.bulletType = data.bulletType;
+
+    self.pos = data.pos;
+    
+    self.time = 0;
+
+    self.hitTime = 1;
+
+    self.light.positionCount = 0;
+
+    self.aimPos = GC.EnemyMgr.GetEnemyPos(self.lockId);
+end
+
+function LightTrigger:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, self.generation)
+end
+
+function LightTrigger:Collider(id)  
+    if self.hitTime == 0 then return end
+
+    self.hitTime = self.hitTime - 1;
+
+    GC.EnemyMgr.OnHit(id);
+
+    GC.EffectMgr.CreateEffect("MonentaryEffect","PW_Effect_Hit_Light",self.chairId,{
+        pos = self.aimPos,
+        time = 0.3,
+    })
+
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function LightTrigger:CalcDrawPos()
+    self.drawPosList = {};
+
+    local percent = self.time * 2 / self.existTime;
+    local calcNum = math.floor(percent * self.splitNum);
+    if calcNum > self.splitNum then
+        calcNum = self.splitNum;
+    end
+    for i = 1,calcNum,1 do 
+        local pos = Vector3.Lerp(self.pos,self.aimPos,(i - 1) * self.deltaT);
+        if i ~= 1 and i ~= self.splitNum then
+            pos.x = pos.x + math.random(-self.randomOffset,self.randomOffset);
+            pos.y = pos.y + math.random(-self.randomOffset,self.randomOffset);
+        end
+        self.drawPosList[i] = pos;
+    end
+end
+
+function LightTrigger:Update()
+    local dt = Time.deltaTime;
+   
+    self.time = self.time + dt;
+
+    local enemy = GC.EnemyMgr.GetEnemy(self.lockId);
+    if enemy then 
+        self.aimPos = enemy:GetPos();
+
+        self:CalcDrawPos();
+
+        self.light.positionCount = #self.drawPosList;
+        for i,v in ipairs(self.drawPosList) do   
+            self.light:SetPosition(i - 1, v);
+        end
+    
+        if self.time >= self.triggerTime then
+            self:Collider(self.lockId);
+        end
+    
+        if self.time >= self.existTime then
+            GC.BulletMgr.DestroyBullet(self.chairId,self.id); 
+        end
+    else
+        self:Collider(self.lockId);
+        GC.BulletMgr.DestroyBullet(self.chairId,self.id); 
+    end  
+end
+
+function LightTrigger:OnDestroy()
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+
+    self.bullet:SetActive(false);
+end
+
+return LightTrigger;

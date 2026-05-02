@@ -1,0 +1,466 @@
+local GC = require("PW_GC")
+local PW_PropsMgr = {};
+
+PW_PropsMgr.PropState = {
+    Unable = 1,
+    Using = 2,
+    Death = 3
+}
+
+PW_PropsMgr.PropStep = {
+    Flying = 1,
+    Attack = 2,
+    Destroy = 3
+}
+
+PW_PropsMgr.PropLayout = {
+    Plane = 1,
+    Enemy = 2,
+    Bullet = 3,
+    UI = 4,
+    UIEffect = 5,
+}
+
+--预加载配置列表
+local PreloadList = {
+    { id = 101, class = "PW_PropFortuneWheel", prefab = "Assets/Bundles/PW/PW_Prefab/Props/PW_Prop_FortuneWheel_UI.prefab", tag = "FortuneWheel", onlyUse = false, layer = PW_PropsMgr.PropLayout.UI, num = 0, maxNum = 1, name = "PW_Prop_FortuneWheel_UI" },
+    { id = 102, class = "PW_PropGoldenToad", prefab = "Assets/Bundles/PW/PW_Prefab/Props/PW_Prop_GoldenToad.prefab", tag = "GoldenToad", onlyUse = false, layer = PW_PropsMgr.PropLayout.UIEffect, num = 0, maxNum = 1, name = "PW_Prop_GoldenToad" },
+    { id = 6, class = "PW_PropIronFist", prefab = "Assets/Bundles/PW/PW_Prefab/Props/PW_Prop_IronFist.prefab", tag = "IronFist", onlyUse = true, layer = PW_PropsMgr.PropLayout.Plane, num = 0, maxNum = 1, name = "PW_Prop_IronFist" },
+    { id = 7, class = "PW_PropGammaStorm", prefab = "Assets/Bundles/PW/PW_Prefab/Props/PW_Prop_GammaStorm.prefab", tag = "GammaStorm", onlyUse = true, layer = PW_PropsMgr.PropLayout.Plane, num = 0, maxNum = 1, name = "PW_Prop_GammaStorm" },
+    { id = 8, class = "PW_PropSymmetra", prefab = "Assets/Bundles/PW/PW_Prefab/Props/PW_Prop_Symmetra.prefab", tag = "Symmetra", onlyUse = true, layer = PW_PropsMgr.PropLayout.Plane, num = 0, maxNum = 1, name = "PW_Prop_Symmetra" },
+}
+local PropsMap = {}
+for _, v in pairs(PreloadList) do
+    PropsMap[v.id] = v;
+end
+
+--道具预制体缓存池
+local PropsPool;
+
+--拥有的道具列表
+local PropsPack;
+
+--道具缓存池
+local PropBuffer;
+--正在使用的道具
+local UsingProp;
+--唯一使用的道具(全屏只能同时使用一个)
+local OnlyUsingProp;
+
+--预加载标志位
+local PreloadFinish;
+--预加载下标
+local PreloadIndex;
+--预加载定时器
+local PreloadTimerKey;
+
+local UpdateTimer;
+
+PW_PropsMgr.GetPropTagById = function(id)
+    local prop = PropsMap[id];
+    return prop and prop.tag or "";
+end
+
+PW_PropsMgr.CheckIsPropByTag = function(tag)
+    for _, prop in pairs(PropsMap) do
+        if prop.tag == tag then
+            return true;
+        end
+    end
+    return false;
+end
+
+PW_PropsMgr.CheckPropOnlyUse = function(id)
+    local prop = PropsMap[id];
+    return prop and prop.onlyUse or false;
+end
+
+function PW_PropsMgr.EnterGame()
+    PropBuffer = {};
+    UsingProp = {};
+    PW_PropsMgr.fullScreenEffect = {};
+    UpdateTimer = GC.Extend.StartTimer(function()
+        PW_PropsMgr.Update();
+    end)
+    PW_PropsMgr.RegisterEvent();
+end
+
+function PW_PropsMgr.ExitGame()
+    if UpdateTimer then
+        GC.Extend.StopTimer(UpdateTimer);
+        UpdateTimer = nil;
+    end
+
+    --把正在使用的道具清楚掉
+    PW_PropsMgr.DestroyAllProp();
+
+    --清楚缓存池中的道具
+    for _, props in pairs(PropsPool) do
+        for _, prop in ipairs(props) do
+            prop:Destroy();
+            prop:Release();
+        end
+    end
+    PropsPool = nil;
+    PW_PropsMgr.UnregisterEvent();
+end
+
+function PW_PropsMgr.Preload()
+    PropsPool = {};
+
+    for _, v in pairs(PreloadList) do
+        PropsPool[v.id] = PropsPool[v.id] or { loadNum = v.num, maxNum = v.maxNum };
+    end
+
+    PreloadFinish = false;
+    PreloadIndex = 1;
+    PreloadTimerKey = GC.Extend.StartTimer(function()
+        PW_PropsMgr.Preloading();
+    end)
+end
+
+function PW_PropsMgr.IsPreloadFinish()
+    return PreloadFinish;
+end
+
+function PW_PropsMgr.OnPreloadFinish()
+    PreloadFinish = true;
+    GC.Extend.StopTimer(PreloadTimerKey);
+    PreloadTimerKey = nil;
+    PreloadIndex = nil;
+end
+
+function PW_PropsMgr.Preloading()
+    if PreloadIndex > #PreloadList then
+        PW_PropsMgr.OnPreloadFinish();
+    else
+        local data = PreloadList[PreloadIndex];
+        for _ = 1, PropsPool[data.id].maxNum, 1 do
+            local prop = PW_PropsMgr.CreateNewProp(data.id);
+            if prop then
+                table.insert(PropsPool[data.id], prop);
+            end
+        end
+
+        PreloadIndex = PreloadIndex + 1;
+    end
+end
+
+function PW_PropsMgr.CreateNewProp(id)
+    local data = PropsMap[id];
+    local prop;
+    if not data then
+        GC.HallUtils.LogError("id为 " .. tostring(id) .. " 的道具配置不存在，无法生成");
+        return prop;
+    end
+    local parent;
+    if data.layer == PW_PropsMgr.PropLayout.Plane then
+        parent = GC.GameMgr.GetPlaneLayer();
+    elseif data.layer == PW_PropsMgr.PropLayout.Enemy then
+        parent = GC.GameMgr.GetEnemyLayer();
+    elseif data.layer == PW_PropsMgr.PropLayout.Bullet then
+        parent = GC.GameMgr.GetBulletLayer();
+    elseif data.layer == PW_PropsMgr.PropLayout.UI then
+        parent = GC.GameMgr.GetUiGameObjLayer();
+    elseif data.layer == PW_PropsMgr.PropLayout.UIEffect then
+        parent = GC.GameMgr.GetUiEffectLayer();
+    end
+
+    prop = require("PW_Prop/" .. data.class).new();
+    prop:Init(id, data.prefab, parent, data.name);
+    return prop;
+end
+
+function PW_PropsMgr.GetPropFormPool(id, chairId, uid, data)
+    if not PropsPool[id] then
+        GC.HallUtils.LogError("没有id为 " .. id .. " 道具预设缓存池");
+        PropsPool[id] = {};
+    end
+
+    local prop;
+    if #PropsPool[id] > 0 then
+        prop = table.remove(PropsPool[id]);
+    else
+        prop = PW_PropsMgr.CreateNewProp(id);
+    end
+    prop:Create(chairId, uid, data);
+    return prop;
+end 
+
+function PW_PropsMgr.RemovePropToPool(prop)
+    local id = prop.id;
+    if #PropsPool[id] == PropsPool[id].maxNum then
+        prop:Destroy();
+        prop:Release();
+    else
+        prop.state = PW_PropsMgr.PropState.Unable;
+        prop:Destroy();
+        table.insert(PropsPool[id], prop);
+    end
+end
+
+function PW_PropsMgr.RegisterEvent()
+    GC.Notification.GameRegister(PW_PropsMgr, "StateEnd", function(_, data)
+        if data.type == GC.Config.BulletType.FlameRound or data.type == GC.Config.BulletType.PropBullet then
+            --飞船武器结算处理
+            --GC.HallUtils.LogWarn("----------StateEnd=" .. tostring(data));
+            local prop = OnlyUsingProp;
+            if prop and prop.sourceUID == data.sourceUID then
+                prop:SetStateEnd(data);
+            end
+        end
+    end);
+
+    GC.Notification.GameRegister(PW_PropsMgr, "SwitchBackGround", function(_, data)
+        --GC.HallUtils.LogWarn("玩家切后台回包："..tostring(data));
+        PW_PropsMgr.DestroyPropByChairId(data.chair);
+    end);
+
+    GC.Notification.GameRegister(PW_PropsMgr, "OnGamePause", function(_, data)
+        --for chairId, tab in pairs(UsingProp) do
+        --    for _, prop in pairs(tab) do
+        --        if prop then
+        --            PW_PropsMgr.RemovePropToPool(prop);
+        --        end
+        --    end
+        --    UsingProp[chairId] = nil;
+        --end
+        PW_PropsMgr.DestroyAllProp();
+    end);
+end
+
+function PW_PropsMgr.UnregisterEvent()
+    GC.Notification.UnregisterAll(PW_PropsMgr);
+    GC.Notification.GameUnregisterAll(PW_PropsMgr);
+end
+
+function PW_PropsMgr.Update()
+    for _, tab in pairs(UsingProp) do
+        for i = #tab, 1, -1 do
+            local prop = tab[i];
+            -- 使用完的道具放回池中
+            if prop and prop:GetCurState() == PW_PropsMgr.PropState.Death then
+                --PW_PropsMgr.RemovePropToPool(table.remove(tab, #tab));
+                PW_PropsMgr.RemovePropToPool(prop);
+                table.remove(tab,i);
+            end
+        end
+    end
+    if OnlyUsingProp and OnlyUsingProp:GetCurState() == PW_PropsMgr.PropState.Death then
+        PW_PropsMgr.RemovePropToPool(OnlyUsingProp);
+        OnlyUsingProp = nil;
+    elseif not OnlyUsingProp then
+        for chairId, buf in pairs(PropBuffer) do
+            -- 目前没有使用中的道具并且有待使用道具
+            if #buf > 0 then
+                PW_PropsMgr.UseNextProp(chairId);
+            end
+        end
+    end
+end
+
+function PW_PropsMgr.DestroyAllProp()
+    if OnlyUsingProp then
+        PW_PropsMgr.RemovePropToPool(OnlyUsingProp);
+        OnlyUsingProp = nil;
+    end
+    for chairId, tab in pairs(UsingProp) do
+        if tab then
+            for i = #tab, 1, -1 do
+                local prop = table.remove(tab, i)
+                PW_PropsMgr.RemovePropToPool(prop);
+            end
+        end
+        UsingProp[chairId] = nil;
+    end
+    UsingProp = {};
+end
+
+function PW_PropsMgr.DestroyPropByChairId(chairId)
+    if OnlyUsingProp and OnlyUsingProp.chairId == chairId then
+        PW_PropsMgr.RemovePropToPool(OnlyUsingProp);
+        OnlyUsingProp = nil;
+    end
+    local tab = UsingProp[chairId];
+    if tab then
+        for i = #tab, 1, -1 do
+            PW_PropsMgr.RemovePropToPool(table.remove(tab, #tab));
+        end
+    end
+    UsingProp[chairId] = nil;
+end
+
+function PW_PropsMgr.PushPropToBuffer(id, chairId, uid, data)
+    if not PropBuffer[chairId] then
+        PropBuffer[chairId] = {};
+    end
+    local bufferData = {
+        id = id,
+        chairId = chairId,
+        uid = uid,
+        data = data
+    }
+    table.insert(PropBuffer[chairId], bufferData);
+    -- GC.HallUtils.LogWarn("BufferLength:"..#PropBuffer[chairId]);
+end
+
+function PW_PropsMgr.UseNextProp(chairId)
+    local propData = table.remove(PropBuffer[chairId], 1);
+    local prop = PW_PropsMgr.UseProp(propData.id, chairId, propData.uid, propData.data);
+    OnlyUsingProp = prop;
+    return prop;
+end
+
+function PW_PropsMgr.UseProp(id, chairId, uid, data, isContinue)
+    -- 如果同桌已经移除炮台则不产道具
+    if not GC.BatteryMgr.CheckHaveBattery(chairId) then
+        return nil;
+    end
+    local prop = PW_PropsMgr.GetPropFormPool(id, chairId, uid, data);
+    if isContinue then
+        prop:Continue(data);
+    else
+        prop:Execute(data);
+    end
+    return prop;
+end
+
+function PW_PropsMgr.InsertToUsingProp(chairId, prop)
+    if not UsingProp[chairId] then
+        UsingProp[chairId] = {};
+    end
+    table.insert(UsingProp[chairId], prop);
+end
+
+--region API
+---启动时同步道具数据
+---@param props table id,num
+function PW_PropsMgr.SynchronousProps(props)
+    PropsPack = {};
+    for _, prop in pairs(props) do
+        if prop.id and PreloadList[prop.id] then
+            PropsPack[prop.id] = tonumber(prop.num);
+        else
+            GC.HallUtils.LogError("没有id为 " .. tostring(prop.id) .. " 的道具配置");
+        end
+    end
+end
+
+---获得背包了道具的数量
+---@param id any
+---@return any 数量
+function PW_PropsMgr.GetPropCountByID(id)
+    return PropsPack[id] or 0;
+end
+
+---使用背包里的道具
+---@param id any 道具id
+---@param chairId any 使用者座位号
+function PW_PropsMgr.UsePropFromPack(id, chairId)
+    local num = PW_PropsMgr.GetPropCountByID(id);
+    if num > 0 then
+        -- 减背包数量
+        -- 使用道具
+    else
+        GC.HallUtils.LogWarn(chairId .. " 使用 " .. id .. " 道具数量不足");
+    end
+end
+
+---添加道具
+---@param id any 道具id
+---@param num any 添加数量
+function PW_PropsMgr.AddProp(id, num)
+    local addCount = num or 1;
+    if not PropsPack[id] then
+        PropsPack[id] = 0;
+    end
+    PropsPack[id] = PropsPack[id] + addCount;
+end
+
+---扣除道具
+---@param id any 道具id
+---@param num any 扣除数量
+function PW_PropsMgr.SubProp(id, num)
+    local subCount = num or 1;
+    if not PropsPack[id] then
+        return ;
+    end
+    PropsPack[id] = PropsPack[id] > subCount and PropsPack[id] - subCount or 0;
+end
+
+---使用一次性道具
+---@param id any 道具id
+---@param chairId any 座位号
+---@param uid any   唯一id
+---@param data any  pos 位置, info data
+function PW_PropsMgr.UseSingleProp(id, chairId, uid, data)
+    if PW_PropsMgr.CheckPropOnlyUse(id) then
+        PW_PropsMgr.PushPropToBuffer(id, chairId, uid, data);
+    else
+        local prop = PW_PropsMgr.UseProp(id, chairId, uid, data);
+        PW_PropsMgr.InsertToUsingProp(chairId, prop);
+        return prop;
+    end
+end
+
+---恢复使用道具
+---@param id any 道具id
+---@param chairId any 座位号
+---@param uid any   唯一id
+---@param data any  数据
+function PW_PropsMgr.ContinueUseProp(id, chairId, uid, data)
+    -- 如果同桌已经移除炮台则不产道具
+    if not GC.BatteryMgr.CheckHaveBattery(chairId) then
+        return nil;
+    end
+    local onlyUse = PW_PropsMgr.CheckPropOnlyUse(id);
+    if onlyUse and OnlyUsingProp then
+        --如果是唯一使用的道具，清除当前使用的道具
+        PW_PropsMgr.RemovePropToPool(OnlyUsingProp);
+        OnlyUsingProp = nil;
+    end
+    local prop = PW_PropsMgr.UseProp(id, chairId, uid, data, true);
+    if onlyUse then
+        OnlyUsingProp = prop;
+    else
+        PW_PropsMgr.InsertToUsingProp(chairId, prop);
+    end
+    return prop;
+end
+
+---展示全屏特效
+---@param chairId any 座位号
+---@param id any 道具id
+function PW_PropsMgr.ShowFullEffect(chairId, id)
+    if not PW_PropsMgr.fullScreenEffect then
+        PW_PropsMgr.fullScreenEffect = {};
+    end
+    if not PW_PropsMgr.fullScreenEffect[chairId] then
+        PW_PropsMgr.fullScreenEffect[chairId] = {};
+    end
+    local tag = PW_PropsMgr.GetPropTagById(id);
+    PW_PropsMgr.fullScreenEffect[chairId][tag] = GC.EffectMgr.CreateEffect("NormalEffect", "PW_Effect_FullScreen_" .. tag, chairId, {
+        pos = Vector3(0, 0, 0);
+        scale = 1;
+    })
+    PW_PropsMgr.fullScreenEffect[chairId][tag]:SetFullScreen()
+end
+
+---消除全屏特效
+---@param chairId any 座位号
+---@param id any 道具id
+function PW_PropsMgr.HideFullEffect(chairId, id)
+    if not PW_PropsMgr.fullScreenEffect or not PW_PropsMgr.fullScreenEffect[chairId] then
+        return
+    end
+    local tag = PW_PropsMgr.GetPropTagById(id);
+    local effect = PW_PropsMgr.fullScreenEffect[chairId][tag];
+    if effect then
+        effect:DestroySelf();
+        PW_PropsMgr.fullScreenEffect[chairId][tag] = nil;
+    end
+end
+
+--endregion
+
+return PW_PropsMgr

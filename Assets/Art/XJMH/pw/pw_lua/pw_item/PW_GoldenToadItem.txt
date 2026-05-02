@@ -1,0 +1,171 @@
+local GC = require("PW_GC");
+local PointItem = require("PW_Item/PW_PointItem")
+local Item = GC.HallClass("PW_GoldenToadItem", PointItem);
+local Timer = Timer;
+local Tostring = tostring;
+
+function Item:OnInit()
+    self.animator = self.prefab:GetComponent("Animator");
+    self.leftRect = self.prefab:FindChild("Left"):GetComponent("RectTransform");
+    self.leftNum = self.prefab:FindChild("Left/amount"):GetComponent("NumberRoller");
+    self.rightNum = self.prefab:FindChild("Right/rate"):GetComponent("NumberRoller");
+    self.resultNum = self.prefab:FindChild("Result/num"):GetComponent("NumberRoller");
+    self.multipleNode = self.prefab:FindChild("Multiple");
+    self.sizeV2 = Vector2(191, 88);
+    self:SetLocalPos(0, 0, 0);
+end
+
+function Item:StopAll()
+    if self.aniKey then
+        GC.Extend.StopAction(self.aniKey);
+        self.aniKey = nil;
+    end
+    if self.timer then
+        Timer.Stop(self.timer);
+        self.timer = nil;
+    end
+    self:HideAllMul();
+end
+
+function Item:OnDestroy()
+    self:StopAll();
+    self.effectList = nil;
+end
+
+function Item:Show()
+    self:SetAmount(0);
+    self:SetCrit(1);
+    self.resultNum.text = 0;
+    self.sizeV2.x = 191;
+    self.leftRect.sizeDelta = self.sizeV2;
+    self:HideAllEffect();
+    ---防止显示时闪一下
+    self:SetLocalPos(2000);
+    self.prefab:Show();
+    self.timer = Timer.New(function()
+        self:SetLocalPos(0);
+        self.animator:SetTrigger("Show");
+        self.timer = nil;
+    end, 0.1, 1);
+    Timer.Start(self.timer);
+end
+
+function Item:SetMultiple(list, isSelf)
+    self.subMulNode = self.subMulNode or {};
+    local mulParent = self.multipleNode;
+    list = list or {};
+    for _, v in ipairs(list) do
+        local mul = mulParent:FindChild("Mul");
+        if not mul then
+            mul = GC.Extend.LoadPrefab("PW_Effect_TextCrit_Mul_" .. (isSelf and "Self" or "Other"), mulParent, "Mul");
+            mul.localScale = Vector3(1, 1, 1);
+            mul.anchoredPosition = Vector3(5, 0, 0);
+            table.insert(self.subMulNode, mul);
+        end
+        mul:Show();
+        --GC.HallUtils.LogWarn("继承暴击 "..v);
+        mul:SetText("x" .. v);
+        mulParent = mul;
+    end
+end
+
+function Item:HideAllMul()
+    if self.subMulNode then
+        for _, v in ipairs(self.subMulNode) do
+            v:Hide();
+        end
+    end
+end
+
+function Item:AddAmount(count)
+    self.totalAmount = self.totalAmount + count;
+    self:ExtendLeft(count);
+    self.leftNum:RollTo(self.totalAmount, 0.3);
+    self:ShowEffect(1);
+end
+
+function Item:SetAmount(count, rollTo)
+    self.totalAmount = count;
+    self:ExtendLeft(count);
+    if rollTo then
+        self.leftNum:RollTo(count, 0.3);
+        return
+    end
+    self.leftNum.text = count;
+    --self:ShowEffect(1);
+end
+
+function Item:SetCrit(crit)
+    self.critical = crit;
+    self.rightNum:RollTo(self.critical, 0.3);
+end
+
+function Item:AddCrit(dt)
+    dt = dt or 1;
+    self.critical = self.critical + dt;
+    self.rightNum:RollTo(self.critical, 0.3);
+    self:ShowEffect(2);
+end
+
+function Item:ExtendLeft(count)
+    local bit = #Tostring(count);
+    local width = (169 * ((bit - 1) / 8)) + 191;
+    self.sizeV2.x = width;
+    self.leftRect.sizeDelta = self.sizeV2;
+end
+
+function Item:Settle(totalRatio, result, callback, delayRun, mute)
+    delayRun = delayRun or 0.1;
+    self:HideAllMul();
+    self.animator:SetTrigger("Settle");
+    self.aniKey = GC.Extend.RunAction(self.prefab, {
+        "spawn",
+        {
+            { "delay", 0.5, onEnd = function()
+                self.resultNum:RollTo(totalRatio, 0);
+            end },
+            { "delay", 2.4, onEnd = function()
+                self.animator:SetTrigger("Roll");
+                self.resultNum:RollTo(result, 0.7);
+                if not mute then
+                    SoundMgr:PlaySound("PW_Poker_RollNum");
+                end
+            end },
+            { "delay", 0.6 + delayRun, onEnd = function()
+                if callback then
+                    callback()
+                end
+            end }
+        },
+        { "delay", 0.6, onEnd = function()
+            if not mute then
+                SoundMgr:PlaySound("PW_GoldenToad_BoardSettle");
+            end
+        end }
+    })
+end
+
+function Item:ShowEffect(type)
+    local effect = self:GetEffect(type);
+    effect:Hide();
+    effect:Show();
+end
+
+function Item:HideAllEffect()
+    for i = 1, 2 do
+        local effect = self:GetEffect(i);
+        effect:Hide();
+    end
+end
+
+function Item:GetEffect(type)
+    if not self.effectList then
+        self.effectList = {};
+    end
+    if not self.effectList[type] then
+        self.effectList[type] = self.prefab:FindChild((type == 1 and "Left" or "Right") .. "/effect");
+    end
+    return self.effectList[type];
+end
+
+return Item;

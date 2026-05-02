@@ -1,0 +1,267 @@
+local GC = require("PW_GC")
+
+local CanvasGame = nil;
+local CanvasUi = nil;
+local CanvasTop = nil;
+
+local GetGameCavas = function()
+	if not CanvasGame then 
+		CanvasGame = GameObject.Find("Game/Canvas");
+	end
+	return CanvasGame.transform;
+end
+
+local GetUiCanvas = function ()	
+	if not CanvasUi then 
+		CanvasUi = GameObject.Find("Ui/Canvas");
+	end
+	return CanvasUi.transform;
+end
+
+local GetCanvasTop = function ()	
+	if not CanvasTop then 
+		CanvasTop = GameObject.Find("Ui/CanvasTop");
+	end
+	return CanvasTop.transform;
+end
+
+local PW_ViewBase = GC.HallClass("PW_ViewBase")
+
+function PW_ViewBase.Extend(assetPath, viewName, canvasType)
+    local c = GC.HallClass(viewName, PW_ViewBase)
+	c.assetPath = assetPath
+	c.viewName = viewName;
+	if canvasType == "Game" then 
+		c.canvasType = GetGameCavas();
+	elseif canvasType == "Top" then 
+		c.canvasType = GetCanvasTop();
+	else
+		c.canvasType = GetUiCanvas();	
+	end
+    return c
+end
+
+function PW_ViewBase:Ctor()
+	self.prefabName = self.viewName
+	self._timerMap = {};
+	self._timerKey = 0;
+	self._actionMap = {};
+	self._actionKey = 0;
+end
+
+function PW_ViewBase:Create(...)
+	-- self.assetPath 和 self.viewName 这两个参数是在ClassView时定义的类属性
+	self.transform = ResMgr:LoadPrefab(self.assetPath, self.canvasType, self.viewName, 0)
+	self:OnCreate(...);
+
+	self:AdaptScreen();
+end
+
+function PW_ViewBase:OnCreate()
+	--待重写
+end
+
+function PW_ViewBase:AdaptScreen()
+
+end
+
+function PW_ViewBase:Destroy()
+	self:StopAllTimer()
+	self:StopAllAction()
+
+	if not tolua.isnull(self.transform) then
+		if not tolua.isnull(self.transform.gameObject) then
+			GC.Extend.Destroy(self.transform.gameObject)
+		end
+	end
+
+	self:OnDestroy()
+	self:OnDestroyFinish()
+end
+
+function PW_ViewBase:OnDestroy()
+	--待重写
+end
+
+function PW_ViewBase:OnDestroyFinish()
+	--待重写，现在用来清除ViewManager的状态
+end
+
+function PW_ViewBase:FindChild(childNodeName)
+	return self.transform:FindChild(childNodeName);
+end
+
+function PW_ViewBase:SetActive(bActive)
+	if self.transform then
+		self.transform:SetActive(bActive);
+	end
+end
+
+function PW_ViewBase:GetComponent(typeName)
+	return self.transform:GetComponent(typeName);
+end
+
+
+function PW_ViewBase:SubGet( childNodeName, typeName )
+	local obj = self:FindChild(childNodeName)
+	if obj then
+		return self:Assert(obj:GetComponent(typeName), "SubGet component not find : "..childNodeName.."."..typeName)
+	end
+end
+
+function PW_ViewBase:SetText( childNodeName, text )
+	local obj = self:FindChild(childNodeName)
+	if obj then
+		obj.text = text
+	end
+end
+
+function PW_ViewBase:SetImage( childNodeName, nameOrTexture )
+	local obj = self:FindChild(childNodeName)
+	if obj then
+		obj:SetImage(nameOrTexture)
+	end
+end
+
+function PW_ViewBase:Func( funcName )
+	return function( ... )
+		local func = self[funcName]
+		if func then
+			func( self, ... )
+		else
+			GC.HallUtils.LogError("no func "..self.viewName..":"..funcName)
+		end
+	end
+end
+
+function PW_ViewBase:AddClick(node, func, clickSound, ...)
+	if GC.HallUtils.IsString(node) then
+		node = self:FindChild(node)
+	end
+
+	if GC.HallUtils.IsString(func) then
+		func = self:Func(func)
+	else
+		func = GC.HallUtils.MakeFunc(func, self, ...)
+	end
+
+	local funcT = function(obj, eventData)
+		local path = GC.SoundConfig.Button
+		if (clickSound) then
+			path = clickSound
+		end 
+		
+		SoundMgr:PlaySound(path)
+		GC.HallUtils.DelayRun(0, func, obj, eventData)
+	end
+
+	local btn = node:GetComponent("Button")
+	if (btn == nil) then
+		btn = btn:AddComponent("Button")
+	end
+
+	btn.onClick:RemoveAllListeners()
+	btn.onClick:AddListener(function ()
+		funcT()
+	end)
+end
+
+function PW_ViewBase:AddLongClick(node, data)
+	local funcClick = data.funcClick;
+	local funcLongClick = data.funcLongClick;
+	local funcDown = data.funcDown;
+	local funcUp = data.funcUp;
+	local time = data.time or 1;
+
+
+	local touchTrigger = node:GetComponent("TouchTriggerUtility")
+	if not touchTrigger then
+		touchTrigger = touchTrigger:AddComponent("TouchTriggerUtility")
+	end
+
+	local __longClickKey;
+	touchTrigger.onDown = function(obj, eventData)
+		SoundMgr:PlaySound(GC.SoundConfig.Button);
+		self.__longClickFlag = false;
+		__longClickKey = self:StartTimer(function()
+			-- if eventData.pointerCurrentRaycast.gameObject == node.gameObject then 
+				self.__longClickFlag = true;
+				funcLongClick(obj, eventData);
+			-- end
+		end, time, 1)
+		if funcDown then 
+			funcDown(obj, eventData);
+		end
+	end	
+
+	touchTrigger.onUp = function(obj, eventData)
+		if funcUp then 
+			funcUp(obj, eventData);
+		end
+		self:StopTimer(__longClickKey);
+	end	
+
+	touchTrigger.onClick = function(obj, eventData)		
+		if not self.__longClickFlag then	
+			funcClick(obj, eventData);
+		end
+	end
+end
+
+function PW_ViewBase:DelayRun(func, delay)
+	return self:StartTimer(func, delay, 1);
+end
+
+function PW_ViewBase:StartTimer(func, interval, times)
+	local timer = Timer.New(func, interval or 0, times or -1);
+	timer:Start();
+	self._timerKey = self._timerKey + 1;
+	self._timerMap[self._timerKey] = timer;
+	return self._timerKey;
+end
+
+function PW_ViewBase:StopTimer(key)
+	local timer = self._timerMap[key];
+	if not timer then return end;
+	timer:Stop();
+	self._timerMap[key] = nil;
+end
+
+function PW_ViewBase:StopAllTimer()
+	for _, timer in pairs(self._timerMap) do
+		timer:Stop();
+	end
+	self._timerKey = 0;
+	self._timerMap = {}
+end
+
+function PW_ViewBase:RunAction(target,action)
+	self._actionKey = self._actionKey + 1;
+	self._actionMap[self._actionKey] = GC.Action.Run(target, action);
+	return self._actionKey;
+end
+
+function PW_ViewBase:StopAction(key)
+	local action = self._actionMap[key];
+    if not action then return end
+	action:Kill(false);
+	self._actionMap[key] = nil;
+end
+
+function PW_ViewBase:StopAllAction()
+	for _,action in pairs(self._actionMap) do 
+		action:Kill(false);
+	end
+	self._actionKey = 0;
+	self._actionMap = {};
+end
+
+function PW_ViewBase:OnPause()
+	--待重写
+end
+
+function PW_ViewBase:OnResume()
+	--待重写
+end
+
+return PW_ViewBase;

@@ -1,0 +1,627 @@
+local GC = require("PW_GC")
+local Enemy = GC.HallClass("Enemy")
+
+function Enemy.Extend(name)
+    return GC.HallClass(name, Enemy)
+end
+
+function Enemy:Init(enemyId, parent)
+    self.enemyId = enemyId;
+
+    self.enemy = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Game/Enemy/PW_Enemy_" .. self.enemyId .. ".prefab", parent, "PW_Enemy_" .. self.enemyId);
+    self.enemy:SetActive(false);
+
+    self.body = GetTransform(self.enemy, "Body")
+    self.collider1 = GetTransform(self.body, "1", true)
+    self.lockEffect = {};
+
+    self.planeSize = self.enemyId >= 1000 and 3 or self.enemyId >= 100 and 2 or 1;
+    self.pos = Vector3(1000, 0, 0);
+    self.angles = Vector3(0, 0, 0);
+    self.enemy.position = self.pos;
+
+    local config = GC.Config.EnemyMap[self.enemyId]; 
+    self.enemyScale = config.enemyScale or 1;
+    self.explosionLevel = config.explosionLevel or self.planeSize;
+    self.explosionCoin = config.explosionCoin;
+    self.explosionShakeScreen = config.explosionShakeScreen;
+    self.explosionShakePhone = config.explosionShakePhone;
+    self.lockScale = config.lockScale or self.planeSize * 0.3 + 0.2;
+    self.freezeRotation = config.freezeRotation;
+    self.appearTip = config.appearTip;
+    self.hitEffectNode = GetTransform(self.body, "HitEffect", true)
+    self.beHitShake = self.planeSize == 2;
+    self.moveSpeed = 0.1;
+    self.limitT, self.limitB, self.limitL, self.limitR = GC.GameMgr.GetLayerLimit();
+
+    -- 怪的父节点扩大了三倍，所以赋值世界坐标的时候也要扩大三倍 距离扩大一倍
+    self.zOrder = config.zOrder and config.zOrder * 3 * 2 or nil;
+    self.limitT = self.limitT + 2;      --上
+    self.limitB = self.limitB - 1;      --下
+    self.limitL = self.limitL - 2;      --左
+    self.limitR = self.limitR + 2;      --右
+
+    self.updateKey = nil;
+end
+
+function Enemy:Release()
+    GC.Extend.Destroy(self.enemy.gameObject);
+end
+
+function Enemy:OnCreate(id, data)
+    self:SetId(id);
+
+    self.canMove = true;
+    self.inHole = false;
+    self.inHoleState = 0;
+    self.inScreen = false;
+    self.isDead = false;
+    self.beHit = false;
+    self.summonT = 0;
+    self.summonSpeed = 0.5
+    self.summonScaleDelta = self.body.localScale;
+    self.enemy.localScale = Vector3(self.enemyScale, self.enemyScale, self.enemyScale);
+
+    if self.hitEffectNode then 
+        self.hitEffectNode:SetActive(false);
+    end
+
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end);
+
+    if data then
+        self.delay = data.delay;
+        self.enemy:SetActive(self.delay <= 0);
+        self.dotList = data.road.dotList;
+        self.moveT = data.moveT;
+        self.dotIndex = data.dotIndex;
+        self.pos.z = self.zOrder or data.zOrder;
+        self.stage = data.stage;
+        self.isSummon = data.summon;
+
+        if self.dotList[self.dotIndex + 1] then
+            self.roadSpeed = self.dotList[self.dotIndex + 1].speed;
+        else
+            self.roadSpeed = 1;
+        end
+        
+        self:CalcInitial();
+
+        if data.isConnect then
+            --生成连接圈
+            self.haloEffect = GC.EnemyMgr.GetCaptureAllEffect(self.body, self.prefab);
+            self.isConnect = true;
+        end
+    end
+
+    self:CreateAppearTip();
+end
+
+function Enemy:CreateAppearTip()
+    if self.appearTip and not GC.EffectMgr.HadEffectFrom(GC.Data.SelfChairId, -1) then 
+        local effect = GC.EffectMgr.CreateEffect("EnemyAppearEffect", "PW_Effect_Enemy_Appear", GC.Data.SelfChairId, {
+            prefab = self.enemyId,
+        });
+        if effect then 
+            SoundMgr:PlaySound(GC.SoundConfig.AppearTip);
+            effect:SetEffectFrom(-1); 
+        end
+    end
+end
+
+function Enemy:SetPos(x, y)
+    self.pos.x = x;
+    self.pos.y = y;
+    self.enemy.position = self.pos;
+end
+
+function Enemy:SetParent(parent)
+    self.enemy:SetParent(parent);
+end
+
+function Enemy:CalcInitial()
+    local curMoveT = self.moveT;
+    local nextMoveT = self.moveT + Time.deltaTime * self.moveSpeed * self.roadSpeed;
+    local pos1 = self.dotList[self.dotIndex].pos;
+       
+    --如果没有下一个点, 表示服务器已经到达终点了, 直接让这个鱼到达终点, 并且直接删除
+    if not self.dotList[self.dotIndex + 1] then 
+        -- 已经达到终点, 直接删除
+        self.pos.x = pos1.x;
+        self.pos.y = pos1.y;
+        self.enemy.position = self.pos;
+        self:OnMoveFinish();
+        return 
+    end
+
+    local pos2 = self.dotList[self.dotIndex + 1].pos;
+    local offset = self.dotList[self.dotIndex + 1].offset;
+    local curPos;
+    local nextPos;
+
+    if offset.x == 0 and offset.y == 0 then
+        curPos = self:Lerp(pos1, pos2, curMoveT);
+        nextPos = self:Lerp(pos1, pos2, nextMoveT);
+    else
+        curPos = self:Lerp(pos1, self:Lerp(offset,pos2,curMoveT), curMoveT);
+        nextPos = self:Lerp(pos1, self:Lerp(offset,pos2,nextMoveT), nextMoveT);
+    end
+
+    if not self.freezeRotation then  
+        local curAngles = self.angles.z - 90;
+        local angles = Mathf.Atan2((nextPos.y - curPos.y), (nextPos.x - curPos.x)) * Mathf.Rad2Deg;
+        local delta = (angles - curAngles) % 360;
+
+        if delta > 180 then 
+            delta = delta - 360;
+        elseif delta < -180 then
+            delta = delta + 360;
+        end
+
+        self.angles.z = curAngles + delta + 90;
+        self.enemy.localEulerAngles = self.angles;
+    end
+
+    self.pos.x = nextPos.x;
+    self.pos.y = nextPos.y;
+
+    self.enemy.position = self.pos;
+end
+
+--进入黑洞
+function Enemy:InHole(pos)
+    --死亡的也不被黑洞吸收
+    if self.isDead then return end
+    --如果已经在黑洞, 不被其他黑洞吸收
+    if self.inHole then return end
+
+    self.inHoleState = 1;
+    self.inHole = true;
+    self.bodylocalPos = Vector3(0, 0, 0);
+    self.body.localPosition = self.bodylocalPos;
+    self.holeMidPos = Vector3(pos.x, pos.y, self.pos.z);
+    self.holePos1 = Vector3(self.pos.x, self.pos.y, self.pos.z);
+    self.holePos2 = self:Lerp(self.holePos1, self.holeMidPos, 0.4);
+    self.holeMoveT = 0.1;
+    self.holeMoveSpeed = 0.5;
+    self.holeAngles = 0;
+    self.holeAngleDelta = 0.5;
+    self.holeShakeT = 0;
+    self.holeShakeSpeed = 25;
+end
+
+--离开黑洞
+function Enemy:OutHole()
+    if not self.inHole then return end
+    if self.isDead then return end
+
+    self.inHoleState = 2
+    self.holeMoveT = 0;
+    self.holeMoveSpeed = 0.4;
+
+    local rad = Mathf.Atan2((self.pos.y - self.holeMidPos.y), (self.pos.x - self.holeMidPos.x));
+    local leaveX = Mathf.Cos(rad) * 30;
+    local leaveY = Mathf.Sin(rad) * 30;
+
+    self.holePos1 = Vector3(self.pos.x, self.pos.y, self.pos.z);
+    self.holePos2 = Vector3(leaveX, leaveY, self.pos.z);
+
+    self:SetIsDead();
+end
+
+--吸入黑洞中间
+function Enemy:MoveToHole(callBack)
+    if not self.inHole then 
+        callBack();
+        return 
+    end
+       
+    self.inHoleState = 3
+    self.holeMoveT = 0;
+    self.holeMoveSpeed = 1;
+    self.holePos1 = Vector3(self.pos.x, self.pos.y, self.pos.z);
+    self.holePos2 = Vector3(self.holeMidPos.x + math.random(-10, 10) * 0.1, self.holeMidPos.y + math.random(-10, 10) * 0.1, self.pos.z);
+
+    self.holeCallBack = callBack;
+end
+
+function Enemy:InHoleUpdate(dt)
+    local nextPos;
+    if self.inHoleState == 1 then
+        self.holeMoveT = self.holeMoveT + dt * self.holeMoveSpeed;
+        self.holeShakeT = self.holeShakeT + dt * self.holeShakeSpeed;
+
+        nextPos = self:Lerp(self.holePos1, self.holePos2, self.holeMoveT);
+        nextPos = GC.Extend.RoundPoint(self.holeMidPos, nextPos, self.holeAngles);
+
+        self.holeAngles = self.holeAngles + self.holeAngleDelta;
+        local curAngles = self.angles.z - 90;
+        local angles = Mathf.Atan2((nextPos.y - self.holeMidPos.y), (nextPos.x - self.holeMidPos.x)) * Mathf.Rad2Deg;
+        local delta = (angles - curAngles) % 360;
+        if delta > 180 then 
+            delta = delta - 360;
+        elseif delta < -180 then
+            delta = delta + 360;
+        end
+        self.angles.z = curAngles + Mathf.Clamp(delta, -10, 10) + 90;
+
+        local shakeX,shakeY;
+        if not self.freezeRotation then  
+            self.enemy.localEulerAngles = self.angles;
+            shakeX = 0;
+            shakeY = 0.05;
+        else
+            local curRad = (self.angles.z - 90) * Mathf.Deg2Rad;
+            shakeX = self.bodylocalPos.x + Mathf.Cos(curRad) * 0.03;
+            shakeY = self.bodylocalPos.y + Mathf.Sin(curRad) * 0.05;
+        end
+        if self.holeMoveT >= 0.3 then
+            self.body.localPosition = self:Lerp(Vector3(self.bodylocalPos.x, self.bodylocalPos.y, 0),Vector3(shakeX, shakeY, 0), GC.Extend.PingPong(self.holeShakeT, 1));
+        end
+
+        if self.holeMoveT >= 1 then
+            self.holeMoveT = 1;
+        end
+    elseif self.inHoleState == 2 then   
+        if self.holeMoveT >= 0.1 then 
+            self.holeMoveT = self.holeMoveT + dt * self.holeMoveSpeed;
+        else
+            self.holeMoveT = self.holeMoveT + dt * self.holeMoveSpeed * 3;
+        end
+        nextPos = self:Lerp(self.holePos1, self.holePos2, self.holeMoveT);
+        if self.holeMoveT >= 1 then 
+            self.holeMoveT = 1;
+            self:OnMoveFinish();
+        end
+    elseif self.inHoleState == 3 then 
+        self.holeMoveT = self.holeMoveT + dt * self.holeMoveSpeed;
+        nextPos = self:Lerp(self.holePos1, self.holePos2, self.holeMoveT);
+
+        local scale = Mathf.Lerp(1, 0, self.holeMoveT);
+        self.enemy.localScale = Vector3(scale, scale, scale);
+        
+        if self.holeMoveT >= 1 then 
+            self.holeMoveT = 1;
+            if self.holeCallBack then 
+                self.holeCallBack();
+            end
+        end
+    end
+    
+    self.pos.x = nextPos.x;
+    self.pos.y = nextPos.y;
+    self.enemy.position = self.pos;
+
+    self:CheckInScreen();
+end
+
+function Enemy:CheckInScreen()
+    if self.pos.x < self.limitL or self.pos.x > self.limitR or self.pos.y < self.limitB or self.pos.y > self.limitT then
+        if self.inScreen then 
+            self:OutScreen();
+        end
+    else
+        if not self.inScreen then 
+            self:InScreen();
+        end
+    end
+end
+
+-- 飞机是否在屏幕内
+function Enemy:IsInScreen()
+    return self.inScreen;
+end
+
+function Enemy:InScreen()
+    self.inScreen = true;
+end
+
+function Enemy:OutScreen()
+    self.inScreen = false;
+    self:ClearAllLock();
+end
+
+function Enemy:SetId(id)
+    self.id = id;
+    self.body.name = self.id;
+end
+
+function Enemy:GetExplosionLevel()
+    return self.explosionLevel;
+end
+
+function Enemy:GetPlaneSize()
+    return self.planeSize;
+end
+
+function Enemy:HitUpdate(dt)
+    if self.beHit then
+        self.beHitT = self.beHitT + dt;
+        if self.beHitShake then 
+            self.body.localEulerAngles = Vector3(0, 0, Mathf.LerpUnclamped(-1, 1, GC.Extend.Repeat(self.beHitT, 0.1)));
+        end
+		if self.beHitT >= 0.2 then 
+            self.beHit = false;
+            self.beHitT = 1;
+            self.hitEffectNode:SetActive(false);
+            self.body.localEulerAngles = Vector3(0, 0, 0);
+        end
+    end
+end
+
+function Enemy:MoveUpdate(dt)
+    self.moveT = self.moveT + dt * self.moveSpeed * self.roadSpeed;
+
+    if self.moveT > 1 then
+        self.moveT = 0;
+        self.dotIndex = self.dotIndex + 1;
+        if self.dotIndex >= #self.dotList then
+            self:OnMoveFinish();
+        else
+            self.roadSpeed = self.dotList[self.dotIndex + 1].speed;
+        end
+    else
+        local pos1 = self.dotList[self.dotIndex].pos;
+        --如果没有下一个点, 表示服务器已经到达终点了, 直接让这个鱼原地不动, 并且等待删除
+        if self.dotList[self.dotIndex + 1] then 
+            local pos2 = self.dotList[self.dotIndex + 1].pos;
+            local offset = self.dotList[self.dotIndex + 1].offset;
+     
+            local nextPos;
+            if offset.x == 0 and offset.y == 0 then
+                nextPos = self:Lerp(pos1, pos2,self.moveT);
+            else
+                nextPos = self:Lerp(pos1, self:Lerp(offset, pos2, self.moveT), self.moveT);
+            end
+        
+            if not self.freezeRotation then  
+                local curAngles = self.angles.z - 90;
+                local angles = Mathf.Atan2((nextPos.y - self.pos.y), (nextPos.x - self.pos.x)) * Mathf.Rad2Deg;
+                local delta = (angles - curAngles) % 360;
+    
+                if delta > 180 then 
+                    delta = delta - 360;
+                elseif delta < -180 then
+                    delta = delta + 360;
+                end
+    
+                self.angles.z = curAngles + Mathf.Clamp(delta, -300 * dt , 300 * dt) + 90;
+                self.enemy.localEulerAngles = self.angles;
+            end
+    
+            self.pos.x = nextPos.x;
+            self.pos.y = nextPos.y;
+            self.enemy.position = self.pos;
+            
+            self:CheckInScreen()
+        end
+    end    
+end
+
+function Enemy:Update()  
+    local dt = Time.deltaTime;
+    if self.delay > 0 then
+        self.delay = self.delay - dt;
+        if self.delay <= 0 then
+            self.enemy:SetActive(true);
+        end
+        return 
+    end
+
+    if self.isSummon then
+        self:SummonUpdate(dt);
+    end
+    self:HitUpdate(dt);
+
+    if self.canMove then 
+        if self.inHole then 
+            self:InHoleUpdate(dt);
+        else
+            self:MoveUpdate(dt);
+        end
+    end
+end
+
+function Enemy:StopMove()
+    self.canMove = false;
+end
+
+function Enemy:StartMove()
+    self.canMove = true;
+end
+
+function Enemy:IsDead()
+    return self.isDead;
+end
+
+function Enemy:GetHoleState()
+    return self.inHoleState;     
+end
+
+function Enemy:SetIsDead()
+    self.isDead = true;
+    self:ClearAllLock();
+    GC.Request.MonsterDestory(self.id)
+end
+
+function Enemy:OnHit()
+    if self.beHit then return end
+    if not self.hitEffectNode then return end
+    self.beHit = true;
+    self.beHitT = 0;
+    self.hitEffectNode:SetActive(true);
+    if self.beHitShake then
+        self.body.localEulerAngles = Vector3(0, 0, 0);
+    end
+end
+
+function Enemy:Lock(chairId, colliderIndex, fromPos)
+    if not self.lockEffect[chairId] then
+        local parent = self.collider1;
+        local scaleAim = self.lockScale;
+        local posAim = parent.position;
+        local effect;
+        if GC.Data.CheckIsSelf(chairId) then 
+            effect = GC.EffectMgr.CreateEffect("LockEffect", "PW_Effect_LockSelf", chairId, {
+                parent = parent,
+                scaleFrom = fromPos and scaleAim or 8,
+                scaleAim = scaleAim,
+                posFrom = fromPos;
+                posAim = posAim;
+            })
+        else
+            effect = GC.EffectMgr.CreateEffect("LockEffect", "PW_Effect_LockOther", chairId, {
+                parent = parent,
+                scaleAim = scaleAim,
+                posAim = posAim,         
+            })
+        end
+        self.lockEffect[chairId] = effect;
+	end
+end
+
+function Enemy:GetLockPos(chairId)   
+    if self.lockEffect[chairId] then 
+        return self.lockEffect[chairId]:GetPos();    
+    else
+        return self:GetPos();
+    end
+end
+
+function Enemy:UnLock(chairId)
+    if self.lockEffect[chairId] then
+        self.lockEffect[chairId]:DestroySelf();
+		self.lockEffect[chairId] = nil;
+	end
+end
+
+function Enemy:ClearAllLock()
+    for chairId, _ in pairs(self.lockEffect) do 
+        GC.EnemyMgr.OnLock(false, chairId);
+    end
+    self.lockEffect = {};
+end
+
+function Enemy:GetPos()
+    return Vector3(self.pos.x,self.pos.y,0);
+end
+
+function Enemy:GetHolePos()
+    return self:GetPos();
+end
+
+function Enemy:GetClampPos()
+    local pos = self:GetPos();
+    pos.x = Mathf.Clamp(pos.x, self.limitL + 3, self.limitR - 3);
+    pos.y = Mathf.Clamp(pos.y, self.limitB + 3, self.limitT - 4);
+    return pos;
+end
+
+-- 击杀飞机
+function Enemy:OnExplosion(data)
+    local chairId = data.chair; 
+    local earn = data.earn;
+
+    --是否是自己击中
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    self:SetIsDead();
+
+    local callBack = function()         
+        --爆点
+        GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Explosion_" .. self.explosionLevel, chairId, {
+            pos = self.pos,
+            time = 0.8,
+        })
+
+        if self.explosionShakeScreen and GC.Data.CheckIsSelf(chairId) then 
+            GC.GameMgr.ShakeScreen(self.explosionShakeScreen);
+        end
+
+        --爆炸是否抖动手机
+        if self.explosionShakePhone and GC.Data.CheckIsSelf(chairId) then 
+            GC.GameMgr.ShakePhone();
+        end
+
+        --某些飞机没有分数只有掉落
+        if earn > 0 then 
+            --是否有爆金币特效
+            if self.explosionCoin then 
+                GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Explosion_Coin_" .. self.explosionCoin, chairId, {
+                    pos = self.pos,
+                    time = 0.8,
+                })
+            end
+
+            GC.EffectMgr.UseEffect(chairId, self:GetClampPos(), self.enemyId, data);
+        end
+
+        if isSelf then 
+            SoundMgr:PlaySound(GC.SoundConfig.Explosion);
+        end
+
+        GC.EnemyMgr.DestroyEnemy(self.id);
+    end
+
+    if data.bulletType == GC.Config.BulletType.Hole then
+        --黑洞击杀先让飞机往黑洞移动
+        self:MoveToHole(callBack);
+    else
+        callBack();
+    end
+end
+
+function Enemy:OnMoveFinish()
+    self:SetIsDead();
+    GC.EnemyMgr.DestroyEnemy(self.id);
+end
+
+function Enemy:OnDestroy()
+    self:ClearAllLock();
+
+    if self.hitEffectNode then
+        self.hitEffectNode:SetActive(false);
+    end
+
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+
+    self.body.localPosition = Vector3(0, 0, 0);
+    self.body.localEulerAngles = Vector3(0, 0, 0);
+    self.enemy.localEulerAngles = Vector3(0, 0, 0);
+    self.enemy:SetActive(false);
+    self.dotList = nil;
+
+    if self.haloEffect then
+        GC.EnemyMgr.RemoveHaloEffect(self.haloEffect);
+        self.haloEffect = nil;
+    end
+    self.isConnect = false;
+end
+
+function Enemy:Lerp(a,b,t)
+    local x = a.x + (b.x - a.x) * t;
+    local y = a.y + (b.y - a.y) * t;
+    return {x = x, y = y};
+end
+
+function Enemy:SummonUpdate(dt)
+    self.summonT = self.summonT + dt * self.summonSpeed;
+    if self.summonT >= 1 then
+        self.summonT = 1;
+        self.isSummon = false;
+
+        self.body.localScale = self.summonScaleDelta;
+    else
+        self.body.localScale = self.summonScaleDelta * self.summonT;
+    end
+    if self.body:GetComponent("SpriteRenderer") then
+        self.body:GetComponent("SpriteRenderer").color = Color(1, 1, 1, self.summonT);
+    end
+end
+
+function Enemy:CheckIsConnect()
+    return self.isConnect == true;
+end
+  
+return Enemy;

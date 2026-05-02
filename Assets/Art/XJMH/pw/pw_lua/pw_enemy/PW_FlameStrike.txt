@@ -1,0 +1,164 @@
+local GC = require("PW_GC")
+local Enemy = GC.Enemy.Extend("FlameStrike");
+local ExplosionShakeScreen;
+local ExplosionShakePhone;
+
+function Enemy:Init(enemyId, parent)
+    self.super.Init(self, enemyId, parent);
+    self.skeletonAnim = self.body:GetComponent("SkeletonAnimation");
+
+    self.effectTab = {
+        [1] = self.body:FindChild("Bone/Stand");
+        [2] = self.body:FindChild("Bone/Die");
+        [3] = self.body:FindChild("Bone/Explosion");
+    }
+
+    ExplosionShakeScreen = GC.Config.EnemyMap[enemyId].explosionShakeScreen;
+    ExplosionShakePhone = GC.Config.EnemyMap[enemyId].explosionShakePhone;
+    self.wheelParent = self.body:FindChild("Wheel");
+end
+
+function Enemy:OnCreate(id, data)
+    self.super.OnCreate(self, id, data);
+    self:ActiveCollider(true);
+    self:SetAnimation(1);
+end
+
+function Enemy:OnDestroy()
+    self.super.OnDestroy(self);
+    if self.timer then
+        self.timer:Stop();
+        self.timer = nil;
+    end
+    if self.expKey then
+        GC.Extend.StopAction(self.expKey);
+        self.expKey = nil;
+    end
+end
+
+function Enemy:InHole(pos)
+    --烈焰风暴不会被黑洞吸收
+    return
+end
+
+function Enemy:ActiveCollider(flag)
+    if not self.collider1 then
+        return ;
+    end
+    self.collider1:SetActive(flag);
+end
+
+---type: 1：普通  2：被击中
+function Enemy:SetAnimation(type)
+    self.skeletonAnim.AnimationState:SetAnimation(0, "stand0" .. tostring(type), true);
+    self:ShowEffect(type);
+end
+
+---type: 1：待机特效  2：死亡特效
+function Enemy:ShowEffect(type)
+    for i, v in ipairs(self.effectTab) do
+        v:SetActive(i == type);
+    end
+end
+
+--- 二维向量获得夹角
+--- @param V2 Vector2 需求向量
+--- @param refV2 Vector2 参考向量 默认是X轴
+--- @return number 角度 四舍五入
+function Enemy:Vector22Angle(V2, refV2)
+    refV2 = refV2 or Vector2(1, 0);
+    V2 = Vector2.Normalize(V2);
+    refV2 = Vector2.Normalize(refV2);
+    local dotProduct = V2.x * refV2.x + V2.y * refV2.y;
+    local module = Mathf.Sqrt(V2.x * V2.x + V2.y * V2.y) * Mathf.Sqrt(refV2.x * refV2.x + refV2.y * refV2.y);
+    local radian = dotProduct / module;
+    return Mathf.Round(Mathf.Acos(radian) * 360 / Mathf.PI);
+end
+
+--- 被击中处理
+function Enemy:OnExplosion(data)
+    local chairId = data.chair;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+
+    if data.flameInfo then
+        self:SetIsDead();
+    end
+
+    if self.isDead then
+        self.canMove = false;
+        self:ActiveCollider(false);
+        self:SetAnimation(2);
+        if isSelf then
+            if ExplosionShakeScreen and GC.Data.CheckIsSelf(chairId) then
+                GC.GameMgr.ShakeScreen(ExplosionShakeScreen);
+            end
+            if ExplosionShakePhone and GC.Data.CheckIsSelf(chairId) then
+                GC.GameMgr.ShakePhone();
+            end
+            SoundMgr:PlaySound("Assets/Bundles/PW/PW_Sound/PW_FlameStrike_Explosion.wav");
+            SoundMgr:PlaySound("Assets/Bundles/PW/PW_Sound/PW_FlameStrike_Die.wav");
+        end
+
+        if data.bulletType == GC.Config.BulletType.Free then
+            --- 被免费子弹打死
+            
+            self:ShowEffect(3);
+            self.expKey = GC.Extend.RunAction(self.enemy, {
+                { "delay", 0.3, onEnd = function()
+                    GC.EffectMgr.UseWheelEffect(chairId, self:GetClampPos(), self.enemyId, data);
+                end },
+                { "delay", 0.8, onEnd = function()
+                    GC.EnemyMgr.DestroyEnemy(self.id);
+                    self.expKey = nil;
+                end }
+            })
+        else
+            --- 普通子弹打死
+            local callback = function()
+                local selfPos = self.pos;
+                selfPos.z = 0;
+                --生成积分榜
+                GC.BatteryMgr.CreateAwardFrame(chairId, data.originUID, "FlameStrike");
+    
+                -- 生成子弹
+                local info = data.flameInfo;
+                for i, v in ipairs(info.sourceUIDList) do
+                    local point = self.wheelParent:GetChild(i - 1).position;
+                    local dir = point - self.pos;
+                    local angles = self:Vector22Angle(dir);
+                    local bulletData = {
+                        sourceUID = v,
+                        originUID = info.originUID,
+                        ratio = info.ratio,
+                        angles = angles,
+                        pos = point,
+                    }
+                    GC.BulletMgr.CreateSpecialBullet(chairId, GC.Config.BulletType.FlameRound, bulletData);
+                end
+                GC.EnemyMgr.DestroyEnemy(self.id);
+                if self.timer then
+                    self.timer:Stop();
+                    self.timer = nil;
+                end
+            end
+            self.timer = Timer.New(callback, 1.8, 1);
+            self.timer:Start();
+        end
+    else
+        if isSelf then
+            SoundMgr:PlaySound("Assets/Bundles/PW/PW_Sound/PW_FlameStrike_Explosion.wav");
+        end
+        self:ShowEffect(3);
+        self.expKey = GC.Extend.RunAction(self.enemy, {
+            { "delay", 0.3, onEnd = function()
+                GC.EffectMgr.UseWheelEffect(chairId, self:GetClampPos(), self.enemyId, data);
+            end },
+            { "delay", 0.8, onEnd = function()
+                self:ShowEffect(0);
+                self.expKey = nil;
+            end }
+        })
+    end
+end
+
+return Enemy;

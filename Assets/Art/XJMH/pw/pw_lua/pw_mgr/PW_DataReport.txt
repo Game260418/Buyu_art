@@ -1,0 +1,323 @@
+local GC = require("PW_GC")
+local PW_DataReport = {}
+--事件ID
+PW_DataReport.EventId = {
+    EnterGame = 1,                  --选择场次
+    ChangeBatteryMultiple = 2,      --切换炮台倍数
+    ChangeBatteryStatus = 3,        --切换炮台特殊状态
+    KillMonster = 4,                --打死怪物
+    UserLevelUp = 5,                --用户升级
+    BuyWeapon = 6,                  --购买轮盘武器
+    UseProp = 7,                    --使用核弹头
+    FreeLottery = 8,                --免费抽奖
+    ExitGame = 9,                   --退出游戏
+    DisConnect = 10,                --断线
+    ReConnect = 11,                 --重连
+}
+
+--场次类型
+PW_DataReport.BatteryStatusType =
+{
+    Auto = 1,    -- 自动
+    Scatter = 2, -- 散射
+    Double = 3,  -- 双倍
+    Lock = 4,    -- 锁定
+}
+
+PW_DataReport.EnterGame_Type = {
+    Spine_Enter = 1,         -- 点击Spine进入
+    Fast_Enter = 2,          -- 点击选场界面快速进入
+    QT_Enter = 3,            -- QT进入
+    Re_Enter = 4,            -- 抢座失败后, 重新进入
+    FastRoom_Enter = 5,      -- 点击选座界面快速进入
+    NetBreak_Enter = 6,      -- 杀进程后重新启动游戏进入
+}
+
+--进入状态
+PW_DataReport.EnterGame_Err = {
+    Ok = 0,              -- 成功
+    Gold = 1,            -- 金币不足
+    Server = 2,          -- 服务器不存在
+}
+
+--购买武器类型
+PW_DataReport.BuyWeapon_Type = {
+    Piece = 1,          -- 碎片购买
+    Gold = 2,           -- 金币购买
+}
+
+--购买武器转态
+PW_DataReport.BuyWeapon_Err = {
+    Ok = 0,              -- 成功
+    Piece = 1,           -- 碎片不足
+    GoldBuyTime = 2,     -- 金币购买次数用完
+    Gold = 3,            -- 金币不足
+}
+
+--使用弹头转态
+PW_DataReport.UseProp_Err = {
+    Ok = 0,              -- 成功
+    Close = 1,           -- 功能关闭
+    CD = 2,              -- 处于冷却时间
+    NotEnough = 3,       -- 道具不足
+}
+
+--获取通用数据
+function PW_DataReport.GetCommonReportData()
+    local commonReportData = {}
+    commonReportData.Score = GC.Data.ClientScore
+    commonReportData.ArenaID = GC.Data.CurrentArenaId or 0
+    commonReportData.ServerID = GC.Data.CurrentServerId or 0
+    commonReportData.RoomID = GC.TableMgr.GetMyTableId()
+    commonReportData.ChairID = GC.TableMgr.GetMyChairId()
+    return commonReportData
+end
+
+--获取当前道具
+function PW_DataReport.GetCurrentItem()
+    local currentItem = ""
+    --轮盘武器碎片
+    local pieceInfo = GC.Data.GetDialWeaponPiecesInfo()
+    if pieceInfo then
+        for i = 1, 4 do
+            local info = pieceInfo.arenaInfo[i];
+            local currentNum = info.havePiece
+            local pieceId = 3000 + i
+            currentItem = currentItem .. string.format("%s_%s", pieceId, currentNum) .. ";"
+        end
+        --核弹头
+        for id = 1000, 1003, 1 do
+            currentItem = currentItem .. string.format("%s_%s", id, GC.Data.GetMissileNum(id)) .. ";"
+        end
+        --代币
+        currentItem = currentItem .. string.format("%s_%s;%s_%s;%s_%s", GC.HallClientCfg.DAIBI_ID.DAIBI_ID_GOLD, GC.Data.ClientScore,
+            GC.HallClientCfg.DAIBI_ID.DAIBI_ID_DIAMOND, GC.HallPlayer.GetDiamond(),
+            GC.HallClientCfg.DAIBI_ID.DAIBI_ID_TICKET, GC.HallPlayer.GetTicket())
+    end
+    return currentItem
+end
+
+--获取当前炮台倍数
+
+function PW_DataReport.GetCurrentBatteryMultiple()
+    if GC.Data.SelfChairId == -1 then
+        return 1
+    end
+    return GC.Data.GetRatio(GC.Data.SelfChairId)
+end
+
+--进入游戏
+---@param arenaId number 场次类型
+---@param enterStatus number 进入状态
+---@param enterType number 进入方式
+function PW_DataReport.EnterGame(arenaId, enterStatus, enterType)
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.EnterGame)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            -- 场次类型
+            ArenaID = arenaId,
+            -- 是否进入成功
+            Status = enterStatus,
+            -- 玩家当前VIP等级
+            VipLevel = GC.HallPlayer.GetVipLevel(),
+            -- 进入游戏的方式
+            EnterType = enterType,
+            -- 当前金币
+            Score = GC.HallPlayer.GetScore()
+        })
+        .Report()
+end
+
+--切换炮台倍数
+---@param currentMultiple number 当前倍数
+---@param changeValue number 操作倍数(1加  0减   -1无法获取)
+function PW_DataReport.ChangeBatteryMultiple(currentMultiple, changeValue)
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.ChangeBatteryMultiple)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            CurMul = currentMultiple,
+            ChangeMul = changeValue
+        })
+        .Report()
+end
+
+--切换炮台特殊状态
+---@param statusType number 状态类型(1自动 2散弹 3双倍 4锁定)
+---@param bOpen boolean 是否开启
+function PW_DataReport.ChangeBatteryStatus(statusType, bOpen)
+    local status = bOpen and 1 or 0
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.ChangeBatteryStatus)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            -- CurMul = 1,
+            StatusType = statusType,
+            Status = status,
+        })
+        .Report()
+end
+
+--打死怪物
+---@param data table
+function PW_DataReport.KillMonster(data)
+    if data.earn <= 0 then
+        return
+    end
+    local enemy = GC.EnemyMgr.GetEnemy(data.monsterUID)
+    if not enemy then
+        return
+    end
+    local config = GC.Config.EnemyMap[enemy.enemyId]
+    if not config or not config.special then
+        return
+    end
+    -- 免费奖池分数
+    local addLotteryScore = 0
+    if GC.FreeLotteryMgr.bSystemOpen and GC.FreeLotteryMgr.bUserOpen then
+        -- 双子、极寒、幻影、烈焰、赤鸦才会记录免费奖池分数
+        if config.type == 103 or config.type == 104 or (config.type >= 109 and config.type <= 111) then
+            addLotteryScore = math.floor(data.earn * 0.1)
+        end
+    end
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.KillMonster)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            CurMul = PW_DataReport.GetCurrentBatteryMultiple(),
+            ServerScore = data.score,
+            Earn = data.earn,
+            MonsterUID = data.monsterUID,
+            MonsterType = enemy.enemyId,
+            MonsterName = config.name,
+            HitBulletType = data.bulletType,
+            PoolScoreAdd = addLotteryScore,
+            PoolScore = GC.FreeLotteryMgr:GetScore(),
+            PoolOpen = GC.FreeLotteryMgr.bUserOpen and 1 or 0,
+        })
+        .Report()
+end
+
+--用户升级
+---@param param table
+function PW_DataReport.UserLevelUp(param)
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.UserLevelUp)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam(param)
+        .Report()
+end
+
+--购买轮盘武器
+---@param buyType number 购买方式 1碎片购买 2金币购买
+---@param status number 状态 0成功 1碎片不足 2金币购买次数用完 3金币不足
+function PW_DataReport.BuyWeapon(buyType, status)
+    local currentWeaponPiece = ""
+    local newWeaponPiece = ""
+    local pieceInfo = GC.Data.GetDialWeaponPiecesInfo()
+    local needPiece = 0
+    local needGold = pieceInfo.needGold
+    local remainGoldBuyTime = pieceInfo.remainGoldBuyTime
+    local arenaIndex = GC.Data.CurrentArenaId or 1
+    arenaIndex = arenaIndex > 4 and 4 or arenaIndex
+    for i = 1, 4 do
+        local info = pieceInfo.arenaInfo[i];
+        local currentNum = info.havePiece
+        local newNum = currentNum
+        if info.arenaID == arenaIndex then
+            needPiece = info.needPiece
+            if buyType == PW_DataReport.BuyWeapon_Type.Piece then
+                newNum = currentNum - needPiece
+            end
+        end
+        local pieceId = 3000 + i
+        currentWeaponPiece = currentWeaponPiece .. string.format("%s_%s", pieceId, currentNum) .. ";"
+        newWeaponPiece = newWeaponPiece .. string.format("%s_%s", pieceId, newNum) .. ";"
+    end
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.BuyWeapon)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            BuyWeaponType = buyType,
+            CurWeaponPiece = currentWeaponPiece,
+            NewWeaponPiece = newWeaponPiece,
+            RemainGoldBuyTime = remainGoldBuyTime,
+            NeedPiece = needPiece,
+            NeedGold = needGold,
+            Status = status,
+            WeaponKindID = -1,
+            WeaponMultiple = -1
+        })
+        .Report()
+end
+
+--使用核弹头
+---@param propId number 道具ID
+---@param propCount number 当前道具数量
+---@param status number 状态 0成功 1功能关闭 2处于冷却时间 3道具不足
+function PW_DataReport.UseProp(propId, propCount, status)
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.UseProp)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            PropId = propId,
+            PropNum = propCount,
+            Status = status,
+            WinScore = -1,
+        })
+        .Report()
+end
+
+--免费抽奖
+---@param param table
+function PW_DataReport.FreeLottery(param)
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.FreeLottery)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam(param)
+        .Report()
+end
+
+--退出游戏
+function PW_DataReport.ExitGame()
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.ExitGame)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            CurMul = PW_DataReport.GetCurrentBatteryMultiple(),
+            CurItem = PW_DataReport.GetCurrentItem(),
+            DoubleStatus = GC.Data.DoubleShoot and 1 or 0,
+            MultiStatus = GC.Data.ScatterShoot and 1 or 0,
+            LockStatus = GC.Data.LockEnemy and 1 or 0,
+            AutoStatus = GC.Data.AutoShoot and 1 or 0,
+        })
+        .Report()
+end
+
+--断线
+function PW_DataReport.DisConnect()
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.DisConnect)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            CurMul = PW_DataReport.GetCurrentBatteryMultiple(),
+            CurItem = PW_DataReport.GetCurrentItem(),
+        })
+        .Report()
+end
+
+--重连
+function PW_DataReport.ReConnect()
+    GC.DataReportMgr.NewReportData(GC.DataReport.EventId.ReConnect)
+        .SetGameId(GC.HallClientCfg.GameID.PW)
+        .SetParam(PW_DataReport.GetCommonReportData())
+        .SetParam({
+            CurMul = PW_DataReport.GetCurrentBatteryMultiple(),
+            CurItem = PW_DataReport.GetCurrentItem(),
+        })
+        .Report()
+end
+
+
+return PW_DataReport

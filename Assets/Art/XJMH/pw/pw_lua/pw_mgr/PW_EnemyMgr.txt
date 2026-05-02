@@ -1,0 +1,635 @@
+local GC = require("PW_GC")
+
+local PW_EnemyMgr = {};
+local EnemyList = nil;
+local LockList = nil;
+local CheckLockKey = nil;
+local EnemyLayerMask = nil;
+local EnemyZOrder;
+
+---普通怪初始Z轴
+local InitialZOrder = 100;
+
+--攻击列表
+local AttackList = nil;
+
+----------预加载部分----------
+local EnemyPool;
+local PreloadIndex;
+local PreloadFinish;
+local PreloadUpdateKey;
+
+local PreloadList = {
+    {prefab = 1, num = 20},
+    {prefab = 2, num = 20},
+    {prefab = 3, num = 20},
+    {prefab = 4, num = 20},
+    {prefab = 5, num = 20},
+    {prefab = 6, num = 20},
+    {prefab = 7, num = 20},
+    {prefab = 8, num = 20},
+    {prefab = 9, num = 20},
+    {prefab = 31, num = 3},
+    {prefab = 32, num = 3},
+
+    {prefab = 101, num = 2},
+    {prefab = 102, num = 1},
+    {prefab = 103, num = 1},
+    {prefab = 104, num = 1},
+    {prefab = 105, num = 1},
+    {prefab = 106, num = 1},
+    {prefab = 107, num = 1},
+    {prefab = 108, num = 1},
+    {prefab = 109, num = 1},
+    {prefab = 110, num = 1},
+    {prefab = 111, num = 1},
+    {prefab = 112, num = 1},
+    {prefab = 113, num = 1},
+    {prefab = 114, num = 1},
+    {prefab = 115, num = 1},
+
+    {prefab = 1000, num = 1},
+    {prefab = 2000, num = 1},
+    {prefab = 3000, num = 1},
+    {prefab = 4000, num = 1},
+    {prefab = 5000, num = 1},
+    {prefab = 6000, num = 1},
+}
+
+function PW_EnemyMgr.Preload()
+    EnemyPool = {};
+
+    for _, v in ipairs(PreloadList) do 
+        EnemyPool[v.prefab] = EnemyPool[v.prefab] or {maxNum = v.num};
+    end
+
+    PreloadFinish = false;
+    PreloadIndex = 1;
+    PreloadUpdateKey = GC.Extend.StartTimer(function()
+	    PW_EnemyMgr.Preloading();
+	end);
+end
+
+function PW_EnemyMgr.IsPreloadFinish()
+    return PreloadFinish;
+end
+
+function PW_EnemyMgr.PreloadFinish()
+    PreloadFinish = true;
+	GC.Extend.StopTimer(PreloadUpdateKey);
+end
+
+function PW_EnemyMgr.Preloading()
+    local parent = GC.GameMgr.GetEnemyLayer();
+    if PreloadIndex > #PreloadList then 
+        PW_EnemyMgr.PreloadFinish();
+    else
+        local data = PreloadList[PreloadIndex];
+        local prefab = data.prefab;
+        local className = GC.Config.EnemyMap[prefab].className or "Enemy"
+        for i = 1, data.num, 1 do 
+            local enemy = GC[className].new();
+            enemy:Init(prefab, parent);
+            table.insert(EnemyPool[prefab], enemy);
+        end
+        PreloadIndex = PreloadIndex + 1;
+    end
+end
+
+function PW_EnemyMgr.DestroyEnemyPool()
+    for _, list in pairs(EnemyPool) do 
+        for _, item in ipairs(list) do 
+            item:Release();
+        end
+    end
+    EnemyPool = {};
+
+    DestroyAllChild(GC.GameMgr.GetEnemyLayer())
+end
+
+function PW_EnemyMgr.GetEnemyFromPool(prefab, id, data)
+    if not EnemyPool[prefab] then
+        GC.HallUtils.LogError("没有敌机预设缓存池 " .. prefab .. "  " .. id);
+    end
+
+    local enemy = nil;
+    if #EnemyPool[prefab] > 0 then 
+        enemy = table.remove(EnemyPool[prefab]);
+    else
+        local className = GC.Config.EnemyMap[prefab].className or "Enemy"
+        enemy = GC[className].new();
+        enemy:Init(prefab, GC.GameMgr.GetEnemyLayer());
+    end	
+    EnemyList[id] = enemy;
+    enemy:OnCreate(id, data);
+    return enemy;
+end
+
+function PW_EnemyMgr.RemoveEnemyToPool(enemy)
+    local prefab = enemy.enemyId;
+    local id = enemy.id;
+    EnemyList[id] = nil;
+    if #EnemyPool[prefab] == EnemyPool[prefab].maxNum then
+        enemy:OnDestroy();
+		enemy:Release();
+    else
+        enemy:OnDestroy();
+		table.insert(EnemyPool[prefab],enemy);
+	end
+end
+
+----------预加载部分完结----------
+function PW_EnemyMgr.EnterGame()
+    -- UnityEngine.Physics2D.IgnoreLayerCollision(9, 9, true);
+    EnemyLayerMask = Mathf.Pow(2, 9);
+    EnemyZOrder = InitialZOrder;
+    EnemyList = {};
+    LockList = {};
+    AttackList = {};
+    CheckLockKey = nil;
+
+    PW_EnemyMgr.InitEvent();
+end
+
+function PW_EnemyMgr.ExitGame()
+    -- UnityEngine.Physics2D.IgnoreLayerCollision(9, 9, false);
+
+    PW_EnemyMgr.DestroyAllEnemy();
+    PW_EnemyMgr.DestroyEnemyPool();
+    PW_EnemyMgr.DestroyAllAttack();
+    GC.Extend.StopTimer(CheckLockKey);
+    PW_EnemyMgr.UnregisterEvent();
+
+    PW_EnemyMgr.CaptureAllPoolCtl = nil;
+end
+
+function PW_EnemyMgr.AllocateZOrder()
+    if EnemyZOrder >= 200 + InitialZOrder then 
+		EnemyZOrder = InitialZOrder;
+	end
+	EnemyZOrder = EnemyZOrder + 3;
+	return EnemyZOrder;
+end
+
+function PW_EnemyMgr.InitEvent()
+    -- 产飞机
+    GC.Notification.GameRegister(PW_EnemyMgr, "MonsterSpawn", function(_, data)
+        PW_EnemyMgr.CreateEnemyByData(data);
+    end);
+
+    -- 击中飞机
+    GC.Notification.GameRegister(PW_EnemyMgr, "Hit", function(_, data)
+        PW_EnemyMgr.HandleHit(data);
+    end); 
+
+    -- 飞机离开场景
+    GC.Notification.GameRegister(PW_EnemyMgr,"MonsterDestory", function(_, data)
+        --TODO 不做处理
+    end);   
+
+    -- 锁定飞机
+    GC.Notification.GameRegister(PW_EnemyMgr, "Lock", function(_, data)
+        local chairId = data.chair;
+        local id = data.monsterUID;
+        local colliderIndex = data.colliderIndex;
+        if not GC.Data.CheckIsSelf(chairId) then
+            PW_EnemyMgr.OnLock(id ~= -1, chairId, id, colliderIndex);
+        end
+    end);  
+
+    -- 其他玩家退出(框架)
+    GC.Notification.GameRegister(PW_EnemyMgr,"SCNotifyLogout", function(_, data)
+        local chairId = data.chair + 1;
+        if chairId < 3 then
+            PW_EnemyMgr.DestroyAttack(chairId);
+        end
+    end)
+
+    GC.Notification.GameRegister(PW_EnemyMgr,"SyncMonsterInfo",function(_,data)
+        --同步鱼一定在ready之前，不能修改
+        -- GC.HallUtils.LogWarn("SyncMonsterInfo:"..tostring(data));
+        PW_EnemyMgr.SyncEnemyByData(data.createdPathList);
+    end);
+
+
+    GC.Notification.GameRegister(PW_EnemyMgr, "OnGamePause", function()
+        for i = 1, 2, 1 do
+            PW_EnemyMgr.OnLock(false, i); 
+        end
+    end);
+
+    -- 点击屏幕
+    GC.Notification.GameRegister(PW_EnemyMgr, "TouchBg", function(_, data)
+        PW_EnemyMgr.TouchCheckLock(data.touchType, data.pos);
+    end);
+end
+
+function PW_EnemyMgr.UnregisterEvent()
+	GC.Notification.UnregisterAll(PW_EnemyMgr);
+end
+
+function PW_EnemyMgr.LockFunc(pos)
+    local pos = GC.GameMgr.GetGameCam():ScreenToWorldPoint(pos);
+    local mousePos2D = Vector2(pos.x, pos.y);
+
+    local hit = UnityEngine.Physics2D.Raycast(mousePos2D,Vector2(0, 0), 1, EnemyLayerMask);
+    if hit.collider then
+        local colliderIndex = tonumber(hit.collider.name);
+        local id = tonumber(hit.collider.transform.parent.name);
+        PW_EnemyMgr.OnLock(true, GC.Data.SelfChairId, id, colliderIndex);
+    end
+end
+
+function PW_EnemyMgr.TouchCheckLock(touchType,pos)
+    --如果没有开启锁定
+    if not CheckLockKey then return end
+    local isPlane = GC.BatteryMgr.IsPlane(GC.Data.SelfChairId);
+    --如果不是飞行状态
+    if not isPlane then   
+        PW_EnemyMgr.LockFunc(pos);
+    else
+        if GC.Extend.GetTouchCount() == 1 and touchType == 0 then 
+            --如果是飞行状态，玩家单点点击，并且只是按下，那触发锁定
+            PW_EnemyMgr.LockFunc(GC.Extend.GetTouchPos(0));
+        elseif GC.Extend.GetTouchCount() == 2 then 
+            --如果多点触碰，那就用第二个点的触碰触发锁定
+            PW_EnemyMgr.LockFunc(GC.Extend.GetTouchPos(1));
+        end
+    end
+end
+
+function PW_EnemyMgr.CheckLock()
+    if not PW_EnemyMgr.GetLockEnemy(GC.Data.SelfChairId) then 
+		local list = GC.Config.LockEnemyList;
+		local enemy;
+		for i, _ in pairs(list) do 
+			enemy = PW_EnemyMgr.GetInScreenEnemyByType(i);
+			if enemy then 
+                PW_EnemyMgr.OnLock(true, GC.Data.SelfChairId, enemy.id, 1);
+                return
+			end
+		end
+	end
+end
+
+-- 设置炮台锁定
+function PW_EnemyMgr.SetLock(flag)
+    if flag then
+        if not CheckLockKey then
+            CheckLockKey = GC.Extend.StartTimer(function()
+                PW_EnemyMgr.CheckLock()
+            end)
+        end
+    else
+        PW_EnemyMgr.OnLock(false, GC.Data.SelfChairId);
+        GC.Extend.StopTimer(CheckLockKey);
+        CheckLockKey = nil;
+    end
+end
+
+function PW_EnemyMgr.SyncEnemyByData(createdPathList)
+    for _,info in ipairs(createdPathList) do 
+        local array = require("PW_Array/"..info.configID);
+        local zOrder = PW_EnemyMgr.AllocateZOrder();
+        -- GC.HallUtils.LogWarn("SyncEnemyByData info:"..tostring(info));
+        local enemy = PW_EnemyMgr.CreateEnemy(info.monster.monsterType,info.monster.monsterUID,{
+            road = array[info.stepIndex].roadList[info.roadIndex];
+            dotIndex = info.dotIndex,
+            moveT = info.moveT,
+            delay = info.delay,
+            stage = info.stage,
+            zOrder = zOrder,
+            isConnect = info.monster.isConnect,
+        });  
+    end
+end
+
+-- 创建飞机
+function PW_EnemyMgr.CreateEnemyByData(data)
+    local array = require("PW_Array/" .. data.configID);
+    local delay = 0;
+    local planeIndex = 0;
+
+    local zOrder = PW_EnemyMgr.AllocateZOrder();
+    for _, step in ipairs(array) do 
+        for _, road in ipairs(step.roadList) do 
+            planeIndex = planeIndex + 1;
+            local planeConfig = data.monsterList[planeIndex];
+            if not planeConfig then
+                GC.HallUtils.LogError(data.configID .. "飞机数量配置出错");
+                return
+            end
+
+            PW_EnemyMgr.CreateEnemy(planeConfig.monsterType, planeConfig.monsterUID, {
+                road = road,
+                dotIndex = 1,
+                moveT = 0,
+                delay = delay,
+                stage = 0,
+                zOrder = zOrder,
+                summon = data.isCall,
+                isConnect = planeConfig.isConnect,
+            });  
+        end
+        delay = delay + step.time;
+    end
+
+    --召唤飞机出现
+    if data.isCall then
+        GC.EffectMgr.CreateEffect("SummonAppear", "PW_Effect_SummonAppear", GC.Data.SelfChairId, {
+            pos = array[1].roadList[1].dotList[1].pos,
+        })
+    end
+
+    if planeIndex < #data.monsterList then
+        GC.HallUtils.LogError("飞机数量与阵型不匹配,data.configID:" .. data.configID .. " planeIndex: " .. planeIndex .. "  data.monsterList: " .. #data.monsterList);
+    end
+end
+
+function PW_EnemyMgr.GetEnemyList()
+    return EnemyList;
+end
+
+function PW_EnemyMgr.CreateEnemy(prefab, id, data)
+    if EnemyList[id] then 
+        PW_EnemyMgr.DestroyEnemy(id);
+        GC.HallUtils.LogError("重复id" .. id .. ":" .. debug.traceback());
+    end
+    local enemy = PW_EnemyMgr.GetEnemyFromPool(prefab, id, data);
+    return enemy;
+end
+
+function PW_EnemyMgr.DestroyEnemy(id)
+    local enemy = EnemyList[id]
+    if enemy then 
+		PW_EnemyMgr.RemoveEnemyToPool(enemy);
+	end
+end
+
+function PW_EnemyMgr.GetEnemy(id)
+    return EnemyList[id]
+end
+
+function PW_EnemyMgr.GetInScreenEnemyByType(type)
+    for _, v in pairs(EnemyList) do
+        if v.inScreen and not v.isDead then
+            if type == 666 and v:CheckIsConnect() then
+                return v;
+            elseif v.enemyId == type and not v:CheckIsConnect() then
+                return v;
+            end
+        end
+    end
+end
+
+function PW_EnemyMgr.GetInScreenEnemy()
+    local plans = {}
+	for _, v in pairs(EnemyList) do 
+		if v.inScreen and not v.isDead then 
+			table.insert(plans, v.id);
+		end
+	end
+
+    return plans
+end
+
+function PW_EnemyMgr.GetEnemyPos(id)
+    local enemy = PW_EnemyMgr.GetEnemy(id)
+    if enemy then 
+        return enemy:GetPos();
+    else
+        return Vector3(0, 0, 0);
+    end
+end
+
+function PW_EnemyMgr.OnHit(id)
+    local enemy = EnemyList[id];
+    if enemy then
+        enemy:OnHit();
+    end
+end
+
+function PW_EnemyMgr.InHole(id, pos)
+    local enemy = EnemyList[id];
+    if enemy then
+        enemy:InHole(pos);
+    end
+end
+
+function PW_EnemyMgr.OutHole(id)
+    local enemy = EnemyList[id];
+    if enemy then
+        enemy:OutHole();
+    end      
+end
+
+function PW_EnemyMgr.OnLock(flag, chairId, id, colliderIndex)
+    if flag then
+        local enemy = EnemyList[id];
+        if not enemy then return end
+        if enemy.isDead then return end
+
+        local isConnect = enemy:CheckIsConnect();
+        if GC.Data.CheckIsSelf(chairId) then
+            GC.Request.Lock(id, colliderIndex) 
+
+            GC.Notification.GamePost("SetLockEnemyImage", {
+                flag = flag;
+                type = enemy.enemyId,
+                isConnect = isConnect,
+            })
+        end
+        
+        local fromPos = LockList[chairId] and LockList[chairId]:GetLockPos(chairId);
+        if enemy == LockList[chairId] then 
+            enemy:Lock(chairId,colliderIndex, fromPos);
+            return 
+        end
+
+        if LockList[chairId] then
+            LockList[chairId]:UnLock(chairId);
+        end
+
+        enemy:Lock(chairId,colliderIndex,fromPos);
+        LockList[chairId] = enemy;
+    else
+        if LockList[chairId] then
+            LockList[chairId]:UnLock(chairId);
+            LockList[chairId] = nil;
+
+            if GC.Data.CheckIsSelf(chairId) then
+                GC.Request.Lock(-1) 
+
+                GC.Notification.GamePost("SetLockEnemyImage",{
+                    flag = false;
+                })
+            end
+        end
+    end
+end
+
+function PW_EnemyMgr.GetLockEnemy(chairId)
+    return LockList[chairId];
+end
+
+function PW_EnemyMgr.DestroyAllEnemy()
+    for _, enemy in pairs(EnemyList) do 
+        PW_EnemyMgr.RemoveEnemyToPool(enemy);
+    end
+    EnemyList = {};
+end
+
+function PW_EnemyMgr.CreateAttack(id, prefab, data)
+    local chairId = data.chairId;
+    if not AttackList[chairId] then
+        AttackList[chairId] = {};
+    end
+
+    if not AttackList[chairId][data.sourceUID] then
+        local className = GC.Config.EnemyMap[id].className;
+        local enemy = require("PW_Attack/PW_" .. className .. "Attack");
+        if not prefab then
+            prefab = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Game/Enemy/PW_Enemy_5000.prefab", GC.GameMgr.GetEnemyLayer(), "PW_Enemy_5000");
+            prefab.localPosition = Vector3.zero;
+        end
+        enemy:Create(prefab, data);
+        AttackList[chairId][data.sourceUID] = enemy;
+    end
+end
+
+function PW_EnemyMgr.DestroyAttack(chairId, sourceUID)
+    if not AttackList[chairId] then
+        return
+    end
+    if sourceUID then
+        local enemy = AttackList[chairId][sourceUID];
+        if enemy then
+            enemy:Destroy();
+            AttackList[chairId][sourceUID] = nil;
+        end
+    else
+        local list = AttackList[chairId];
+        if list then
+            for _, enemy in pairs(list) do
+                enemy:Destroy();
+            end
+            AttackList[chairId] = nil;
+        end
+    end
+end
+
+function PW_EnemyMgr.DestroyAllAttack()
+    for _, list in pairs(AttackList) do
+        if list then
+            for _, enemy in pairs(list) do
+                enemy:Destroy();
+            end
+        end
+    end
+    AttackList = {};
+end
+
+function PW_EnemyMgr.GetInitialZOrder()
+    return InitialZOrder;
+end
+
+function PW_EnemyMgr.GetCaptureAllEffect(parent, prefab)
+    if not PW_EnemyMgr.CaptureAllPoolCtl then
+        local funcCreate = function()
+            return GC.Extend.LoadPrefab("PW_CaptureAll_Item", GC.GameMgr.GetEnemyLayer());
+        end
+        local funcInit = function(entity, ...)
+            local _parent, _prefab = ...;
+            entity:SetParent(_parent);
+            local _config = GC.Config.GetCaptureAllConfig(_prefab);
+            entity.localScale = Vector3.one * _config.scale;
+            entity.localPosition = _config.pos;
+            entity:Show();
+        end
+        local funcDestroy = function(entity, ...)
+            entity:Hide();
+            entity:SetParent(GC.GameMgr.GetEnemyLayer());
+            entity.localScale = Vector3.one;
+        end
+        local funcRelease = function(entity, ...)
+            GC.Extend.Destroy(entity.gameObject);
+        end
+        PW_EnemyMgr.CaptureAllPoolCtl = GC.SimplePoolMgr.GetPoolCtl(funcCreate, funcInit, funcDestroy, funcRelease, "EnemyCaptureAllEffect");
+    end
+    return PW_EnemyMgr.CaptureAllPoolCtl:Get(parent, prefab);
+end
+
+function PW_EnemyMgr.RemoveHaloEffect(entity)
+    if not PW_EnemyMgr.CaptureAllPoolCtl then
+        return
+    end
+    PW_EnemyMgr.CaptureAllPoolCtl:Remove(entity);
+end
+
+function PW_EnemyMgr.HandleHit(data)
+    local chairId = data.chair;
+    local enemy = PW_EnemyMgr.GetEnemy(data.monsterUID);
+
+    if GC.Data.CheckIsSelf(chairId) then
+        -- 打点(打死特殊飞机)
+        GC.DataReport.KillMonster(data)
+        GC.Data.SetServerScore(data.score)
+    end
+
+    if not enemy then
+        print("飞机不存在", chairId, data.monsterUID, data.earn)
+    end
+
+    -- 光环飞机, 黑洞, 爆裂金鲨, 免费子弹: 分裂, 闪电
+    if #data.triggerBullet > 0 then   
+        GC.BulletMgr.CreateBulletTrigger(chairId, PW_EnemyMgr.GetEnemyPos(data.monsterUID), data)
+    end
+
+    -- 核弹箱
+    if #data.dropBuffList > 0 then
+        GC.EffectMgr.DropFreeItemEffect(chairId, PW_EnemyMgr.GetEnemyPos(data.monsterUID), data);
+    end 
+
+    if data.dropCard > 0 and GC.Data.CheckIsSelf(chairId) then 
+        GC.EffectMgr.DropScratchCardEffect(chairId,PW_EnemyMgr.GetEnemyPos(data.monsterUID), data.dropCard); 
+    end
+
+    -- 掉落召唤卡
+    -- if data.dropCall > 0 then
+    --     GC.EffectMgr.DropSummonEffect(chairId, PW_EnemyMgr.GetEnemyPos(data.monsterUID), data.dropCall);
+    -- end
+
+    -- 蝎子和其他会掉落卡片的飞机
+    if #data.treasureList > 0 then
+        local dropChipList = {};
+        local dropTenList = {};
+        for i, v in ipairs(data.treasureList) do
+            if v.showType == 2 then
+                table.insert(dropTenList, v);
+            else
+                table.insert(dropChipList, v)
+            end
+        end
+        if #dropChipList > 0 then
+            GC.EffectMgr.DropDialWeaponChipEffect(chairId, PW_EnemyMgr.GetEnemyPos(data.monsterUID), dropChipList, data);
+        end
+
+        if #dropTenList > 0 then
+            --十连抽掉落
+            GC.Notification.GamePost("DropDialWeaponTenCard");  
+            GC.EffectMgr.DropDialWeaponTenCardEffect(chairId, PW_EnemyMgr.GetEnemyPos(data.monsterUID), dropTenList, data);
+        end
+    end
+
+    if data.isCaptured then
+        local isSelf = GC.Data.CheckIsSelf(chairId);
+        if enemy then
+            enemy:OnExplosion(data);
+        elseif isSelf then
+            -- GC.HallUtils.LogWarn("飞机不在了+金币"..data.earn);
+            GC.Data.AddScore(chairId, data.earn);
+        end
+    end
+end
+
+return PW_EnemyMgr

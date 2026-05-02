@@ -1,0 +1,147 @@
+local GC = require("PW_GC")
+local PW_Set = GC.BoxBase.Extend("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Set.prefab", "PW_Set")
+
+function PW_Set:OnCreate()
+	self.super.OnCreate(self);
+	self.boxTransform = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Set.prefab", self.content, "PW_Set");
+
+	self:InitUI()
+	self:InitView()
+end
+
+function PW_Set:InitUI()
+	local mBtnBack = GetTransform(self.boxTransform, "mBtnBack")
+	self:AddClick(mBtnBack, function()
+		GC.Data.SetCanShoot(GC.Data.SelfChairId, true);
+		self:ExitAction();
+	end);
+
+	self.mBtnCloseMusic = GetTransform(self.boxTransform, "LeftSwitch/ItemMusic/mBtnCloseMusic")
+	self.mBtnOpenMusic = GetTransform(self.boxTransform, "LeftSwitch/ItemMusic/mBtnOpenMusic")
+	self:AddClick(self.mBtnCloseMusic, function()
+		self:ChangeMusic();
+	end)
+
+	self:AddClick(self.mBtnOpenMusic, function()
+		self:ChangeMusic();
+	end)
+
+	self.mBtnCloseEffect = GetTransform(self.boxTransform, "LeftSwitch/ItemEffect/mBtnCloseEffect")
+	self.mBtnOpenEffect = GetTransform(self.boxTransform, "LeftSwitch/ItemEffect/mBtnOpenEffect")
+	self:AddClick(self.mBtnCloseEffect, function()
+		self:ChangeEffect();
+	end)
+
+	self:AddClick(self.mBtnOpenEffect, function()
+		self:ChangeEffect();
+	end)
+
+	self.mBtnCloseShake = GetTransform(self.boxTransform, "LeftSwitch/ItemShake/mBtnCloseShake")
+	self.mBtnOpenShake = GetTransform(self.boxTransform, "LeftSwitch/ItemShake/mBtnOpenShake")
+	self:AddClick(self.mBtnCloseShake, function()
+		self:ChangeShake();
+	end)
+
+	self:AddClick(self.mBtnOpenShake, function()
+		self:ChangeShake();
+	end)
+
+	self.tbLowPower = {}
+	for i = 1, 3, 1 do 		
+		self.tbLowPower[i] = {}
+		local node = GetTransform(self.boxTransform, "RightSwitch/" .. i)
+		self.tbLowPower[i].Text = GetTransform(node, "Text")
+		self.tbLowPower[i].Open = GetTransform(node, "mBtnOpenPower")
+		self.tbLowPower[i].Close = GetTransform(node, "mBtnClosePower")
+
+		self:AddClick(self.tbLowPower[i].Close, function()
+			self:ChangeLowPower(i);
+		end)
+	end
+end
+
+function PW_Set:InitView()
+	GetTransform(self.mBtnCloseMusic, "Text"):SetText(GC.Config.Text.Close);
+	GetTransform(self.mBtnOpenMusic, "Text"):SetText(GC.Config.Text.Open);
+	if GC.HallLocalData.GetFloatPlayerPrefs(GC.HallPlayerPrefsDefine.MusicVolumePrefs, 1) ~= 0 then 
+		self.musicOpen = true;
+	else
+		self.musicOpen = false;
+	end
+	self.mBtnCloseMusic:SetActive(not self.musicOpen);
+	self.mBtnOpenMusic:SetActive(self.musicOpen);
+
+	GetTransform(self.mBtnCloseEffect, "Text"):SetText(GC.Config.Text.Close);
+	GetTransform(self.mBtnOpenEffect, "Text"):SetText(GC.Config.Text.Open);
+	if GC.HallLocalData.GetFloatPlayerPrefs(GC.HallPlayerPrefsDefine.SoundVolumePrefs, 1) ~= 0 then 
+		self.effectOpen = true;
+	else
+		self.effectOpen = false;
+	end
+	self.mBtnCloseEffect:SetActive(not self.effectOpen);
+	self.mBtnOpenEffect:SetActive(self.effectOpen);
+
+	GetTransform(self.mBtnCloseShake, "Text"):SetText(GC.Config.Text.Close);
+	GetTransform(self.mBtnOpenShake, "Text"):SetText(GC.Config.Text.Open);
+	self.shakeOpen = GC.HallLocalData.GetIntPlayerPrefs("PW_OpenShake") == 1;
+	self.mBtnCloseShake:SetActive(not self.shakeOpen);
+	self.mBtnOpenShake:SetActive(self.shakeOpen);
+
+	self.lowPowerLevel = GC.HallLocalData.GetIntPlayerPrefs("PW_LowPowerLevel") == 0 and 3 or GC.HallLocalData.GetIntPlayerPrefs("PW_LowPowerLevel");
+	for i = 1, 3, 1 do 		
+		self.tbLowPower[i].Text:SetText(GC.Config.Text["LowPower" .. i])
+		self.tbLowPower[i].Open:SetActive(i == self.lowPowerLevel)
+	end
+
+	GC.Data.SetCanShoot(GC.Data.SelfChairId, false);
+	self:EnterAction();
+end
+
+function PW_Set:ChangeLowPower(level)
+	if level == self.lowPowerLevel then return end
+
+	for i = 1, 3, 1 do
+		self.tbLowPower[i].Open:SetActive(false)
+	end
+
+	self.lowPowerLevel = level;
+	self.tbLowPower[level].Open:SetActive(true);
+	GC.GameMgr.SetLowPower(self.lowPowerLevel);
+    GC.HallLocalData.SaveIntPlayerPrefs("PW_LowPowerLevel", self.lowPowerLevel);
+end
+
+function PW_Set:ChangeShake()
+	self.shakeOpen = not self.shakeOpen;
+
+	self.mBtnCloseShake:SetActive(not self.shakeOpen);
+	self.mBtnOpenShake:SetActive(self.shakeOpen);
+
+	GC.GameMgr.OpenShakePhone(self.shakeOpen);
+	GC.HallLocalData.SaveIntPlayerPrefs("PW_OpenShake",  self.shakeOpen and 1 or 0);
+end
+
+function PW_Set:ChangeEffect()
+	self.effectOpen = not self.effectOpen;
+
+	self.mBtnCloseEffect:SetActive(not self.effectOpen);
+	self.mBtnOpenEffect:SetActive(self.effectOpen);
+
+	GC.HallLocalData.SaveFloatPlayerPrefs(GC.HallPlayerPrefsDefine.SoundVolumePrefs, self.effectOpen and 1 or 0)
+    SoundMgr:SetSoundVolume(self.effectOpen and 1 or 0)
+end
+
+function PW_Set:ChangeMusic()
+	self.musicOpen = not self.musicOpen;
+
+	self.mBtnCloseMusic:SetActive(not self.musicOpen);
+	self.mBtnOpenMusic:SetActive(self.musicOpen);
+
+	GC.HallLocalData.SaveFloatPlayerPrefs(GC.HallPlayerPrefsDefine.MusicVolumePrefs, self.musicOpen and 1 or 0)
+	SoundMgr:SetBackMusicVolume(self.musicOpen and 1 or 0)
+end
+
+function PW_Set:OnDestroy()
+
+end
+
+return PW_Set;

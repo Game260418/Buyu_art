@@ -1,0 +1,148 @@
+local GC = require("PW_GC")
+local PW_GoldColumn = {}
+
+function PW_GoldColumn.New()
+    local t = {};
+    setmetatable(t,{
+        __index = PW_GoldColumn,
+    })
+    return t;
+end
+
+--每个特效创建的时候都会执行一次
+function PW_GoldColumn:Init(prefab, parent, path)
+    self.enemyId = prefab;
+    self.parent = parent
+    self.column = GC.Extend.LoadPrefab(path, parent, prefab);
+    self.column:SetActive(false);
+    self.deltaX = 40;
+    self.offsetX = 100;
+end
+
+--每个特效删除的时候都会执行一次
+function PW_GoldColumn:Release()
+    GC.Extend.Destroy(self.column.gameObject);
+end
+
+function PW_GoldColumn:DestroySelf()
+    GC.GoldColumnMgr.DestroyColumn(self.chairId, self.id);
+end
+
+function PW_GoldColumn:OnCreate(chairId, redType, index, data)
+    self.chairId = chairId;
+    self.actionKey = {};
+    self.timerKey = {};
+    self.column:SetActive(false);
+    self.index = index;
+    self.moveType = data.moveType;
+
+    self.red = self.red or self.column:FindChild("1");
+    self.green = self.green or self.column:FindChild("2");
+
+    self.red:SetActive(redType);
+    self.green:SetActive(not redType);
+
+    self.num = self.num or self.column:FindChild("Num");
+    self.num:SetText(self:ChangeUnit(data.num));
+
+    self.basePos = GC.Config.Position[self.chairId].batteryPos;
+    if self.moveType == 1 then 
+        self.column.anchoredPosition = Vector3(self.basePos.x - self.index * self.deltaX - self.offsetX, self.basePos.y, 0);
+    else
+        self.column.anchoredPosition = Vector3(self.basePos.x + self.index * self.deltaX + self.offsetX, self.basePos.y, 0);     
+    end
+
+    self.curHeight = 0;
+    local height = GC.GameMgr.GetGameCanvasHeight()
+    local ratio = GC.Data.GetRatio(self.chairId)
+    self.aimHeight = self:GetAimHeightMUl(data.num / ratio) * height;
+    self.column.sizeDelta = Vector2(self.curHeight, 0);
+
+    self:EnterAction();
+end
+
+function PW_GoldColumn:GetAimHeightMUl(score)
+    local totalCoin = 255;
+    local mul = score / 2;
+    return (mul > totalCoin and totalCoin or mul)/totalCoin;
+end
+
+function PW_GoldColumn:EnterAction()
+    self.enterActionFinish = false;
+    self:RunAction(self.column,{
+        {"delay",0.1},
+        {"fadeToAll",1,0,onEnd = function()
+            self.column:SetActive(true);
+        end},
+        {"to",0,100,0.3,function(value)
+            local t = value * 0.01
+            self.column.sizeDelta = Vector2(25,Mathf.Lerp(self.curHeight,self.aimHeight,t));
+        end,onEnd = function()
+            self.enterActionFinish = true;
+        end},
+    })   
+
+    if self.index == 1 then 
+        self:RunAction(self.column,{
+            {"delay",2},
+            {"fadeToAll",0,0.3,onEnd = function()
+                GC.GoldColumnMgr.DestroyColumn(self.chairId, self);
+                GC.GoldColumnMgr.Move(self.chairId);
+            end},
+        }) 
+    end
+end
+
+function PW_GoldColumn:Move(delay)
+    self.index = self.index - 1;
+    local time = 0.17;
+    if self.index > 1 then 
+        self:RunAction(self.column,{
+            {"localMoveBy",self.moveType == 1 and self.deltaX or -self.deltaX,0,time}
+        })
+    else
+        self:RunAction(self.column,{
+            {"localMoveBy",self.moveType == 1 and self.deltaX or -self.deltaX,0,time},
+            {"delay",delay or 0},
+            {"fadeToAll",0,0.3,onEnd = function()
+                GC.GoldColumnMgr.DestroyColumn(self.chairId,self);
+                GC.GoldColumnMgr.Move(self.chairId);
+            end},
+        })  
+    end
+end
+
+function PW_GoldColumn:ChangeUnit(num)
+    if num >= 10000000 then 
+        local showNum = math.floor(num * 100/100000000)/100;
+        num = string.format("%0.2f",showNum)..GC.Config.Text.Yi;
+    elseif num >= 1000000 then 
+        local showNum = math.floor(num/10000);
+        num = string.format("%0.f",showNum)..GC.Config.Text.Wan;
+    elseif num >= 100000 then 
+        local showNum = math.floor(num * 10/10000)/10;
+        num = string.format("%0.1f",showNum)..GC.Config.Text.Wan;
+    elseif num >= 10000 then
+        local showNum = math.floor(num * 100/10000)/100;
+        num = string.format("%0.2f",showNum)..GC.Config.Text.Wan;
+    elseif num >= 1000 then
+        local showNum = math.floor(num * 100/1000)/100;
+        num = string.format("%0.2f",showNum)..GC.Config.Text.Qian; 
+    end
+    return num;
+end
+
+function PW_GoldColumn:OnDestroy()
+    for i,v in ipairs(self.actionKey) do 
+        GC.Extend.StopAction(v);
+    end
+    self.actionKey = nil;
+    self.column:SetActive(false);
+end
+
+function PW_GoldColumn:RunAction(node,action)
+    local key = GC.Extend.RunAction(node,action);
+    table.insert(self.actionKey,key);
+end
+
+return PW_GoldColumn

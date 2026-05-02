@@ -1,0 +1,228 @@
+local GC = require("PW_GC")
+
+local Dot = GC.HallClass("PW_EditorDot")
+
+function Dot:OnCreate(parent)
+    self.dot = GC.Extend.LoadEditorPrefab("PW_EditorDot",parent);
+    self.offset = self.dot:FindChild("Offset");
+    self.offset:SetActive(false);
+
+    self.inputField = self.dot:FindChild("InputField");
+    self.inputField.text = 1;
+
+    self.index = -1;
+
+    self.posList = {};
+    for i = 1,6,1 do 
+        self.posList[i] = self.dot:FindChild(i);
+        self.posList[i]:SetActive(false);
+    end 
+
+    self.updateKey = GC.Extend.StartTimer(function()
+        if not self.isPress then return end
+        if Input.GetMouseButton(0) then
+            local delta = 0.05;
+            local curPos = self.dot.position;
+            if Input.GetKey(UnityEngine.KeyCode.UpArrow) then
+                curPos.y = curPos.y + delta;
+            elseif Input.GetKey(UnityEngine.KeyCode.DownArrow) then
+                curPos.y = curPos.y - delta;
+            elseif Input.GetKey(UnityEngine.KeyCode.LeftArrow) then
+                curPos.x = curPos.x - delta;
+            elseif Input.GetKey(UnityEngine.KeyCode.RightArrow) then
+                curPos.x = curPos.x + delta;
+            end
+            self.dot.position = curPos;
+        elseif Input.GetMouseButton(1) then
+            local delta = 0.05;
+            local curPos = self.offset.position;
+            if Input.GetKey(UnityEngine.KeyCode.UpArrow) then
+                curPos.y = curPos.y + delta;
+            elseif Input.GetKey(UnityEngine.KeyCode.DownArrow) then
+                curPos.y = curPos.y - delta;
+            elseif Input.GetKey(UnityEngine.KeyCode.LeftArrow) then
+                curPos.x = curPos.x - delta;
+            elseif Input.GetKey(UnityEngine.KeyCode.RightArrow) then
+                curPos.x = curPos.x + delta;
+            end
+            self.offset.position = curPos; 
+
+            if Vector3.Distance(self.dot.position,curPos) > 1 then
+                self.offset:SetActive(true);
+                self.offset.position = curPos;
+                for t = 0,100,20 do 
+                    local i = (t / 20) + 1;
+                    self.posList[i]:SetActive(true);
+                    self.posList[i].position = Vector3.Lerp(self.dot.position,curPos,t * 0.01);
+                end
+            else 
+                self.offset:SetActive(false);
+                for i = 1,6,1 do 
+                    self.posList[i]:SetActive(false);
+                end
+                self.offset.localPosition = Vector3(0,0,0); 
+            end
+        end
+    end);
+
+    self.dot.onDrag = function(obj, eventData)
+        if Input.GetMouseButton(0) then
+            local curPos = self.dot.position;
+            local cam = eventData.pressEventCamera;
+            local pos = cam:ScreenToWorldPoint(eventData.position);
+            curPos.x = pos.x;
+            curPos.y = pos.y;
+            self.dot.position = curPos;
+        elseif Input.GetMouseButton(1) then
+            if self.index == 1 then return end
+            local curPos = self.offset.position;
+            local cam = eventData.pressEventCamera;
+            local pos = cam:ScreenToWorldPoint(eventData.position);
+            curPos.x = pos.x;
+            curPos.y = pos.y;
+            if Vector3.Distance(self.dot.position,curPos) > 1 then
+                self.offset:SetActive(true);
+                self.offset.position = curPos;
+                for t = 0,100,20 do 
+                    local i = (t / 20) + 1;
+                    self.posList[i]:SetActive(true);
+                    self.posList[i].position = Vector3.Lerp(self.dot.position,curPos,t * 0.01);
+                end
+            else 
+                self.offset:SetActive(false);
+                for i = 1,6,1 do 
+                    self.posList[i]:SetActive(false);
+                end
+                self.offset.localPosition = Vector3(0,0,0); 
+            end
+        end
+    end
+
+    self.isPress = false;
+
+    self.dot.onDown = function()
+        self.isPress = true;
+    end
+
+    self.dot.onUp = function()
+        self.isPress = false
+    end 
+end
+
+function Dot:SetCanTouch(flag)
+    self.dot:GetComponent("Image").raycastTarget = flag;
+    self.offset:GetComponent("Image").raycastTarget = flag;
+end
+
+function Dot:GetOffset()
+    if self.offset.activeSelf then
+        return self.offset.position;
+    end
+    return Vector3(0,0,0);
+end
+
+function Dot:SetOffset(pos,active)
+    if not pos then return end
+    self.offset:SetActive(active);
+    self.offset.position = pos;
+    for t = 0,100,20 do 
+        local i = (t / 20) + 1;
+        self.posList[i]:SetActive(active);
+        self.posList[i].position = Vector3.Lerp(self.dot.position,pos,t * 0.01);
+    end
+end
+
+function Dot:SetWeak(flag)
+    local color = self.dot.color;
+    color.a = flag and 0.3 or 1;
+    self.dot.color = color;
+
+    color = self.dot:FindChild("Index").color;
+    color.a = flag and 0.3 or 1;
+    self.dot:FindChild("Index").color = color;
+
+    color = self.offset.color;
+    color.a = flag and 0.3 or 1;
+    self.offset.color = color;
+
+    for i = 1,6,1 do 
+        color = self.posList[i].color;
+        color.a = flag and 0.3 or 0.5;
+        self.posList[i].color = color;
+    end
+
+    if self.index ~= 1 then
+        self.inputField:SetActive(not flag);
+    end
+end
+
+function Dot:SetColor(color)
+    self.dot.color = color;
+end
+
+function Dot:SetIndex(index)
+    self.index = index;
+    self.dot:FindChild("Index"):SetText(index);
+    self.inputField:SetActive(index ~= 1);
+end
+
+function Dot:GetSpeed()
+    if not tonumber(self.inputField.text) then
+        self.inputField.text = 1;
+    end
+    return tonumber(self.inputField.text);
+end 
+
+function Dot:SetSpeed(speed)
+    self.inputField.text = speed;
+end
+
+function Dot:Show()
+    self.dot:SetActive(true);
+end 
+
+function Dot:Hide()
+    self.dot:SetActive(false)
+end
+
+function Dot:GetPosition()
+    return self.dot.position;
+end 
+
+function Dot:SetPosition(pos)
+    self.dot.position = pos;
+end 
+
+function Dot:Rotate(pos,angles)
+    local a = angles * Mathf.Deg2Rad
+
+    local curPos = self.dot.position;
+    local x = (curPos.x - pos.x) * Mathf.Cos(a) - (curPos.y - pos.y) * Mathf.Sin(a) + pos.x;
+    local y = (curPos.x - pos.x) * Mathf.Sin(a) + (curPos.y - pos.y) * Mathf.Cos(a) + pos.y;
+
+    curPos.x = x;
+    curPos.y = y;
+    self.dot.position = curPos;
+
+    if self.offset.activeSelf then
+        offsetPos = self.offset.position;
+        local x = (offsetPos.x - curPos.x) * Mathf.Cos(a) - (offsetPos.y - curPos.y) * Mathf.Sin(a) + curPos.x;
+        local y = (offsetPos.x - curPos.x) * Mathf.Sin(a) + (offsetPos.y - curPos.y) * Mathf.Cos(a) + curPos.y;
+        offsetPos.x = x;
+        offsetPos.y = y;
+        self.offset.position = offsetPos;
+
+        for t = 0,100,20 do 
+            local i = (t / 20) + 1;
+            self.posList[i]:SetActive(true);
+            self.posList[i].position = Vector3.Lerp(self.dot.position,offsetPos,t * 0.01);
+        end
+    end
+end
+
+function Dot:Destroy()
+    GC.Extend.StopTimer(self.updateKey);
+    GC.Extend.Destroy(self.dot.gameObject);
+end 
+
+return Dot;

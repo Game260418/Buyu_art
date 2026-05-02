@@ -1,0 +1,1321 @@
+local GC = require("PW_GC")
+local PW_GameView = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_GameView.prefab", "PW_GameView","Game")
+
+function PW_GameView:OnCreate()
+    self:InitEvent()
+    self:InitData()
+    self:InitUI();
+    self:InitView();
+end
+
+function PW_GameView:InitData()
+    GC.HallPlayer.SetTempArenaId(GC.Data.CurrentArenaId)
+    GC.HallPlayer.RestLockServer()
+
+    GC.GameInstance = self;
+    -- GC.DataReport.Init();
+
+    self.btnLockImageShowType = -1;
+    self.scratchCardEnabled = false;
+    self.rocketCdList = {};
+    self.canUseMissile = true;
+    self.rocketItemShowFlag = false;           --是否展开了火箭炮道具的展示
+    self.rocketAction = false;
+    self.showUiActionKey1 = nil;
+    self.showUiActionKey2 = nil;
+    self.showUiFlag = true;
+    self.btnPiggybankTipKey = nil;
+    self.btnDialWeaponKey = nil;
+    self.menuOpen = false;
+    self.menuAction = false;
+    self.mDoubleOpen = false
+    self.UpdateKey = nil
+end
+
+function PW_GameView:InitUI()
+    self.Left = GetTransform(self.transform, "Left")
+    self.Right = GetTransform(self.transform, "Right")
+    self.mBtnLock = GetTransform(self.transform, "Bottom/mBtnLock")
+    self.mImgLock = GetTransform(self.mBtnLock, "mImgLock")
+    self.mGOPressEffect = GetTransform(self.mBtnLock, "mGOPressEffect")
+    self.timeOutTip = GetTransform(self.transform, "TimeOutTip")
+    self.leftSecond = GetTransform(self.timeOutTip, "second")
+
+	local longClickData = {
+		funcClick = function()
+            self:Click_LockEnemy();
+            GC.DataReport.ChangeBatteryStatus(GC.DataReport.BatteryStatusType.Lock, GC.Data.LockEnemy)
+		end,
+
+		funcLongClick = function()
+			self.mGOPressEffect:SetActive(false);
+			GC.ViewMgr.OpenMsgbox("PW_SetLock");
+		end,
+
+		funcDown = function()
+			self.mGOPressEffect:SetActive(true);
+		end,
+
+		funcUp = function()
+			self.mGOPressEffect:SetActive(false);
+		end,
+		time = 1,
+	}
+	self:AddLongClick(self.mBtnLock, longClickData)
+
+    self.mBtnScatter = GetTransform(self.transform, "Bottom/mBtnScatter")
+    self:AddClick(self.mBtnScatter, function()
+        self:Click_Scatter();
+        GC.DataReport.ChangeBatteryStatus(GC.DataReport.BatteryStatusType.Scatter, GC.Data.ScatterShoot)
+    end)
+
+    self.mBtnAutoShoot = GetTransform(self.transform, "Bottom/mBtnAutoShoot")
+    self:AddClick(self.mBtnAutoShoot, function()
+        self:OnBtnAutoShoot();
+        GC.DataReport.ChangeBatteryStatus(GC.DataReport.BatteryStatusType.Auto, GC.Data.AutoShoot)
+    end)
+
+    self.mBtnOpen = GetTransform(self.transform, "Right/Menu/mBtnOpen")
+    self:AddClick(self.mBtnOpen, function()
+        self:Click_OpenMenu(true);
+    end)
+
+    self.mBtnClose = GetTransform(self.transform, "Right/Menu/mBtnClose")
+    self:AddClick(self.mBtnClose, function()
+        self:Click_OpenMenu(false);
+    end)
+
+    self.mBtnSet = GetTransform(self.transform, "Right/Menu/mBtnSet")
+    self:AddClick(self.mBtnSet, function()
+        self:Click_Set();
+    end)
+
+    self.mBtnHelp = GetTransform(self.transform, "Right/Menu/mBtnHelp")
+    self:AddClick(self.mBtnHelp, function()
+        self:Click_Help();
+    end)
+    -- 由于删除了客服界面需要屏蔽客服按钮
+    -- self.mBtnService = GetTransform(self.transform, "Right/Menu/mBtnService")
+    -- self:AddClick(self.mBtnService, function()
+    --     self:OnBtnService();
+    -- end)
+
+    self.mBtnBack = GetTransform(self.transform, "Right/Menu/mBtnBack")
+    self:AddClick(self.mBtnBack, function()
+        self:Click_Back();
+    end)
+
+    self.mBtnPhoneBill = GetTransform(self.transform, "Right/mBtnPhoneBill")
+    self.mBtnPhoneBill:SetActive(false);
+    self:AddClick(self.mBtnPhoneBill, function()
+        self:Click_PhoneBill();
+    end)
+
+    local mBtnShop = GetTransform(self.transform, "Left/mBtnShop")
+    self:AddClick(mBtnShop, function()
+        self:Click_Shop();
+    end)
+
+    -- 刮刮卡
+    self.mBtnScratchCard = GetTransform(self.transform, "Right/mBtnScratchCard")
+    self:AddClick(self.mBtnScratchCard, function()
+        self:OnBtnScratchCard();
+    end)
+
+    --双倍捕获率
+    --- 双倍功能有bug, 临时屏蔽双倍功能
+    -- GetTransform(self.transform, "Right/BtnDouble"):SetActive(false)
+
+    self.mBtnDobuleActive = GetTransform(self.transform, "Right/BtnDouble/Active")
+    local mBtnDoubleNormal = GetTransform(self.transform, "Right/BtnDouble/Normal")
+    self:AddClick(mBtnDoubleNormal, function()
+        GC.DataReport.ChangeBatteryStatus(GC.DataReport.BatteryStatusType.Double, not self.mDoubleOpen)
+        self:SendDoubleMult(not self.mDoubleOpen);
+    end);
+
+    -- 火箭炮
+    self.mBtnRocket = GetTransform(self.transform, "Left/mBtnRocket")
+    self.mGOItemList = GetTransform(self.mBtnRocket, "mGOItemList")
+    for i = 1, 5, 1 do
+        local item = GetTransform(self.mGOItemList, i)
+        local itemId = GC.Config.GetRocketItemIdByIndex(i);
+        item:SetActive(false);
+
+        local _textNum = GetTransform(item, "_textNum")
+        _textNum:SetText(0);
+        local _imgCD = GetTransform(item, "_imgCD"):GetComponent("Image");
+        _imgCD.fillAmount = 0;
+        self.rocketCdList[i] = _imgCD;
+
+        self:AddClick(item, function()
+            if GC.Data.RoomInfo.torpedo_flag == 0 then
+                GC.DataReport.UseProp(itemId, GC.Data.GetMissileNum(itemId), GC.DataReport.UseProp_Err.Close)
+                GC.HallShowTip("弹头功能维护中, 暂时无法使用");
+                return;
+            end
+            if GC.Data.GetMissileNum(itemId) > 0 then
+                if not self.canUseMissile then
+                    GC.DataReport.UseProp(itemId, GC.Data.GetMissileNum(itemId), GC.DataReport.UseProp_Err.CD)
+                    return
+                end
+                if self.canUseMissile then
+                    -- if itemId == 5 then --一键释放
+                    --     self.IsShowMissileBatchBox = true;
+                    --     GC.ViewMgr.OpenMsgbox("PW_Common", GC.Config.Text.MissileBatchTips, function()
+                    --         self.IsShowMissileBatchBox = false;
+                    --         GC.Request.UseMissileBatch();
+                    --     end, function()
+                    --         self.IsShowMissileBatchBox = false;
+                    --     end);
+                    -- else
+                    GC.DataReport.UseProp(itemId, GC.Data.GetMissileNum(itemId), GC.DataReport.UseProp_Err.Ok)
+                    self:UseMission(itemId);
+                    -- end
+                    self.canUseMissile = false;
+                    self:RunAction(item,{"to", 0, 100, 3, function(value)
+                        local t = value * 0.01;
+                        for i = 1, 5, 1 do
+                            self.rocketCdList[i].fillAmount = 1 - t;
+                        end
+                    end,
+                    onEnd = function()
+                        self.canUseMissile = true;
+                    end});
+                end
+            else
+                GC.DataReport.UseProp(itemId, GC.Data.GetMissileNum(itemId), GC.DataReport.UseProp_Err.NotEnough)
+                GC.HallShowTip(GC.Config.Text.TipNotEnoughMissile);
+            end
+        end)
+    end
+
+    self:AddClick(self.mBtnRocket, function()
+        self:Click_Rocket(not self.rocketItemShowFlag);
+    end)
+
+    -- 免费奖池
+    self.mBtnFreeLottery = GetTransform(self.transform, "Left/mBtnFreeLottery")
+    self.mGOFreeLottery = GetTransform(self.mBtnFreeLottery, "mGOFreeLottery")
+    self.mGOFreeLotteryTip = GetTransform(self.mBtnFreeLottery, "mGOFreeLotteryTip")
+    self.mGOFreeLotteryEffect = GetTransform(self.mGOFreeLottery, "mGOFreeLotteryEffect")
+    self.mTextNormal = GetTransform(self.mGOFreeLottery, "mTextNormal")
+    self.mTextLottery = GetTransform(self.mGOFreeLottery, "mTextLottery")
+    self.mTextStop = GetTransform(self.mGOFreeLottery, "mTextStop")
+    self.mTextFull = GetTransform(self.mGOFreeLottery, "mTextFull")
+    self.mTextPoolNum = GetTransform(self.mGOFreeLottery, "Pool/mTextPoolNum"):GetComponent("NumberRoller");
+    self.mSliderPool = GetTransform(self.mGOFreeLottery, "Pool/mSliderPool"):GetComponent("Slider");
+
+    self:AddClick(self.mBtnFreeLottery, function()
+        self:Click_FreeLottery();
+    end)
+
+    -- 显示或隐藏UI
+    self.mBtnShowUi = GetTransform(self.transform, "mBtnShowUi")
+	self.mImgUIClose = GetTransform(self.mBtnShowUi, "mImgUIClose")
+	self.mImgUIOpen = GetTransform(self.mBtnShowUi, "mImgUIOpen")
+    self:AddClick(self.mBtnShowUi, function()
+        self:Click_ShowGameUi(not self.showUiFlag);
+	end)
+
+    self.mBtnPiggybank = GetTransform(self.transform, "Left/mBtnPiggybank")
+    self.mGOPiggybankTip = GetTransform(self.mBtnPiggybank, "mGOPiggybankTip")
+    self.mGOPiggybankEffect = GetTransform(self.mBtnPiggybank, "mGOPiggybankEffect")
+    self.mTextPiggybank = GetTransform(self.mGOPiggybankTip, "mTextPiggybank"):GetComponent("NumberRoller");
+    self.mTextPiggybankName = GetTransform(self.mBtnPiggybank, "mTextPiggybankName")
+    self.mGOPiggybankHammer = GetTransform(self.mBtnPiggybank, "mGOPiggybankHammer")
+    self:AddClick(self.mBtnPiggybank, function()
+        self:Click_Piggybank();
+    end)
+    self:Click_OpenMenu(false);
+    -- 转盘武器
+    self.mBtnDialWeapon = GetTransform(self.transform, "Left/mBtnDialWeapon")
+    self.mGODialWeapon = GetTransform(self.mBtnDialWeapon, "mGODialWeapon")
+    self.mGODialWeaponTip = GetTransform(self.mBtnDialWeapon, "mGODialWeaponTip")
+    self:AddClick(self.mBtnDialWeapon, function()
+        self:Click_DialWeapon();
+    end)
+end
+
+function PW_GameView:CreateMatchView()
+	GC.ViewMgr.Open("PW_FishMatchView");
+end
+
+function PW_GameView:InitView()
+    GC.Request.SyncConfigs();
+    GC.Request.Ready();
+
+    self.mImgLock:SetActive(false);
+    self.mGOPiggybankEffect:SetActive(false);
+    self.mGOPiggybankHammer:SetActive(false);
+    self.mBtnPiggybank:SetActive(false);
+    self.mGOFreeLottery:SetActive(false);
+    self.mGOPressEffect:SetActive(false);
+    self.mBtnFreeLottery:SetActive(false);
+    self.mGOFreeLotteryTip:SetActive(false);
+    self.mImgUIClose:SetActive(self.showUiFlag);
+    self.mImgUIOpen:SetActive(not self.showUiFlag);
+    self.mBtnScratchCard:SetActive(self.scratchCardEnabled);
+
+    GetTransform(self.mBtnScratchCard, "Name"):SetText(GC.Config.Text.ScratchCardName);
+    GetTransform(self.mBtnScratchCard, "Tip"):SetActive(true);
+    GetTransform(self.mBtnScratchCard, "Tip/Text"):SetText(GC.Config.Text.Free);
+
+    GetTransform(self.mBtnRocket, "Name"):SetText(GC.Config.Text.RocketName);
+    GetTransform(self.mBtnRocket, "Tip/Text"):SetText(0);
+
+    GetTransform(self.mBtnFreeLottery, "Name"):SetText(GC.Config.Text.FreeLotteryName);
+    GetTransform(self.mGOFreeLotteryTip, "Text"):SetText(GC.Config.FreeLotteryName[1]);
+    GetTransform(self.mGOFreeLottery, "Pool/Text"):SetText(GC.Config.Text.FreeLotteryPool);
+
+    GetTransform(self.mBtnLock, "Text"):SetText( GC.Config.Text.Lock);
+    GetTransform(self.mBtnLock, "Tip/Text"):SetText( GC.Config.Text.LongPressSet);
+    GetTransform(self.mBtnScatter, "Text"):SetText( GC.Config.Text.Scatter);
+    GetTransform(self.mBtnAutoShoot, "Text"):SetText( GC.Config.Text.Auto);
+
+    self.mTextNormal:SetText(GC.Config.Text.FreeLotteryNormalText);
+    self.mTextLottery:SetText(GC.Config.Text.FreeLotteryLotteryText);
+    self.mTextStop:SetText(GC.Config.Text.FreeLotteryStopText);
+    self.mTextFull:SetText(GC.Config.Text.FreeLotteryFullText);
+    self.mTextPoolNum.text = 0;
+
+    for i = 1, 2, 1 do
+        local wait = GetTransform(self.transform, "Bottom/" .. i)
+        GetTransform(wait, "WaitText"):SetText(GC.Config.Text.WaitForPlayer);
+        wait.localPosition = GC.Config.Position[i].batteryPos;
+        -- wait:SetActive(false);
+    end
+    -- print("------------length:"..(#self.chairData));
+    for k, v in pairs(self.chairData) do
+        -- print("----------v:"..v);
+        local wait = GetTransform(self.transform, "Bottom/" .. v)
+        GetTransform(wait, "WaitText"):SetText(GC.Config.Text.WaitForPlayer);
+        wait.localPosition = GC.Config.Position[k].batteryPos;
+        wait:SetActive(false);
+    end
+
+    self:ShowDialWeaponState(GC.Config.DialWeapon.StateText1);
+    GetTransform(self.mBtnDialWeapon, "Name"):SetText(GC.Config.DialWeapon.Name);
+    local arenaIdx = GC.Data.CurrentArenaId > 4 and 4 or GC.Data.CurrentArenaId
+    GetTransform(self.mGODialWeaponTip, "Text/Image"):SetSprite("Assets/Bundles/PW/PW_Atals/DialWeapon/zp_sp_" .. arenaIdx .. ".png")
+
+    self.mBtnOpen:SetActive(true);
+    self.mBtnClose:SetActive(false);
+    self.menuList = {
+        [1] = self.mBtnSet,
+        [2] = self.mBtnHelp,
+  --      [3] = self.mBtnService,
+        [3] = self.mBtnBack,
+    };
+    for i, v in ipairs(self.menuList) do
+        v:SetActive(false);
+    end
+
+    self.UpdateKey = GC.Extend.StartTimer(function()
+		self:AutoExitUpdate();
+	end);
+
+    -- self:CreateMatchView()
+end
+
+--1分钟未操作提示
+function PW_GameView:AutoExitUpdate()
+    if GC.LastAttackTime then
+        if UnityEngine.Input.GetMouseButton(0) then
+            GC.LastAttackTime = 0
+        end
+
+        local dt = Time.deltaTime
+        GC.LastAttackTime = GC.LastAttackTime + dt
+        if GC.LastAttackTime >= 120 then
+            GC.LastAttackTime = 0
+            self:SetOptTimeOutTip(false, 0)
+            self:Click_Back()
+        elseif GC.LastAttackTime > 60 then
+            local leftSecond = 120 - math.floor(GC.LastAttackTime)
+            self:SetOptTimeOutTip(true, leftSecond)
+        else
+            self:SetOptTimeOutTip(false, 0)
+        end
+    end
+end
+
+function PW_GameView:Rec_GameResume()
+    GC.Request.GainNotify(2)
+end
+
+function PW_GameView:InitEvent()
+    -- 停服通知
+	GC.Notification.GameRegister(self, "OnNotifyStopServerState", function()
+        GC.Data.AutoShoot = true
+        GC.Data.LockEnemy = true
+        GC.Data.ScatterShoot = true
+
+        self:Click_Scatter()
+        self:Click_LockEnemy()
+        self:OnBtnAutoShoot()
+        self:SetDoubleMult(false)
+	end);
+
+    -- 用户准备
+    self.chairData = {};
+    GC.Notification.GameRegister(self,"Ready", function(_, data)
+        for k, v in pairs(data.playerList) do
+            local wait = GetTransform(self.transform, "Bottom/" .. v.chair)
+            GetTransform(wait, "WaitText"):SetText(GC.Config.Text.WaitForPlayer);
+            wait.localPosition = GC.Config.Position[k].batteryPos;
+            wait:SetActive(false);
+        end
+    end);
+
+    -- 转盘武器信息
+    GC.Notification.GameRegister(self, "WeaponPieceInfo", function(_, data)
+        local chairId = data.chair;
+        if GC.Data.CheckIsSelf(chairId) and data.isBrowsing then
+            self:OpenDialWeaponView(data);
+        end
+    end);
+
+    -- 其他玩家退出(框架)
+    GC.Notification.GameRegister(self,"SCNotifyLogout", function(_, data)
+        local chairId = data.chair + 1;
+        if chairId < 3 then
+            if data.logoutType == nil or data.logoutType == 0 then
+                --正常退出
+                GC.Data.DestroyPlayer(chairId);
+                local wait = GetTransform(self.transform, "Bottom/" .. chairId)
+                wait:SetActive(true);
+                GetTransform(wait, "WaitText"):SetText(GC.Config.Text.WaitForPlayer);
+            elseif data.logoutType == 1 then
+                --长时间不操作退出
+                self:OperateGameUi({
+                    autoShoot = 0,
+                    lockEnemy = 0,
+                })
+
+                GC.ViewMgr.CloseAllMsgbox();
+
+                GC.ViewMgr.OpenMsgbox("PW_Common", GC.Config.Text.NoOperateDisconnected, function()
+                    self:PreExitGame();
+                    self:ExitGame();
+                end, function()
+                    self:PreExitGame();
+                    self:ExitGame();
+                end);
+            -- elseif data.logoutType == 2 then
+            --     self:OperateGameUi({
+            --         autoShoot = 0,
+            --         lockEnemy = 0,
+            --     })
+
+            --     GC.ViewMgr.CloseAllMsgbox();
+
+            --     --服务器异常断开
+            --     GC.ViewMgr.OpenMsgbox("PW_Common",GC.Config.Text.SocketError,function()
+            --         self:PreExitGame();
+            --         self:ExitGame();
+            --     end,function()
+            --         self:PreExitGame();
+            --         self:ExitGame();
+            --     end);
+            end
+        end
+    end)
+
+    -- 游戏内重连
+	GC.Notification.GameRegister(self, "Game_Disconnect", function()
+		GC.ViewMgr.ShowWaitTip("正在重连……")
+        --游戏暂停(切后台先把当前界面需要重置的重置了, 防止切回来其他人退出了收不到logout包)
+        for i = 1, 2, 1 do
+            local wait =  GetTransform(self.transform, "Bottom/" .. i)
+            wait:SetActive(true)
+            local textWait = GetTransform(self.transform, "Bottom/" .. i .. "/WaitText")
+            textWait:SetText(GC.Config.Text.WaitForPlayer)
+        end
+        GC.Notification.GamePost("OnGamePause")
+	end);
+
+	-- 游戏内断线重连成功
+	GC.Notification.GameRegister(self, "Game_SocketReConnetSuccess", function()
+		GC.ViewMgr.CloseWaitTip()
+        for i = 1, 2, 1 do
+            local textWait = GetTransform(self.transform, "Bottom/" .. i .. "/WaitText")
+            textWait:SetText(GC.Config.Text.WaitForPlayer);
+        end
+        GC.NetworkManager.OnResume()
+        GC.Request.LoginGame()
+	end);
+
+	-- 游戏内断线重连失败
+	GC.Notification.GameRegister(self, "Game_ReLoginDisconnectToLogin", function()
+		GC.ViewMgr.CloseWaitTip()
+		self:Click_Back()
+	end);
+
+	-- 游戏内断线登录成功
+	GC.Notification.GameRegister(self, "LoginGameFinish", function(_, data)
+		-- GC.Request.QuickSitDown(self.curTableId)
+        GC.Data.InReady = false
+        GC.Notification.GamePost("LoginIn");
+        GC.Request.SyncConfigs();
+		GC.Request.Ready()
+	end);
+
+    GC.Notification.GameRegister(self,"ScratchCardList",function(_,data)
+        self:OpenScratchCard(data);
+    end);
+
+    GC.Notification.GameRegister(self,"UseScratchCard",function(_,data)
+        -- GC.HallUtils.LogWarn("UseScratchCard："..tostring(data));
+        self:ShowScratchCardAward(data);
+    end);
+
+    GC.Notification.GameRegister(self, GC.FreeLotteryMgr.NotifyDefine.FreeLotteryScoreChange, function()
+        self:ChangeFreeLotteryState();
+    end);
+    GC.Notification.GameRegister(self, GC.FreeLotteryMgr.NotifyDefine.FreeLotteryUserOpen, function()
+        self:ChangeFreeLotteryState();
+    end);
+    GC.Notification.GameRegister(self, GC.FreeLotteryMgr.NotifyDefine.FreeLotteryViewChange, function(_, data)
+        local chairId = data.chair_idx + 1;
+        if GC.Data.CheckIsSelf(chairId) and data.prepareLottery then
+            self:OpenFreeLotteryView(data);
+        end
+    end);
+
+    GC.Notification.GameRegister(self,"ClientEvent",function(_,data)
+        --Todo
+    end);
+
+    GC.Notification.GameRegister(self,"PiggyBankChangeNotify",function(_,data)
+        --  GC.HallUtils.LogWarn("PiggyBankChangeNotify:"..tostring(data))
+        self:RefreshPiggybankInfo(data.piggyInfo,true);
+    end)
+
+    GC.Notification.GameRegister(self,"PiggyBankInfo",function(_,data)
+        -- GC.HallUtils.LogWarn("PiggyBankInfo:"..tostring(data))
+        local chairId = data.chair;
+        if GC.Data.CheckIsSelf(chairId) and data.isOpen then
+            self:OpenPiggybank(data.piggyInfo);
+        end
+    end);
+
+    GC.Notification.GameRegister(self,"PhoneBillRewardNotify",function(_,data)
+        if Debug then
+            GC.HallUtils.LogWarn(" *PW* PhoneBillRewardNotify:"..tostring(data))
+        end
+        self.mBtnPhoneBill:SetActive(data.hasReward);
+    end)
+
+    GC.Notification.GameRegister(self,"PhoneBillRewardList",function(_,data)
+        if Debug then
+            GC.HallUtils.LogWarn(" *PW* PhoneBillRewardList:"..tostring(data))
+        end
+        GC.ViewMgr.OpenOnce("PW_PhoneSecuritiesView",data);
+    end)
+
+    -- 点击屏幕
+    GC.Notification.GameRegister(self, "TouchBg", function(_, data)
+        if data.touchType == 0 then
+            self:Click_OpenMenu(false);
+            self:Click_Rocket(false);
+        end
+    end);
+
+    -- 刷新转盘武器
+    GC.Notification.GameRegister(self,"DialWeaponPieces",function(_,data)
+        self:SetDialWeaponPiecesInfo(data);
+    end);
+
+    -- 刷新核弹信息
+    GC.Notification.GameRegister(self, "RefreshMissileNum", function()
+        self:RefreshMissileNum();
+    end)
+
+
+    GC.Notification.GameRegister(self,"RefreshUserInfo",function(_,data)
+        self:RefreshUserInfo(data);
+    end);
+
+    GC.Notification.GameRegister(self, "SetLockEnemyImage", function(_, data)
+        self:SetLockEnemyImage(data);
+    end);
+
+    --进入其他游戏
+    GC.Notification.GameRegister(self,"EnterOtherGame",function(_,data)
+        self:EnterOtherGame(data);
+    end);
+
+    --操作gameUI
+    GC.Notification.GameRegister(self,"OperateGameUi", function(_, data)
+        self:OperateGameUi(data);
+    end);
+
+    GC.Notification.GameRegister(self,"SetScratchCardNum",function(_,num)
+        if self.scratchCardEnabled then
+            -- self.mBtnScratchCard:SetActive(num > 0);
+        end
+    end);
+
+    GC.Notification.GameRegister(self,"PiggyBankChangeNotify",function(_,data)
+        self:RefreshPiggybankInfo(data,false);
+    end)
+
+    GC.Notification.GameRegister(self,"DropDialWeaponTenCard",function(_,data)
+        if self.IsShowMissileBatchBox then
+            GC.ViewMgr.CloseMsgbox("PW_Common");
+        end
+    end);
+
+    --网络异常,直接踢到大厅
+    GC.Notification.GameRegister(self,"SocketError",function(_,msg)
+        GC.ViewMgr.CloseAllMsgbox();
+        --服务器异常断开
+        GC.ViewMgr.OpenMsgbox("PW_Common",msg,function()
+            GC.Notification.GamePost("BackToHall");
+        end,function()
+            GC.Notification.GamePost("BackToHall");
+        end);
+    end);
+
+    GC.Notification.GameRegister(self,'SCHMatchInfo',function(_,data)
+		if(GC.isDebug) then
+			GC.HallUtils.LogWarn(data,'SCHMatchInfo:')
+		end
+		self:RefreshMatchInfo(data)
+    end)
+
+    GC.Notification.GameRegister(self,"MatchResult",function(_,data)
+		if(GC.isDebug) then
+			GC.HallUtils.LogWarn('SCMatchResult:'..tostring(data))
+		end
+
+		local view = GC.ViewMgr.GetView('PW_FishMatchResultView')
+		if(not view) then
+			view = GC.ViewMgr.Open('PW_FishMatchResultView')
+			view:HandleMatchResult(data)
+		end
+    end)
+
+    GC.Notification.GameRegister(self,"GetMatchReward",function(_,data)
+		if(Debug) then
+			GC.HallUtils.LogWarn('GetMatchReward:'..tostring(data))
+		end
+
+		local awards = data.rewardList
+		for i=1,#awards do
+			local curAward = awards[i]
+			if(GC.FishMatchConfig.CheckIsTorpedo(curAward.id)) then
+                GC.Data.AddMissileNum(curAward.id,curAward.num)
+            elseif curAward.id == GC.FishMatchConfig.PhoneSecuritiesId then
+                GC.NetworkMgr.Request("PhoneBillRewardList");
+			end
+		end
+    end)
+
+    GC.Notification.GameRegister(self,"ExtraMulNotify",function(_,data)
+        --extra_mul 1双倍 0单倍
+        self:SetDoubleMult(data.extra_mul == 1)
+    end)
+
+    GC.Notification.GameRegister(self,"UpdateIcon",function(_,data)
+    end)
+
+    --切后台恢复
+    GC.Notification.GameRegister(self, "OnGameResume", function()
+        self:Rec_GameResume()
+    end)
+end
+
+function PW_GameView:UnregisterEvent()
+    GC.Notification.UnregisterAll(self);
+end
+
+function PW_GameView:SetOptTimeOutTip(isShow, second)
+	self.timeOutTip:SetActive(isShow)
+	self.leftSecond:SetText(second or 0)
+end
+
+function PW_GameView:OperateGameUi(data)
+    if data.lockEnemy then
+        GC.Data.LockEnemy = data.lockEnemy == 0;
+        self:Click_LockEnemy();
+    end
+
+    if data.autoShoot then
+        GC.Data.AutoShoot = data.autoShoot == 0;
+        self:OnBtnAutoShoot();
+    end
+
+    if data.scatterShoot then
+        GC.Data.ScatterShoot = data.scatterShoot == 0;
+        self:Click_Scatter();
+    end
+
+    if data.scratchCard then
+        self.scratchCardEnabled = data.scratchCard == 1;
+        -- self.mBtnScratchCard:SetActive(self.scratchCardEnabled);
+    end
+
+    if data.personalPoolEnable then
+        local bShowFreeLottery = data.personalPoolEnable == 1
+        self.mBtnFreeLottery:SetActive(bShowFreeLottery);
+        if bShowFreeLottery then
+            GC.Request.FreePoolInfo(false)
+        end
+    end
+
+    if data.piggyBankEnable then
+        self.mBtnPiggybank:SetActive(data.piggyBankEnable == 1);
+    end
+end
+
+function PW_GameView:Click_LockEnemy()
+    --- 2023/9/11 取消免费子弹不能锁鱼的功能
+    -- if GC.BatteryMgr.IsFreeMode(GC.Data.SelfChairId) then
+    --     GC.HallShowTip(GC.Config.DialWeapon.Tip4);
+    --     return
+    -- end
+
+    GC.Data.LockEnemy = not GC.Data.LockEnemy;
+    GC.Data.LastLockEnemy = GC.Data.LockEnemy
+    self.mBtnLock:FindChild("Effect"):SetActive(GC.Data.LockEnemy);
+    GC.EnemyMgr.SetLock(GC.Data.LockEnemy);
+    if GC.Data.LockEnemy then
+        if GC.BatteryMgr.IsPropBatteryeMode() then
+            if not GC.BatteryMgr.IsDoubleMode() then
+                GC.HallShowTip(GC.Config.DialWeapon.Tip4);
+            end
+        else
+            GC.HallShowTip(GC.Config.Text.OpenLockEnemy);
+        end
+    end
+end
+
+--- 免费子弹关闭锁定
+function PW_GameView:FreeModelCloseLock()
+    --- 2023/9/11 取消免费子弹不能锁鱼的功能
+    -- GC.Data.LockEnemy = false;
+    -- self.mBtnLock:FindChild("Effect"):SetActive(GC.Data.LockEnemy);
+    -- GC.EnemyMgr.SetLock(GC.Data.LockEnemy);
+end
+
+--- 免费结束恢复锁定
+function PW_GameView:FreeModelOpenLock()
+    --- 2023/9/11 取消免费子弹不能锁鱼的功能
+    -- if GC.Data.LastLockEnemy then
+    --     GC.Data.LockEnemy = true;
+    --     self.mBtnLock:FindChild("Effect"):SetActive(GC.Data.LockEnemy);
+    --     GC.EnemyMgr.SetLock(GC.Data.LockEnemy);
+    -- end
+end
+
+function PW_GameView:OnBtnAutoShoot()
+    GC.Data.AutoShoot = not GC.Data.AutoShoot;
+    self.mBtnAutoShoot:FindChild("Effect"):SetActive(GC.Data.AutoShoot);
+    GC.BatteryMgr.SetAutoShoot(GC.Data.AutoShoot);
+    if GC.Data.AutoShoot then
+        if GC.BatteryMgr.IsPropBatteryeMode() then
+            if not GC.BatteryMgr.IsDoubleMode() then
+                GC.HallShowTip(GC.Config.DialWeapon.Tip4);
+            end
+        else
+            GC.HallShowTip(GC.Config.Text.OpenAutoShoot);
+        end
+    end
+end
+
+function PW_GameView:Click_Scatter()
+    GC.Data.ScatterShoot = not GC.Data.ScatterShoot;
+    self.mBtnScatter:FindChild("Effect"):SetActive(GC.Data.ScatterShoot);
+    GC.BatteryMgr.SetScatter(GC.Data.ScatterShoot);
+    if GC.Data.ScatterShoot then
+        if GC.BatteryMgr.IsPropBatteryeMode() then
+            if not GC.BatteryMgr.IsDoubleMode() then
+                GC.HallShowTip(GC.Config.DialWeapon.Tip4);
+            end
+        else
+            if GC.BatteryMgr.IsFreeMode(GC.Data.SelfChairId) then
+                GC.HallShowTip(GC.Config.Text.FreeModeOpenScatterShoot);
+            else
+                GC.HallShowTip(GC.Config.Text.OpenScatterShoot);
+            end
+        end
+    end
+end
+
+function PW_GameView:SetLockEnemyImage(data)
+    self.mImgLock:SetActive(data.flag);
+    if data.type and self.btnLockImageShowType ~= data.type then
+        self.btnLockImageShowType = data.type;
+        self.mImgLock:SetSprite(GC.Config.EnemyMap[data.type].image);
+    end
+end
+
+function PW_GameView:RefreshPiggybankInfo(data,useEffect)
+    if useEffect then
+        self.mGOPiggybankEffect:SetActive(false);
+        self.mGOPiggybankEffect:SetActive(true);
+    end
+
+    if data.status == 0 then
+        self.mTextPiggybankName:SetText(data.settleTime..GC.Config.Text.Settle);
+
+        if self.btnPiggybankTipKey then
+            self:StopTimer(self.btnPiggybankTipKey);
+            self.mGOPiggybankHammer:SetActive(false);
+            self.btnPiggybankTipKey = nil;
+        end
+    else
+        self.mTextPiggybankName:SetText(GC.Config.Text.OpenPiggybank);
+
+        -- if not self.btnPiggybankTipKey then
+        --     self.btnPiggybankTipKey = self:StartTimer(function()
+        --         self.mGOPiggybankHammer:SetActive(true);
+        --         self.mGOPiggybankHammer:FindChild("HitEffect"):SetActive(false);
+        --         self.mGOPiggybankHammer:FindChild("Spine"):GetComponent("SkeletonGraphic").AnimationState:SetAnimation(0,"hit01",false);
+
+        --         self:RunAction(self.mGOPiggybankHammer,{
+        --             "delay",0.3,onEnd = function()
+        --                 self.mGOPiggybankHammer:FindChild("HitEffect"):SetActive(true);
+        --             end
+        --         })
+
+        --         self:RunAction(self.mTextPiggybankName,{
+        --             {"scaleTo",1.2,1.2,0.1},
+        --             {"scaleTo",1,1,0.1,},
+        --         })
+        --     end,2);
+        -- end
+    end
+
+    -- local showScore = data.rewardValue + data.accumulatingValue;
+    -- self.mTextPiggybank.text = showScore;
+
+    -- if showScore > 10000 then
+    --     local digitCount = string.len(tostring(showScore))
+    --     local delta = (digitCount - 5) * 10;
+    --     self.mGOPiggybankTip.sizeDelta = Vector2(80 + delta,29);
+    -- else
+        self.mGOPiggybankTip.sizeDelta = Vector2(80,29);
+    -- end
+end
+
+function PW_GameView:RefreshUserInfo(data)
+    local chairId = data.chairId;
+
+    if data.isBack then
+        local wait = self:FindChild("Bottom/"..chairId);
+        wait:SetActive(true);
+        wait:FindChild("WaitText"):SetText(GC.Config.Text.PlayerInBackground);
+    else
+        local wait = self:FindChild("Bottom/"..chairId);
+        wait:SetActive(false);
+        wait:FindChild("WaitText"):SetText(GC.Config.Text.WaitForPlayer);
+    end
+end
+
+function PW_GameView:Click_Rocket(flag)
+    if self.rocketAction then return end
+    self.rocketAction = true;
+    self.rocketItemShowFlag = flag;
+	for i = 1, 4, 1 do
+        local item = self.mGOItemList:FindChild(i);
+        if flag then
+            item:SetActive(false);
+            self:RunAction(item,{
+                {"delay", (i - 1) * 0.1, onEnd = function()
+                    item:SetActive(true);
+                    item.localScale = Vector3(0, 0, 0)
+                end},
+                {"scaleTo", 1, 1, 0.1},
+                {"scaleTo", 0.9, 1.1, 0.1},
+                {"scaleTo", 1.1, 0.9, 0.1},
+                {"scaleTo", 1.0, 1.0, 0.1},
+                onEnd = function()
+                    if i == 4 then
+                        self.rocketAction = false;
+                    end
+                end
+            });
+        else
+            self:RunAction(item,{
+                {"delay", (4 - i) * 0.1},
+                {"scaleTo", 0, 0, 0.1, onEnd = function()
+                    if i == 1 then
+                        self.rocketAction = false;
+                    end
+                end}
+            });
+        end
+	end
+end
+
+function PW_GameView:Click_PhoneBill()
+    GC.NetworkMgr.Request("PhoneBillRewardList");
+end
+
+function PW_GameView:Click_OpenMenu(flag)
+    if self.menuAction then return end
+    if flag and not self.menuOpen then
+        self.menuAction = true;
+        local delta = -90
+        self.mBtnOpen:SetActive(false);
+        self.mBtnClose:SetActive(true);
+        for i,v in ipairs(self.menuList) do
+            v:SetActive(false);
+            self:RunAction(v,{
+                {"delay",(i - 1) * 0.05, onEnd = function()
+                    v:SetActive(true);
+                    v.localPosition = Vector3((i - 1)* delta, 0, 0)
+                end},
+                {"localMoveTo", i * delta, 0, 0.05,
+                onEnd = function()
+                    if i == #self.menuList then
+                        self.menuOpen = true;
+                        self.menuAction = false;
+                    end
+                end}}
+            );
+
+        end
+    elseif self.menuOpen then
+        self.menuAction = true;
+        local delta = -90
+        self.mBtnOpen:SetActive(true);
+        self.mBtnClose:SetActive(false);
+        local itemNum = #self.menuList;
+        for i,v in ipairs(self.menuList) do
+            self:RunAction(v,{
+                {"delay", (itemNum - i) * 0.05},
+                {"localMoveTo", (i - 1) * delta, 0, 0.05,
+                onEnd = function()
+                    v:SetActive(false);
+                    if i == 1 then
+                        self.menuOpen = false;
+                        self.menuAction = false;
+                    end
+                end}
+            });
+        end
+    end
+end
+
+function PW_GameView:Click_Set()
+    GC.ViewMgr.OpenMsgbox("PW_Set");
+end
+
+function PW_GameView:Click_Help()
+    GC.ViewMgr.OpenMsgbox("PW_Help");
+end
+
+-- function PW_GameView:OnBtnService()
+--     GC.ViewMgr.OpenMsgbox("PW_Service");
+-- end
+
+function PW_GameView:Click_Back()
+    -- 跳转其他游戏的功能先不做
+    -- GC.ViewMgr.OpenMsgbox("PW_ExitTip", function()
+
+    self:PreExitGame();
+
+    GC.ViewMgr.Open('PW_ExitView', function()
+        GC.DataReport.ExitGame()
+        self:ExitGame();
+    end);
+end
+
+function PW_GameView:PreExitGame()
+   --关闭技能
+    self:OperateGameUi({
+        autoShoot = 0,
+        lockEnemy = 0,
+        scatterShoot = 0,
+    })
+
+    -- GC.DataReport.Release();
+    --退出的时候需要提前清空敌机, 自己的飞机, 子弹, 特效, 金币柱
+    GC.EnemyMgr.DestroyAllEnemy();
+    GC.BatteryMgr.DestroyPlayerBattery(GC.Data.SelfChairId);
+    GC.BulletMgr.DestroyPlayerBullet(GC.Data.SelfChairId);
+    GC.EffectMgr.DestroyPlayerEffect(GC.Data.SelfChairId);
+    GC.GoldColumnMgr.DestroyPlayerColumn(GC.Data.SelfChairId);
+end
+
+function PW_GameView:ExitGame(func)
+    GC.Request.UserStandup()
+    GC.Request.UserExit()
+    GC.GameInstance = nil;
+
+    GC.EnemyMgr.ExitGame();
+    GC.BulletMgr.ExitGame();
+    GC.EffectMgr.ExitGame();
+    GC.BatteryMgr.ExitGame();
+    GC.PropsMgr.ExitGame();
+    GC.GoldColumnMgr.ExitGame();
+    GC.BgMgr.ExitGame();
+    GC.Data.ExitGame();
+    GC.ViewMgr.CloseAllMsgbox();
+    GC.Extend.Release();
+
+    GC.NetworkManager.ForceCloseSocket();
+    if Util.subGameMode then
+        Application.Quit();
+        return
+    end
+
+    GC.LastAttackTime = 0
+
+    if func then
+        func();
+    else
+        GC.ViewMgr.Replace("PW_SelectArenaView", GC.Data.ServerScore);
+    end
+end
+
+function PW_GameView:EnterOtherGame(data)
+    self:PreExitGame();
+    GC.ViewMgr.Open('PW_ExitView', function()
+        self:ExitGame(function()
+            GC.ViewMgr.Release();
+            data.enterFunc(data.enterData);
+        end);
+    end,data.enterText);
+end
+
+function PW_GameView:Click_FreeLottery()
+    self:OpenFreeLotteryView()
+    if GC.Data.GetCanOpenFullScreenView() then
+        GC.Data.SetCanOpenFullScreenView(false);
+        GC.Request.FreePoolInfo(true)
+    end
+end
+
+function PW_GameView:OpenFreeLotteryView(data)
+    local view = GC.ViewMgr.OpenOnce("PW_FreeLotteryView");
+    view:Init(data);
+    view:EnterAction();
+end
+
+function PW_GameView:Click_Shop()
+    GC.ViewAdapter.OpenShoppingView(GC.HallClientCfg.ShopType.Ticket, true)
+end
+
+function PW_GameView:SendDoubleMult(flag, noTip)
+    local chairId = GC.Data.SelfChairId
+    if flag then
+        local curMoney = GC.Data.ClientScore
+        local curCellMoney = GC.Data.GetRatio(chairId);
+        if curMoney < curCellMoney * 2 then
+            GC.HallShowTip(GC.Config.DialWeapon.Tip6);
+            return ;
+        end
+        if not noTip then
+            GC.HallShowTip(GC.Config.DialWeapon.Tip7);
+        end
+    end
+    GC.Request.ExtraMul(flag)
+end
+
+function PW_GameView:SetDoubleMult(flag)
+    GC.Data.DoubleShoot = flag
+    self.mDoubleOpen = flag;
+    self.mBtnDobuleActive:SetActive(flag);
+end
+
+function PW_GameView:OnBtnScratchCard()
+    if GC.Data.GetCanOpenFullScreenView() then
+        GC.Data.SetCanOpenFullScreenView(false);
+        GC.NetworkMgr.Request("ScratchCardList");
+    end
+end
+
+function PW_GameView:OpenScratchCard(data)
+    local view = GC.ViewMgr.OpenOnce("PW_ScratchCardView");
+    view:Init(data);
+    view:EnterAction();
+end
+
+function PW_GameView:Click_Piggybank()
+    if GC.Data.GetCanOpenFullScreenView() then
+        GC.Data.SetCanOpenFullScreenView(false);
+        GC.NetworkMgr.Request("PiggyBankInfo",{
+            isOpen = true,
+        });
+    end
+end
+
+function PW_GameView:OpenPiggybank(data)
+    GC.ViewMgr.OpenOnce("PW_PiggybankView",data);
+end
+
+function PW_GameView:ShowScratchCardAward(data)
+    local chairId = data.chair;
+    if GC.Data.CheckIsSelf(chairId) then
+        local callBack = function()
+            GC.ViewMgr.OpenMsgbox("PW_Gainbox",{
+                type = 1,items = {
+                    {name = GC.Config.Text.GainScratchCard,count = data.total},
+                },
+                callBack = function()
+                    GC.Data.AddScore(GC.Data.SelfChairId,data.total);
+                end
+            });
+        end
+
+        if #data.cardList == 1 then
+            callBack();
+        else
+            GC.ViewMgr.OpenMsgbox("PW_ScratchCardList",data.cardList,callBack);
+        end
+    else
+        GC.EffectMgr.CreateEffect("ScratchCardEffect","PW_Effect_ScratchCardAward",chairId,{
+            pos = GC.BatteryMgr.GetSettlePos(chairId),
+            num = data.total,
+            tip = GC.Config.Text.ScratchCardGetAwardText,
+        })
+    end
+end
+
+function PW_GameView:AdaptScreen()
+	if Screen.width / Screen.height > 2 then
+		local left = self:FindChild("Left");
+		local pos = left.localPosition;
+		pos.x = pos.x + 50;
+        left.localPosition = pos;
+
+        local right = self:FindChild("Right");
+		local pos = right.localPosition;
+		pos.x = pos.x - 50;
+        right.localPosition = pos;
+
+        local pos = self.mBtnShowUi.localPosition;
+        pos.x = pos.x - 50;
+        self.mBtnShowUi.localPosition = pos;
+	end
+end
+
+function PW_GameView:Click_ShowGameUi(flag)
+    if self.showUiActionKey1 or self.showUiActionKey2 then return end
+    self.showUiFlag = flag;
+
+    self.mImgUIOpen:SetActive(not flag);
+    self.mImgUIOpen:SetActive(flag);
+
+	if flag then
+		self.showUiActionKey1 = self:RunAction(self.Left, {
+			"localMoveBy", 350, 0,0.4, ease = GC.Action.EOutBack, onEnd = function()
+				self:StopAction(self.showUiActionKey1);
+				self.showUiActionKey1 = nil;
+			end
+        })
+
+        self.showUiActionKey2 = self:RunAction(self.Right, {
+			"localMoveBy", -350, 0, 0.4, ease = GC.Action.EOutBack, onEnd = function()
+				self:StopAction(self.showUiActionKey2);
+				self.showUiActionKey2 = nil;
+			end
+        })
+	else
+		self.showUiActionKey1 = self:RunAction(self.Left, {
+			"localMoveBy", -350, 0, 0.4, ease = GC.Action.EInBack, onEnd = function()
+				self:StopAction(self.showUiActionKey1);
+                self.showUiActionKey1 = nil;
+                self:Click_OpenMenu(false);
+                self:Click_Rocket(false);
+			end
+        })
+
+        self.showUiActionKey2 = self:RunAction(self.Right, {
+			"localMoveBy", 350, 0, 0.4, ease = GC.Action.EInBack, onEnd = function()
+				self:StopAction(self.showUiActionKey2);
+				self.showUiActionKey2 = nil;
+			end
+        })
+    end
+    -- GC.DataReport.SendOpenUiEvent(flag);
+end
+
+function PW_GameView:ChangeFreeLotteryState()
+    self.mTextStop:SetActive(false)
+    self.mTextNormal:SetActive(false)
+    self.mTextLottery:SetActive(false)
+    local currentLevel = GC.FreeLotteryMgr.currentLevel
+    local currentScore = GC.FreeLotteryMgr:GetScore()
+    local currentConfigData = GC.FreeLotteryMgr:GetConfigData()
+    local consumeScore = currentConfigData.consume
+
+    if currentLevel > 0 then
+        self.mGOFreeLotteryTip:SetActive(true);
+        self.mGOFreeLotteryTip:FindChild("Text"):SetText(GC.Config.FreeLotteryName[currentLevel]);
+    else
+        self.mGOFreeLotteryTip:SetActive(false);
+    end
+    if GC.FreeLotteryMgr.bUserOpen then
+        if currentScore > consumeScore then
+            self.mTextLottery:SetActive(true);
+        else
+            self.mTextNormal:SetActive(true);
+        end
+    else
+        self.mTextStop:SetActive(true);
+    end
+    self.mTextPoolNum.text = currentScore;
+    self.mSliderPool.value = currentScore / consumeScore;
+
+    self:StopAction(self.showFreeLotteryStateActionKey);
+    self.mGOFreeLottery:SetActive(true);
+    self.mGOFreeLottery.sizeDelta = Vector2(0,65);
+    self.showFreeLotteryStateActionKey = self:RunAction(self.mGOFreeLottery,
+        {
+            {
+                "to",
+                0,
+                100,
+                0.5,
+                function(value)
+                    local t = value / 100;
+                    local x = self.mGOFreeLottery.sizeDelta.x;
+                    self.mGOFreeLottery.sizeDelta = Vector2(x * (1 - t) + 225 * t, 65);
+                end,
+                onEnd = function()
+                    if currentLevel > 0 then
+                        self.mGOFreeLotteryEffect:SetActive(true);
+                    end
+                end
+            },
+            {
+                "delay",
+                2,
+                onEnd = function()
+                    self.mGOFreeLotteryEffect:SetActive(false);
+                end
+            },
+            {
+                "to",
+                0,
+                100,
+                0.3,
+                function(value)
+                    local t = (1 - value / 100);
+                    self.mGOFreeLottery.sizeDelta = Vector2(225 * t, 65);
+                end,
+                onEnd = function()
+                    self.mGOFreeLottery:SetActive(false);
+                end
+            },
+        })
+end
+
+-- 点击请求打开转盘武器界面
+function PW_GameView:Click_DialWeapon()
+    if GC.BatteryMgr.GetPropBattery(GC.Data.SelfChairId) then
+        GC.HallShowTip(GC.Config.DialWeapon.Tip2);
+    elseif GC.BatteryMgr.IsFreeMode(GC.Data.SelfChairId)  then
+        GC.HallShowTip(GC.Config.DialWeapon.Tip3);
+    else
+        if GC.Data.GetCanOpenFullScreenView() then
+            GC.Data.SetCanOpenFullScreenView(false);
+            GC.Request.WeaponPieceInfo(true);
+        end
+    end
+end
+
+-- 打开转盘武器界面【只能自己调用】
+function PW_GameView:OpenDialWeaponView(data)
+    local chairId = data.chair
+    if GC.BatteryMgr.IsPlane(chairId) then
+        GC.BatteryMgr.PlayBatteryTakeoff(chairId);
+    end
+    GC.ViewMgr.Open("PW_DialWeaponView", data);
+end
+
+--设置转盘武器碎片信息
+function PW_GameView:SetDialWeaponPiecesInfo(data)
+    if data.needPiece then
+        self.dialWeaponNeedPiece = data.needPiece;
+    end
+
+    if data.havePiece then
+        self.dialWeaponHavePiece = data.havePiece;
+        self:ChangeDialWeapon();
+    end
+end
+
+--修改转盘武器信息修改界面
+function PW_GameView:ChangeDialWeapon()
+    GetTransform(self.mGODialWeaponTip, "Text"):SetText(GC.Extend.GoldNumberFormat(self.dialWeaponHavePiece, 3));
+
+    local weaponeName = GetTransform(self.mBtnDialWeapon, "Name")
+    if self.dialWeaponHavePiece >= self.dialWeaponNeedPiece then
+        self:ShowDialWeaponState(GC.Config.DialWeapon.StateText2);
+        weaponeName:SetText(GC.Config.DialWeapon.Name2);
+        if not self.btnDialWeaponKey then
+            self.btnDialWeaponKey = self:StartTimer(function()
+                self:RunAction(weaponeName, {
+                    {"scaleTo", 1.2, 1.2, 0.1},
+                    {"scaleTo", 1, 1, 0.1},
+                })
+            end,2);
+        end
+    else
+        weaponeName:SetText(GC.Config.DialWeapon.Name);
+        if self.btnDialWeaponKey then
+            self:StopTimer(self.btnDialWeaponKey);
+            self.btnDialWeaponKey = nil;
+        end
+    end
+end
+
+function PW_GameView:ShowDialWeaponState(stateText)
+    self.mGODialWeapon:FindChild("Text"):SetText(stateText);
+    self:StopAction(self.showDialWeaponStateActionKey);
+    self.mGODialWeapon:SetActive(true);
+    self.mGODialWeapon.sizeDelta = Vector2(0,65);
+    self.showDialWeaponStateActionKey = self:RunAction(self.mGODialWeapon,{
+        {"to",0,100,0.5,function(value)
+            local t = value * 0.01 * 225;
+            self.mGODialWeapon.sizeDelta = Vector2(t,65);
+        end,onEnd = function()
+            self.mGODialWeapon:FindChild("Effect"):SetActive(true);
+        end},
+        {"delay",2,onEnd = function()
+            self.mGODialWeapon:FindChild("Effect"):SetActive(false);
+        end},
+        {"to",0,100,0.3,function(value)
+            local t = (1 - value / 100);
+            self.mGODialWeapon.sizeDelta = Vector2(225 * t,65);
+        end,onEnd = function()
+            self.mGODialWeapon:SetActive(false);
+        end},
+    })
+end
+
+function PW_GameView:RefreshMissileNum()
+    local count = 0;
+    for i = 1, 5, 1 do
+        local item = GetTransform(self.mGOItemList, i)
+        local itemId = GC.Config.GetRocketItemIdByIndex(i);
+        if i == 5 then
+            GetTransform(item, "_textNum"):SetText(GC.Config.Text.TocketBatchText);
+        else
+            local num = GC.Data.GetMissileNum(itemId) or 0;
+            count = count + num;
+            GetTransform(item, "_textNum"):SetText(num);
+        end
+    end
+
+    GetTransform(self.mBtnRocket, "Tip"):SetActive(count > 0);
+    GetTransform(self.mBtnRocket, "Tip/Text"):SetText(count);
+end
+-------使用核弹--------
+function PW_GameView:UseMission(itemId)
+    local data = {}
+    data.id = itemId
+    GC.BulletMgr.CreateBomb(GC.Data.SelfChairId, data);
+end
+
+function PW_GameView:OnDestroy()
+    self:UnregisterEvent();
+end
+
+return PW_GameView;

@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: eff_zs_14053_162
+  m_Shader: {fileID: 4800000, guid: 4603aa59cfe607d45a659911277b6f1d, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _1_ON
+  - _ALPHATEST_ON
+  - _CUSTOMLIGHT_ON_ON
+  - _DIRECTIONALFRESNEL_ON
+  - _USEINDIRSPECULAR_ON
+  m_LightmapFlags: 2
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _MainTex:
+        m_Texture: {fileID: 2800000, guid: 360ec54f8415d694d99f31dc56025216, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Mask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Mask2:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Noise:
+        m_Texture: {fileID: 2800000, guid: d77b4ae4c9fbd2f4cbbe45d8532a87bd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _AlphaCutoff: 0.5
+      _MainTexRotateSpeed: 0
+      _MainTexRotater: 0
+      _Main_Desaturate: 0
+      _Main_Tex_speed_x: 0
+      _Main_Tex_speed_y: 0
+      _Mask2RotateSpeed: 0
+      _Mask2Rotator: 0
+      _Mask2_speed_x: 0
+      _Mask2_speed_y: 0
+      _MaskRotateSpeed: 0
+      _MaskRotator: 0
+      _Mask_speed_x: 0
+      _Mask_speed_y: 0
+      _Noise_qd_x: 0.1
+      _Noise_qd_y: 0.1
+      _Noise_speed_x: 0
+      _Noise_speed_y: -1
+      _StencilComp: 8
+      _StencilFailOp: 0
+      _StencilPassOp: 0
+      _StencilRef: 0
+      _UNITY_UI_CLIP_RECT: 0
+      __CullMode: 0
+      __ZTest: 4
+      __ZWrite: 0
+      _opacity: 1
+      _qd: 1
+    m_Colors:
+      _Color: {r: 1, g: 1, b: 1, a: 1}
+      _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []

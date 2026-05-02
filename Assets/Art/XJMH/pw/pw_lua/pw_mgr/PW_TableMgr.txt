@@ -1,0 +1,226 @@
+local GC = require("PW_GC")
+local PW_TableMgr = {};
+
+local Invalid_Num = 65535
+local CurrentServerID = nil
+local ServerTimeDiff = nil       -- 服务器当前时间
+local MaxPlayerNum = 2           -- 每桌最多游戏玩家
+local MyUserData = {}            -- 自己的数据
+local MeChairID = 0              -- 自己的座位ID
+local MeTableID = 0              -- 自己的桌子ID
+local TableDic = {}              -- 桌子列表
+local ServerUserList = {}        -- 整个服务器的玩家列表
+local TableUserStatus = {}         -- 当前桌子的玩家列表
+
+local UserStatusProtocol = {
+    -- 玩家状态
+    US_NULL = 0;                                          -- 没有状态
+    US_FREE = 1;                                          -- 站立状态
+    US_QUEUE = 2;                                         -- 排队状态
+    US_SIT = 3;                                           -- 坐下状态
+    US_READY = 4;                                         -- 同意状态
+    US_LOOKON = 5;                                        -- 旁观状态
+    US_PLAY = 6;                                          -- 游戏状态
+}	 
+
+function PW_TableMgr.SetTableInfo(wTableCount, wChairCount)
+    TableDic = {}
+
+    for i = 1, wTableCount, 1 do
+        local index = i - 1
+        TableDic[index] = {
+            tableID = index,
+            maxUser = wChairCount,
+            chairDic = {}
+        }
+
+        TableDic[index].GetChair = function()
+            for j = 0, wChairCount - 1, 1 do
+                if TableDic[index].chairDic[j] == nil then
+                    return j
+                end
+            end
+            return -1
+        end  
+
+		TableDic[index].GetPlayerNum = function()
+			local num = 0
+            for j = 0, wChairCount do
+                if TableDic[index].chairDic[j] ~= nil then
+                    num = num + 1
+                end
+            end
+            return num
+        end
+    end
+
+    MaxPlayerNum = wChairCount
+end
+
+function PW_TableMgr.GetTableDic()
+    return TableDic
+end 
+function
+     PW_TableMgr.SaveServerTime(dwServerTime)
+    ServerTimeDiff = dwServerTime - os.time()
+end 
+
+function PW_TableMgr.GetServerCurrentTime()
+    return os.time() + ServerTimeDiff
+end 
+
+function PW_TableMgr.GetTablePlayerNum(index)
+    return TableDic[index].GetPlayerNum()
+end
+
+function PW_TableMgr.GetUserData(userID)
+	return ServerUserList[userID]
+end
+
+function PW_TableMgr.DealUserCome(data)
+	if data.wChairID ~= Invalid_Num then
+		PW_TableMgr.SetUserInfo(data.wTableID, data.wChairID, data);
+	end
+	ServerUserList[data.dwUserID] = data;
+
+	if data.dwUserID == GC.HallPlayer.GetDbId() then
+		MyUserData = data;
+		MeChairID = data.wChairID;
+		MeTableID = data.wTableID;
+	end
+
+    -- 如果我自己桌子的玩家是坐下状态
+	if (data.wTableID == MeTableID and data.wChairID ~= Invalid_Num and data.cbUserStatus and data.cbUserStatus >= UserStatusProtocol.US_SIT) then
+		local statuData = {}
+		statuData.dwUserID = data.dwUserID;
+		statuData.wTableID = data.wTableID;
+		statuData.wChairID = data.wChairID;
+		statuData.cbUserStatus = data.cbUserStatus;
+		TableUserStatus[statuData.wChairID] = statuData;
+	end
+end 
+
+function PW_TableMgr.DealUserStatus(data)
+	print("userId:"..data.dwUserID.."   ChairId:"..data.wChairID.."  Invalid_Num:"..Invalid_Num.."  GC.HallPlayer.GetDbId():"..GC.HallPlayer.GetDbId());
+	if data.dwUserID == GC.HallPlayer.GetDbId() then
+		if MeChairID == Invalid_Num and data.wChairID ~= Invalid_Num then
+			-- 自己坐下
+			MeChairID = data.wChairID;
+			MeTableID = data.wTableID;
+			-- print("1111111111111111111111 MeChairID:"..MeChairID);
+			-- 更新自己桌子的信息
+			MyUserData.wChairID = MeChairID;
+			MyUserData.wTableID = MeTableID;
+			MyUserData.cbUserStatus = data.cbUserStatus;
+			TableUserStatus[data.wChairID] = MyUserData
+
+			-- 更新当前服务器玩家的信息
+			local userData = DeepCopy(ServerUserList[data.dwUserID]);
+			if userData then
+				userData.wChairID = MeChairID;
+				userData.wTableID = MeTableID;
+				userData.cbUserStatus = data.cbUserStatus;
+				
+				ServerUserList[data.dwUserID] = userData
+			end
+
+			PW_TableMgr.SetUserInfo(data.wTableID, data.wChairID, MyUserData);
+		elseif MeChairID ~= Invalid_Num and data.wChairID == Invalid_Num then
+			--自己退出
+			MeChairID = Invalid_Num;
+			MeTableID = Invalid_Num
+			TableUserStatus = {}
+			ServerUserList = {}
+			GC.NetworkManager.ForceCloseSocket()
+		end
+	else
+		--玩家坐下
+		if data.wChairID ~= Invalid_Num and ServerUserList[data.dwUserID] and ServerUserList[data.dwUserID].wChairID == Invalid_Num then
+			local userData = DeepCopy(ServerUserList[data.dwUserID]);
+			if userData then
+				userData.wChairID = data.wChairID;
+				userData.wTableID = data.wTableID;
+				userData.cbUserStatus = data.cbUserStatus;
+				ServerUserList[data.dwUserID] = userData
+
+				if MeTableID ~= Invalid_Num and MeTableID == data.wTableID then
+					TableUserStatus[data.wChairID] = userData
+				end
+
+				PW_TableMgr.SetUserInfo(userData.wTableID, userData.wChairID, userData);
+			end
+		end
+
+		--玩家退出
+		if data.cbUserStatus <= UserStatusProtocol.US_FREE and ServerUserList[data.dwUserID] and ServerUserList[data.dwUserID].wChairID ~= Invalid_Num then
+			local userData = DeepCopy(ServerUserList[data.dwUserID]);
+			if userData then
+				local lastChairID = ServerUserList[data.dwUserID].wChairID;
+				local lastTableID = ServerUserList[data.dwUserID].wTableID;
+				-- ServerUserList[data.dwUserID] = nil
+				if MeTableID ~= Invalid_Num and lastTableID == MeTableID then
+					TableUserStatus[data.wChairID] = nil
+				end
+
+				if GC.GameInstance then
+					-- 通知游戏界面, 玩家改变
+					if MeTableID ~= Invalid_Num and lastTableID == MeTableID then
+						if lastChairID ~= Invalid_Num and lastChairID ~= nil then
+							local resp = {}
+							resp.chair = lastChairID
+							GC.Notification.GamePost("SCNotifyLogout", resp)
+						end
+					end
+				end
+				
+				PW_TableMgr.SetUserInfo(lastTableID, lastChairID, nil);
+			end
+		else
+			if ServerUserList[data.dwUserID] and ServerUserList[data.dwUserID].wTableID ~= Invalid_Num then
+				local userData = DeepCopy(ServerUserList[data.dwUserID]);
+				if userData then
+					userData.wChairID = data.wChairID;
+					userData.wTableID = data.wTableID;
+					userData.cbUserStatus = data.cbUserStatus;
+					ServerUserList[data.dwUserID] = userData
+				end
+				if MeTableID ~= Invalid_Num and MeTableID == data.wTableID then
+					TableUserStatus[data.wChairID] = data
+				end
+			end
+		end
+	end
+end 
+
+function PW_TableMgr.SetUserInfo(tableID, chairID, userData)
+	if tableID == Invalid_Num or tableID == nil or chairID == Invalid_Num or chairID == nil then
+		GC.HallUtils.LogError("玩家退出有问题", tableID, chairID)
+		return
+	end
+	
+    TableDic[tableID].chairDic[chairID] = userData
+end
+
+function PW_TableMgr.SetCurrentServerID(serverID)
+    CurrentServerID = serverID
+end
+
+function PW_TableMgr.GetCurrentServerID()
+    return CurrentServerID
+end
+
+function PW_TableMgr.GetUserByUserID(playerID)
+    return ServerUserList[playerID]
+end
+
+--region 注意：这两个方法仅限于打点使用
+function PW_TableMgr.GetMyTableId()
+    return MeTableID
+end
+
+function PW_TableMgr.GetMyChairId()
+    return MeChairID
+end
+--endregion
+
+return PW_TableMgr

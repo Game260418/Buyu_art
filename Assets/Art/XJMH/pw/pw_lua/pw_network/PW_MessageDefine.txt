@@ -1,0 +1,572 @@
+local PW_MessageDefine = {}
+
+PW_MessageDefine.MainID = {
+    GameLogin = "CMD_Game_MDM_GR.CMD_Game_MDM_GR_LOGON";
+    GameUser = "CMD_Game_MDM_GR.CMD_Game_MDM_GR_USER";
+    GameSystem = "CMD_Game_MDM_GR.CMD_Game_MDM_GR_SYSTEM";
+    GameInfo = "CMD_Game_MDM_GR.CMD_Game_MDM_GR_INFO";
+    GameStatus = "CMD_Game_MDM_GR.CMD_Game_MDM_GR_STATUS";
+    GameManager = "CMD_Game_MDM_GR.CMD_Game_MDM_GR_MANAGER";
+    GameServerInfo = "CMD_Game_MDM_GR.CMD_Game_MDM_GR_SERVER_INFO";
+    GameTableInfo = "CMD_Game_MDM_GR.CMD_Game_MDM_GR_TABLE_INFO";
+    Prop = "CMD_Plaza_MDM_GP.CMD_Plaza_MDM_GP_PROP";                       --道具信息
+    
+    GameMsg = "GlobalFrame_MDM_GF.GlobalFrame_MDM_GF_GAME";
+    FrameMsg = "GlobalFrame_MDM_GF.GlobalFrame_MDM_GF_FRAME";
+
+    IPC_MAIN_CONFIG = "GlobalFrame_IPC_MAIN.GlobalFrame_IPC_MAIN_CONFIG";
+    IPC_MAIN_USER = "GlobalFrame_IPC_MAIN.GlobalFrame_IPC_MAIN_USER";
+    IPC_MAIN_CONCTROL = "GlobalFrame_IPC_MAIN.GlobalFrame_IPC_MAIN_CONCTROL";
+}
+
+PW_MessageDefine.ReqSubID = {
+    UserLogin = {
+		-- 用户登录
+        Pack = "messages.CMD_GR_LogonByUserID";
+        ID = "CMD_Game_MDM_GR_LOGON_SUB.CMD_Game_SUB_GR_LOGON_USERID";
+    };
+	ClientGameInfo = {
+		-- 客户端配置
+        Pack = "messages.CMD_GF_Info";
+        ID = "GlobalFrame_MDM_GR_SET_SUB.GlobalFrame_SUB_GF_INFO";
+    };
+	UserTableInfo = {
+		-- 用户获得桌子参数
+        Pack = "messages.tagGameTableOption";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_TABLEOPTION_GET";
+    };
+    SitDown = {
+		-- 用户坐下
+        Pack = "messages.CMD_GR_UserSitReq";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_SIT_REQ";
+    };
+	UserStandup = {
+        -- 用户起立
+        Pack = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_STANDUP_REQ";
+    };
+    UserExit = {
+        -- 用户离开
+        Pack = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_LEFT_GAME_REQ";
+    };
+    Ready = {
+        -- 用户准备
+        Pack = "message.ReadyReq";
+        ID = "GameCommand.Ready";
+    };
+    Shot = {
+        -- 玩家射击
+        Pack = "message.ShotReq";
+        ID = "GameCommand.Shot";
+    };
+    Hit = {
+        -- 击中飞机
+        Pack = "message.HitReq";
+        ID = "GameCommand.Hit";
+    };
+    Transform = {
+        -- 飞机起飞或回位置
+        Pack = "message.TransformReq";
+        ID = "GameCommand.Transform";
+    };
+    SetPlane = {
+        -- 切换飞机
+        Pack = "message.SetPlaneReq";
+        ID = "GameCommand.SetPlane";
+    };
+    ModRatio = {
+        -- 设置飞机倍数
+        Pack = "message.ModRatioReq";
+        ID = "GameCommand.ModRatio";
+    };
+    MonsterDestory = {
+        -- 飞机离开场景
+        Pack = "message.MonsterDestoryReq";
+        ID = "GameCommand.MonsterDestory";
+    };
+    Lock = {
+        -- 锁定飞机
+        Pack = "message.LockReq";
+        ID = "GameCommand.Lock";
+    };
+    PlanePosSync = {
+        -- 同步飞机位置
+        Pack = "message.PlanePosSyncReq";
+        ID = "GameCommand.PlanePosSync";
+    };
+    FallIntoBlackHole = {
+        -- 飞机被吸入黑洞
+        Pack = "message.FallIntoBlackHoleReq";
+        ID = "GameCommand.FallIntoBlackHole";
+    };
+    SyncBlackHolePos = {
+        -- 同步黑洞位置
+        Pack = "message.SyncBlackHolePosReq";
+        ID = "GameCommand.SyncBlackHolePos";
+    };
+    ExplodeSettle = {
+        -- 爆裂金鲨结算
+        Pack = "message.ExplodeSettleReq";
+        ID = "GameCommand.ExplodeSettle";
+    };
+    WeaponPieceInfo = {
+        -- 转盘武器信息
+        Pack = "message.WeaponPieceInfoReq";
+        ID = "GameCommand.WeaponPieceInfo";
+    };
+    BuyWeapon = {
+        -- 购买转盘武器
+        Pack = "message.BuyWeaponReq";
+        ID = "GameCommand.BuyWeapon";
+    };
+    UpdateBulletData = {
+        -- 向同桌同步信息
+        Pack = "message.UpdateBulletDataReq";
+        ID = "GameCommand.UpdateBulletData";
+    };
+    StateForceSettle = {
+        -- 强制结算(毁天灭地, 球形子弹)
+        Pack = "message.StateForceSettleReq";
+        ID = "GameCommand.StateForceSettle";
+    };
+    UseMissile = {
+        -- 释放核弹
+        Pack = "message.UseMissileReq";
+        ID = "GameCommand.UseMissile";
+    };
+    UseMissileBatch = {
+        -- 一键释放核弹
+        Pack = "message.UseMissileBatchReq";
+        ID = "GameCommand.UseMissileBatch";
+    };
+    GainNotify = {
+        -- 同步分数
+        Pack = "message.GainNotifyReq";
+        ID = "GameCommand.GainNotify";
+    };
+    BuffFinish = {
+        -- buff结束
+        Pack = "message.BuffFinishReq";
+        PackSub = "";
+        ID = "GameCommand.BuffFinish";
+    };
+    ExtraMul = {
+        -- 请求双倍
+        Pack = "message.ExtraMulReqMsg";
+        PackSub = "";
+        ID = "GameCommand.ExtraMulReq";
+    };
+    FreePoolInfo = {
+        -- 打开免费奖池界面
+        Pack = "message.UserFreePoolInfoReq";
+        ID = "GameCommand.FreePoolInfo";
+    };
+    FreePoolLottery = {
+        -- 免费奖池抽奖
+        Pack = "message.FreePoolLotteryReq";
+        ID = "GameCommand.FreePoolLottery";
+    };
+    FreePoolOpen = {
+        -- 免费奖池开关
+        Pack = "message.FreePoolOpenReq";
+        ID = "GameCommand.FreePoolOpen";
+    };
+    PreHit = {
+        -- 攻击前摇
+        Pack = "message.PreHitReq";
+        ID = "GameCommand.PreHit";
+    };
+    SyncWeaponState = {
+        -- 同步星际巡航状态
+        Pack = "message.SyncWeaponStateReq";
+        ID = "GameCommand.SyncWeaponState";
+    };
+    SyncConfigs = {
+        -- 游戏配置
+        Pack = "message.SyncConfigsReq";
+        ID = "GameCommand.SyncConfigs";
+    };
+    SyncAnimation = {
+        -- 同步动画
+        Pack = "message.SyncAnimationReq";
+        ID = "GameCommand.SyncAnimation";
+    };
+}
+
+PW_MessageDefine.RespSubID = {
+    LoginSuccess = {
+		-- 登陆成功
+        Pack = "";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_LOGON_SUB.CMD_Game_SUB_GR_LOGON_SUCCESS";
+    };
+    LoginError = {
+		-- 登陆失败
+        Pack = "messages.CMD_GR_LogonError";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_LOGON_SUB.CMD_Game_SUB_GR_LOGON_ERROR";
+    };
+    LoginFinish = {
+		-- 登陆完成
+        Pack = "";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_LOGON_SUB.CMD_Game_SUB_GR_LOGON_FINISH";
+    };
+	ServerInfo = {
+		-- 房间配置
+        Pack = "messages.CMD_GR_ServerInfo";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_INFO_SUB.CMD_Game_SUB_GR_SERVER_INFO";
+    };
+	ServerTime = {
+		-- 服务器时间
+        Pack = "messages.CMD_GR_ServerTime";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_INFO_SUB.CMD_Game_SUB_GR_SERVER_TIME";
+    };
+    SysMessage = {
+		-- 系统消息
+        Pack = "messages.CMD_GF_Message";
+		PackSub = "";
+        ID = "GlobalFrame_MDM_GR_SET_SUB.GlobalFrame_SUB_GF_MESSAGE";
+    };
+    MsgRateLimit = {
+		-- 消息限流通知
+        Pack = "messages.MsgRateLimitNtf";
+        PackSub = "";
+        ID = "CMD_Game_MDM_GR_SYSTEM_SUB.CMD_Game_SUB_GR_MSG_RATE_LIMIT";
+    };
+    RoomMsg = {
+        -- 房间消息
+        Pack = "messages.CMD_GR_Message";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_SYSTEM_SUB.CMD_Game_SUB_GR_MESSAGE";
+    },
+    UserCome = {
+		-- 用户进入
+        Pack = "messages.tagUserData";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_COME";
+    };
+    UserStatus = {
+		-- 用户状态改变
+        Pack = "messages.CMD_GR_UserStatus";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_STATUS";
+    };
+	UserStandup = {
+        -- 用户起立
+        Pack = "messages.tagCMD_GR_Normal";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_STANDUP_REQ";
+    };
+    UserExit = {
+        -- 用户离开
+        Pack = "messages.tagCMD_GR_Normal";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_LEFT_GAME_REQ";
+    };
+    UserTableInfo = {
+		-- 用户获得桌子参数
+        Pack = "";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_USER_TABLEOPTION_GET";
+    };
+    OnlineCount = {
+		-- 在线人数
+        Pack = "messages.tagOnLineCountInfo";
+		PackSub = "";
+        ID = "CMD_Game_MDM_GR_SERVER_INFO_SUB.CMD_Game_SUB_GR_ONLINE_COUNT_INFO";
+    };
+    GamePrompt = {
+		-- 游戏提示
+        Pack = "messages.CMD_GF_PROMPT_MSG";
+		PackSub = "";
+        ID = "GlobalFrame_MDM_GR_SET_SUB.GlobalFrame_SUB_GF_GAME_PROMPT";
+    };
+    Ready = {
+        -- 用户准备
+        Pack = "message.ReadyResp";
+        PackSub = "";
+        ID = "GameCommand.Ready";
+    };
+    MonsterSpawn = {
+        -- 新创建飞机
+        Pack = "message.MonsterSpawnResp";
+        PackSub = "";
+        ID = "GameCommand.MonsterSpawn";
+    };
+    Shot = {
+        -- 射击
+        Pack = "message.ShotResp";
+        PackSub = "";
+        ID = "GameCommand.Shot";
+    };
+    Hit = {
+        -- 击杀飞机
+        Pack = "message.HitResp";
+        PackSub = "";
+        ID = "GameCommand.Hit";
+    };
+    Transform = {
+        -- 飞机起飞或回位置
+        Pack = "message.TransformResp";
+        PackSub = "";
+        ID = "GameCommand.Transform";
+    };
+    SetPlane = {
+        -- 切换飞机
+        Pack = "message.SetPlaneResp";
+        PackSub = "";
+        ID = "GameCommand.SetPlane";
+    };
+    ModRatio = {
+        -- 设置飞机倍数
+        Pack = "message.ModRatioResp";
+        PackSub = "";
+        ID = "GameCommand.ModRatio";
+    };
+    MonsterDestory = {
+        -- 飞机离开场景
+        Pack = "message.MonsterDestoryResp";
+        PackSub = "";
+        ID = "GameCommand.MonsterDestory";
+    };
+    Lock = {
+        -- 锁定飞机
+        Pack = "message.LockResp";
+        PackSub = "";
+        ID = "GameCommand.Lock";
+    };
+    PlanePosSync = {
+        -- 同步飞机位置
+        Pack = "message.PlanePosSyncResp";
+        PackSub = "";
+        ID = "GameCommand.PlanePosSync";
+    };
+    StateEnd = {
+        -- buff组结束
+        Pack = "message.StateEndResp";
+        PackSub = "";
+        ID = "GameCommand.StateEnd";
+    };
+    GainSettle = {
+        -- 特殊状态结算
+        Pack = "message.GainSettleResp";
+        PackSub = "";
+        ID = "GameCommand.GainSettle";
+    };
+    FallIntoBlackHole = {
+        -- 飞机被吸入黑洞
+        Pack = "message.FallIntoBlackHoleResp";
+        PackSub = "";
+        ID = "GameCommand.FallIntoBlackHole";
+    };
+    SyncBlackHolePos = {
+        -- 同步黑洞位置
+        Pack = "message.SyncBlackHolePosResp";
+        PackSub = "";
+        ID = "GameCommand.SyncBlackHolePos";
+    };
+    ExplodeSettle = {
+        -- 爆裂金鲨结算
+        Pack = "message.ExplodeSettleResp";
+        PackSub = "";
+        ID = "GameCommand.ExplodeSettle";
+    };
+    WeaponPieceInfo = {
+        -- 转盘武器信息
+        Pack = "message.WeaponPieceInfoResp";
+        PackSub = "";
+        ID = "GameCommand.WeaponPieceInfo";
+    };
+    BuyWeapon = {
+        -- 购买转盘武器
+        Pack = "message.BuyWeaponResp";
+        PackSub = "";
+        ID = "GameCommand.BuyWeapon";
+    };
+    UpdateBulletData = {
+        -- 向同桌同步信息
+        Pack = "message.UpdateBulletDataResp";
+        PackSub = "";
+        ID = "GameCommand.UpdateBulletData";
+    };
+    StateForceSettle = {
+        -- 强制结算
+        Pack = "message.StateForceSettleResp";
+        PackSub = "";
+        ID = "GameCommand.StateForceSettle";
+    };
+    SitFailed = {
+		-- 用户坐下失败
+        Pack = "messages.CMD_GR_SitFailed";
+        PackSub = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_SIT_FAILED";
+    };
+    SitSuccess = {
+		-- 用户坐下成功
+        Pack = "messages.CMD_GR_SitSuccess";
+        PackSub = "";
+        ID = "CMD_Game_MDM_GR_USER_SUB.CMD_Game_SUB_GR_SIT_SUCCESS";
+    };
+    UseMissile = {
+        -- 释放核弹
+        Pack = "message.UseMissileResp";
+        PackSub = "";
+        ID = "GameCommand.UseMissile";
+    };
+    UseMissileBatch = {
+        -- 一键释放核弹
+        Pack = "message.UseMissileBatchResp";
+        PackSub = "";
+        ID = "GameCommand.UseMissileBatch";
+    };
+    AddMissedBullet = {
+        -- 双倍奖励增加子弹
+        Pack = "message.AddMissedBulletResp";
+        PackSub = "";
+        ID = "GameCommand.AddMissedBullet";
+    };
+    GainNotify = {
+        -- 同步分数
+        Pack = "message.GainNotifyResp";
+        PackSub = "";
+        ID = "GameCommand.GainNotify";
+    };
+    BuffFinish = {
+        -- buff结束
+        Pack = "message.BuffFinishResp";
+        PackSub = "";
+        ID = "GameCommand.BuffFinish";
+    };
+    ClearMyProp = {
+		-- 道具初始化
+		Pack = "";
+		PackSub = "";
+		ID = "CMD_Plaza_MDM_GP_PROP_SUB.CMD_Plaza_SUB_GP_PROP_GET_HEAD";
+	},
+	MyProp = {
+		-- 道具列表
+		Pack = "messages.ArrayMessage";
+		PackSub = "messages.tagHoldPropItem";
+		ID = "CMD_Plaza_MDM_GP_PROP_SUB.CMD_Plaza_SUB_GP_PROP_GET";
+    },
+    ExtraMul = {
+        -- 双倍返回
+        Pack = "message.ExtraMulRspMsg";
+        PackSub = "";
+        ID = "GameCommand.ExtraMulRsp";
+    };
+    ExtraMulNotify = {
+        -- 双倍通知
+        Pack = "message.ExtraMulNtfMsg";
+        PackSub = "";
+        ID = "GameCommand.ExtraMulNtf";
+    };
+    FreePoolInfo = {
+        -- 打开免费奖池界面
+        Pack = "message.UserFreePoolInfoResp";
+        PackSub = "";
+        ID = "GameCommand.FreePoolInfo";
+    },
+    FreePoolLottery = {
+        -- 免费奖池抽奖
+        Pack = "message.FreePoolLotteryResp";
+        PackSub = "";
+        ID = "GameCommand.FreePoolLottery";
+    },
+    FreePoolOpen = {
+        -- 免费奖池开关
+        Pack = "message.FreePoolOpenResp";
+        PackSub = "";
+        ID = "GameCommand.FreePoolOpen";
+    },
+    FreePoolScoreSync = {
+        -- 免费奖池分数同步
+        Pack = "message.FreePoolScoreSyncResp";
+        PackSub = "";
+        ID = "GameCommand.FreePoolScoreSync";
+    },
+    PreHit = {
+        -- 攻击前摇
+        Pack = "message.PreHitResp";
+        PackSub = "";
+        ID = "GameCommand.PreHit";
+    };
+    SyncConfigs = {
+        -- 游戏配置
+        Pack = "message.SyncConfigsResp";
+        PackSub = "";
+        ID = "GameCommand.SyncConfigs";
+    };
+    SyncAnimation = {
+        -- 同步动画
+        Pack = "message.SyncAnimationResp";
+        PackSub = "";
+        ID = "GameCommand.SyncAnimation";
+    };
+    UserLevelUp = {
+        -- 用户升级
+        Pack = "messages.tagUpdateUserLevel";
+        ID = "GlobalFrame_MDM_GR_SET_SUB.GlobalFrame_SUB_GF_NOTICE_UPDATE_USER_LEVEL";
+    };
+------------------------------------------ pc大厅开始 ------------------------------------------
+    IPC_SUB_USER_COME = {
+		-- 用户信息
+        Pack = "messages.tagUserData";
+        ID = "GlobalFrame_IPC_MAIN_USER_SUB.GlobalFrame_IPC_SUB_USER_COME";
+    };
+    IPC_SUB_USER_SCORE = {
+		-- 用户积分
+        Pack = "messages.IPC_UserScore";
+        ID = "GlobalFrame_IPC_MAIN_USER_SUB.GlobalFrame_IPC_SUB_USER_SCORE";
+    };
+    IPC_SUB_USER_STATUS = {
+		-- 用户状态
+        Pack = "messages.tagUserStatus";
+        ID = "GlobalFrame_IPC_MAIN_USER_SUB.GlobalFrame_IPC_SUB_USER_STATUS";
+    };
+    IPC_SUB_SERVER_INFO = {
+		-- 房间信息
+        Pack = "messages.IPC_GF_ServerInfo";
+        ID = "GlobalFrame_IPC_MAIN_CONFIG_SUB.GlobalFrame_IPC_SUB_SERVER_INFO";
+    };
+    -- IPC_SUB_PROP_LIST
+    IPC_SUB_SERVICE_PROPLIST = {
+		-- 道具配置信息
+        Pack = "messages.tagPropItem";
+        ID = "GlobalFrame_IPC_MAIN_CONFIG_SUB.GlobalFrame_IPC_SUB_SERVICE_PROPLIST";
+    };
+    IPC_SUB_SERVICE_OPTION = {
+		-- 回放
+        Pack = "messages.tagGameServiceOption";
+        ID = "GlobalFrame_IPC_MAIN_CONFIG_SUB.GlobalFrame_IPC_SUB_SERVICE_OPTION";
+    };
+    -- IPC_SUB_PROP_CLEAR
+    SUB_GF_PROP_GET_HEAD = {
+		-- 道具信息开始
+        Pack = "";
+        ID = "GlobalFrame_MDM_GR_SET_SUB.GlobalFrame_SUB_GF_PROP_GET_HEAD";
+    };
+    -- IPC_SUB_PROP_INFO
+    SUB_GF_PROP_GET = {
+		-- 道具信息
+        Pack = "messages.tagHoldPropItem";
+        ID = "GlobalFrame_MDM_GR_SET_SUB.GlobalFrame_SUB_GF_PROP_GET";
+    };
+    IPC_SUB_CLOSE_FRAME = {
+		-- 关闭框架
+        Pack = "";
+        ID = "GlobalFrame_IPC_MAIN_CONCTROL_SUB.GlobalFrame_IPC_SUB_CLOSE_FRAME";
+    };
+    IPC_SUB_START_FINISH = {
+		-- 启动完成
+        Pack = "";
+        ID = "GlobalFrame_IPC_MAIN_CONCTROL_SUB.GlobalFrame_IPC_SUB_START_FINISH";
+    };
+------------------------------------------ pc大厅结束 ------------------------------------------
+}
+
+return PW_MessageDefine

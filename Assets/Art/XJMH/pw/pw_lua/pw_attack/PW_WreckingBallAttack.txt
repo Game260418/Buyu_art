@@ -1,0 +1,295 @@
+local GC = require("PW_GC");
+local Attack = GC.HallClass("WreckingBallAttack").new();
+
+local AttackInterval = 1;
+local BulletRange = 8;
+local BulletSpeed = 10;
+
+local ToBackZ = -1.6; --70
+local ToBackScale = 0.8;
+
+local TextShowTime = 2;
+local ToCentreDuration = 0.5;
+local HitRatio = 70; --真实击中比例（百分之）
+
+function Attack:Create(prefab, data)
+    self.chairId = data.chairId;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+    self.bulletType = data.bulletType;
+    local info = data.info;
+    self.sourceUID = info.sourceUID;
+    self.ratio = info.ratio;
+    self.obj = prefab;
+    --self.obj.localPosition = Vector3(0, 0, -1);
+    self.enemy = self:GetEnemy(self.obj);
+    self:InitEnemy(self.enemy);
+    self:RegisterEvent();
+    self:OnCreate(data);
+end
+
+function Attack:Destroy()
+    self:OnDestroy();
+    self:UnregisterEvent();
+    self.ratio = nil;
+    self.sourceUID = nil;
+    self.chairId = nil;
+    self.isSelf = nil;
+    self.bulletType = nil;
+    if self.obj then
+        GC.Extend.Destroy(self.obj.gameObject);
+        self.enemy = nil;
+        self.obj = nil;
+    end
+end
+
+function Attack:RegisterEvent()
+    GC.Notification.GameRegister(self, "StateEnd", function(_, data)
+        if data.type == 7 then
+            self:DoExit(data);
+        end
+    end);
+end
+
+function Attack:UnregisterEvent()
+    GC.Notification.UnregisterAll(self);
+end
+
+function Attack:OnCreate(data)
+    if self.isSelf then
+        self.fullScreenEffect = GC.EffectMgr.CreateEffect("NormalEffect", "PW_Effect_FullScreen_WreckingBall", self.chairId, {
+            pos = Vector3(0, 0, 0);
+            scale = 1;
+        })
+        self.fullScreenEffect:SetFullScreen()
+    end
+    self:PlayAnim(self.enemy.skAni.AnimationState, "stand", true);
+    local continue = data.continue or false;
+    --self.enemy.standFrontEffect:SetActive(not continue);
+    --self.enemy.standBehindEffect:SetActive(continue);
+    if self.isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.WreckingBallExplosionBig);
+    end
+    self.enemy.standFrontEffect:Show();
+    if continue then
+        --同桌入场或切后台回来直接同步
+        --self.obj.localPosition = Vector3(0, 0, ToBackZ); --回来直接设置成后方位置
+        self.obj.localScale = Vector3(ToBackScale, ToBackScale, ToBackScale);
+        self.obj.localPosition = Vector3(0, 0, ToBackZ);
+        self.enemy.coverEffect:Show();
+        self:DoAttack();
+    else
+        local pos = self.obj.localPosition;
+        pos.z = ToBackZ;
+        self.obj.localPosition = pos;
+        self.enemy.explosionEffect:Show();
+        self.showKey = GC.Extend.RunAction(self.obj, {
+            { "delay", 1.5, onEnd = function()
+                if self.isSelf then
+                    SoundMgr:PlaySound(GC.SoundConfig.WreckingBallLightning);
+                end
+                self.enemy.explosionEffect:Hide();
+                self.showKey = nil;
+                self:GoToBack();
+            end
+            },
+        })
+    end
+end
+
+function Attack:OnDestroy()
+    if self.actionKey then
+        GC.Extend.StopAction(self.actionKey);
+        self.actionKey = nil;
+    end
+    if self.showKey then
+        GC.Extend.StopAction(self.showKey);
+        self.showKey = nil;
+    end
+    if self.fullScreenEffect then
+        self.fullScreenEffect:DestroySelf();
+        self.fullScreenEffect = nil;
+    end
+    if self.holeEffect then
+        self.holeEffect:DestroySelf();
+        self.holeEffect = nil;
+    end
+    if self.fireTimer then
+        GC.Extend.StopTimer(self.fireTimer);
+        self.fireTimer = nil;
+    end
+    if self.showEffect then
+        self.showEffect:DestroySelf();
+        self.showEffect = nil;
+    end
+
+    if self.gunAttackSound ~= nil then 
+        SoundMgr:StopLoopSound(self.gunAttackSound)
+    end
+end
+
+function Attack:GetEnemy(obj)
+    local body = obj:FindChild("Body");
+    local bone = body:FindChild("Bone");
+    local tab = {
+        node = obj,
+        body = body,
+        entryEffect = bone:FindChild("Entry"),
+        standFrontEffect = bone:FindChild("Stand_F"),
+        standBehindEffect = bone:FindChild("Stand_B"),
+        coverEffect = bone:FindChild("ExpectoPatronum"),
+        attackEffect = bone:FindChild("Attack"),
+        eruptEffect = bone:FindChild("Erupt"),
+        explosionEffect = bone:FindChild("Explosion"),
+        smallExp = bone:FindChild("SmallExplosion"),
+        collider = bone:FindChild("Collider"),
+        skAni = body:GetComponent("SkeletonAnimation"),
+        hitEffect = bone:FindChild("HitEffect"),
+    }
+    body.localPosition = Vector3(0, -1.8, 0);
+    return tab;
+end
+
+function Attack:InitEnemy(enemy)
+    enemy.entryEffect:Hide();
+    enemy.standFrontEffect:Hide();
+    enemy.standBehindEffect:Hide();
+    enemy.attackEffect:Hide();
+    enemy.explosionEffect:Hide();
+    enemy.smallExp:Hide();
+    enemy.eruptEffect:Show();
+    enemy.collider:Hide();
+    enemy.coverEffect:Hide();
+    enemy.hitEffect:Hide();
+end
+
+function Attack:PlayAnim(state, animName, loop, callback)
+    local entry;
+
+    if animName ~= "None"then
+        entry = state:SetAnimation(0, animName, loop or false);
+    else
+        entry = state:SetAnimation(0, 0);
+        return
+    end
+    if callback then
+        GC.Extend.RunAction(self.body, { "delay", entry.AnimationEnd, onEnd = function()
+            callback();
+        end})
+    end
+
+    return entry;
+end
+
+function Attack:GoToBack()
+    local scale = self.obj.localScale;
+    local originalPos = self.obj.localPosition;
+    local targetPos = Vector3(0, 0, originalPos.z);
+    local originalScale = Vector3(scale.x, scale.y, scale.z);
+    local targetScale = Vector3(ToBackScale, ToBackScale, ToBackScale);
+    self.enemy.coverEffect:Show();
+    self.actionKey = GC.Extend.RunAction(self.obj, {
+        { "to", 0, 100, ToCentreDuration, function(value)
+            self.obj.localPosition = Vector3.Lerp(originalPos, targetPos, value * 0.01);
+        end, onEnd = function()
+            if self.isSelf then
+                SoundMgr:PlaySound(GC.SoundConfig.WreckingBallTextShow);
+                -- SoundMgr:PlaySound(GC.SoundConfig.WreckingBall_ToAttack);
+            end
+            self.showEffect = GC.EffectMgr.CreateEffect("NormalEffect", "PW_Effect_WreckingBall_AttackShow", self.chairId, {
+                pos = Vector3(0, 0, 0);
+            })
+        end },
+        {
+            "delay", TextShowTime, onEnd = function()
+            self.showEffect:DestroySelf();
+            self.showEffect = nil;
+        end
+        },
+        { "to", 0, 100, 1, ease = GC.Action.EInOutBack, function(value)
+            scale = Vector3.Lerp(originalScale, targetScale, value * 0.01);
+            self.obj.localScale = scale;
+        end
+        },
+        { "delay", 0.2, function()
+            self:DoAttack();
+        end },
+        onEnd = function()
+            self.actionKey = nil;
+        end
+    })
+end
+
+function Attack:DoAttack()
+    if self.isSelf then
+        self.gunAttackSound = SoundMgr:PlayLoopSound(GC.SoundConfig.MachineGunAttack);
+    end
+    self:PlayAnim(self.enemy.skAni.AnimationState, "attack", true);
+    self.enemy.attackEffect:Show();
+    --播放子弹孔的特效
+    self.holeEffect = GC.EffectMgr.CreateEffect("NormalEffect", "PW_Effect_WreckingBall_Bullet_Hole", self.chairId, {});
+    if self.isSelf then
+        self:FireBullet();
+        self.fireTimer = GC.Extend.StartTimer(function()
+            self:FireBullet();
+        end, AttackInterval);
+    end
+end
+
+function Attack:DoExit(data, destroyNow)
+    if data.sourceUID ~= self.sourceUID then return end
+
+    if self.isSelf then
+        if self.gunAttackSound ~= nil then 
+            SoundMgr:StopLoopSound(self.gunAttackSound)
+        end
+
+        SoundMgr:PlaySound(GC.SoundConfig.WreckingBallOut);
+    end
+    self.enemy.attackEffect:Hide();
+    self.enemy.standFrontEffect:Hide();
+    self.enemy.standBehindEffect:Hide();
+    self.enemy.eruptEffect:Hide();
+    self.enemy.coverEffect:Hide();
+    if self.holeEffect then
+        self.holeEffect:DestroySelf();
+        self.holeEffect = nil;
+    end
+    if self.fireTimer then
+        GC.Extend.StopTimer(self.fireTimer);
+        self.fireTimer = nil;
+    end
+
+    if destroyNow then
+        GC.EnemyMgr.DestroyAttack(self.chairId, self.sourceUID);
+    else
+        self:PlayAnim(self.enemy.skAni.AnimationState, "out", false, function()
+            GC.EnemyMgr.DestroyAttack(self.chairId, self.sourceUID);
+        end)
+    end
+end
+
+function Attack:FireBullet()
+    if not self.isSelf then return end;
+    local triggerBullet = {};
+
+    local data = {
+        pos = Vector3(0, 0, 0),
+        sourceUID = self.sourceUID,
+        bulletType = GC.Config.BulletType.MachineGun,
+        delay = 0,
+        range = BulletRange,
+        speed = BulletSpeed,
+        monetary = "PW_Effect_Hit_4",
+        destroyDelay = 0,
+        hitRatio = HitRatio,
+    }
+    table.insert(triggerBullet, data);
+
+    --发射子弹
+    GC.BulletMgr.CreateBulletTrigger(self.chairId, Vector3.zero, {
+        ratio = self.ratio,
+        triggerBullet = triggerBullet,
+    })
+end
+
+return Attack;

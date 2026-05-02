@@ -1,0 +1,523 @@
+
+local GC = require("PW_GC")
+local PW_DialWeaponView = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/View/PW_DialWeaponView.prefab", "PW_DialWeaponView")
+
+function PW_DialWeaponView:OnCreate(data)
+    self:InitEvent();
+	self:InitData(data);
+    self:InitUI()
+    self:InitView()
+end
+
+function PW_DialWeaponView:InitData(data)
+    self.chairId = data.chair;
+
+    --用金币的模式，只在进入时拉取碎片数据
+    self.pieceInfo = GC.Data.GetDialWeaponPiecesInfo();
+    self.buyWeaponNeedGold = data.PieceInfo.needGold;
+    self.buyWeaponTotalNum = data.PieceInfo.totalGoldBuyTime;
+    self.buyWeaponHaveNum = data.PieceInfo.remainGoldBuyTime;
+
+    self.haveGold = GC.Data.ClientScore;
+    self.buyWeaponState = false;
+    self.showRecord = false;
+    self.recordOpenAction = false;
+    self.startBuyWeapon = false;
+    self.canOpenHallViewTips = true;
+    self.pageNum = 10                       --每个分页的条目数量
+    self.recordIsOpen = false;
+
+    self.nowArenaPiece = 0;
+    self.buyWeaponPiece = 0;
+    self.itemNum = 9;
+    self.dialItemList = {};
+    self.weponConfig = {};
+    self.recordList = {};
+
+    local arenaInfo = data.PieceInfo.arenaInfo[GC.Data.CurrentArenaId];
+    for _, v in ipairs(data.configList) do
+        self.weponConfig[v.weaponID] = {};
+        self.weponConfig[v.weaponID].ratio = arenaInfo.weaponMul[v.weaponID].ratio1.."-"..arenaInfo.weaponMul[v.weaponID].ratio2;
+        self.weponConfig[v.weaponID].name = GC.Config.DialWeaponBattery[v.weaponID].name;
+        self.weponConfig[v.weaponID].vip = GC.Config.DialWeaponBatteryVIP[v.weaponID];
+    end
+end
+
+function PW_DialWeaponView:InitUI()
+    self.mGODial = GetTransform(self.transform, "mGODial")
+    self.mGOOuter = GetTransform(self.mGODial, "mGOOuter")
+    self.mGOInner = GetTransform(self.mGODial, "mGOInner")
+    self.mGOPointer = GetTransform(self.mGODial, "mGOPointer")
+    self.mGOPieces = GetTransform(self.mGOPointer, "mGOPieces")
+    self.mGOEffect_zhiyin = GetTransform(self.mGOPointer, "mGOEffect_zhiyin")
+    self.mGOEffect_zhizhen = GetTransform(self.mGOPointer, "mGOEffect_zhizhen")
+
+    self.mGOContent = GetTransform(self.transform, "mGOContent")
+    self.mGORecord = GetTransform(self.mGOContent, "mGORecord")
+    self.mGORecordList = GetTransform(self.mGORecord, "ScrollView/Viewport/mGORecordList")
+    self.mTextGold = GetTransform(self.mGOContent, "Top/Gold/mTextGold")
+
+    for i = 1, self.itemNum do
+        local mGOItem = self.dialItemList[i] or GC.Extend.CloneNewPrefab(GetTransform(self.mGOOuter, "mGOItem"), self.mGOOuter, i)
+        local x = math.sin(math.rad(40 * (i - 1))) * 220;
+        local y = math.cos(math.rad(40 * (i - 1))) * 220;
+        mGOItem:GetComponent("RectTransform").anchoredPosition3D = Vector3(x, y, 0);
+        mGOItem.localEulerAngles = Vector3(0, 0, -40 * (i - 1));
+        --第一张放5号炮, 其余按照顺序分
+        local str = "Assets/Bundles/PW/PW_Sprite/Common/zp_z_fj1.png";
+        local weaponType = 1;
+        if i < 2 then
+            str = "Assets/Bundles/PW/PW_Sprite/Common/zp_z_fj5.png"
+            weaponType = 5;
+        elseif (i > 1) and (i < 6) then
+            weaponType = i - 1;
+            str = "Assets/Bundles/PW/PW_Sprite/Common/zp_z_fj" .. weaponType .. ".png"
+        elseif (i > 5) and (i < 10) then
+            weaponType = i - 5;
+            str = "Assets/Bundles/PW/PW_Sprite/Common/zp_z_fj" .. weaponType .. ".png"
+        end
+        mGOItem:SetSprite(str);
+
+        local _textName = GetTransform(mGOItem, "_textName")
+        _textName:SetText(self.weponConfig[weaponType].name);
+        _textName:SetActive(true)
+
+        local _ratioTxt = GetTransform(mGOItem, "_multipleShow");
+        _ratioTxt:SetText(self.weponConfig[weaponType].ratio);
+
+        local _textVIP = GetTransform(mGOItem, "_textVIP")
+        -- if self.weponConfig[weaponType].vip > 0 then
+        --     _textVIP:SetText("VIP>=" .. self.weponConfig[weaponType].vip);
+        --     _textVIP:SetActive(true)
+        -- else
+        --     _textVIP:SetActive(false)
+        -- end
+        _textVIP:SetActive(false);
+        mGOItem:SetActive(true);
+        self.dialItemList[i] = mGOItem;
+    end
+
+    local mBtnExit = GetTransform(self.mGOContent, "mBtnExit")
+    self:AddClick(mBtnExit, function()
+        if GC.NetworkManager.IsConnect() then
+            if self.buyWeaponState or self.startBuyWeapon then
+                GC.HallShowTip(GC.Config.DialWeapon.Tip1);
+                return
+            end
+        else
+            GC.HallShowTip("网络连接已断开");
+        end
+        self:ExitAction();
+    end)
+
+    self:AddClick(self.mGOPointer, function()
+        if GC.NetworkManager.IsConnect() then
+            if self.buyWeaponState then
+                GC.HallShowTip(GC.Config.DialWeapon.Tip1);
+                return
+            end
+            if self.startBuyWeapon == true then return end;
+            self:Click_Pointer();
+        else
+            GC.HallShowTip("网络连接已断开");
+            self:ExitAction();
+        end
+    end)
+
+    local mBtnRecord = GetTransform(self.mGORecord, "mBtnRecord")
+    self:AddClick(mBtnRecord, function()
+        if GC.NetworkManager.IsConnect() then
+            if self.buyWeaponState then
+                GC.HallShowTip(GC.Config.DialWeapon.Tip1);
+                return
+            end
+
+            if self.showRecord then
+                self:OpenRecord(false);
+            else
+                -- GC.NetworkMgr.Request("WeaponEarnRecord", {page = 1});
+            end
+        else
+            GC.HallShowTip("网络连接已断开");
+            self:ExitAction();
+        end
+    end)
+
+    local mBtnBg = GetTransform(self.transform, "mBtnBg")
+    self:AddClick(mBtnBg, function()
+        self:OpenRecord(false);
+    end)
+
+    local mBntHelp = GetTransform(self.mGOContent, "mBntHelp")
+    self:AddClick(mBntHelp, function()
+        if GC.NetworkManager.IsConnect() then
+            if self.buyWeaponState then
+                GC.HallShowTip(GC.Config.DialWeapon.Tip1);
+                return
+            end
+            GC.ViewMgr.OpenMsgbox("PW_DialWeaponHelp");
+        else
+            GC.HallShowTip("网络连接已断开");
+            self:ExitAction();
+        end
+    end)
+end
+
+function PW_DialWeaponView:InitView()
+    self.mGOEffect_zhiyin:SetActive(true);
+    self.mTextGold:SetText(GC.Extend.GoldNumberFormat(self.haveGold, 3));
+
+    local pieceNum = 4;
+    local arenaIdx = GC.Data.CurrentArenaId >= pieceNum and pieceNum or GC.Data.CurrentArenaId;
+    GetTransform(self.mGOPieces, "mImgPieces"):SetSprite("Assets/Bundles/PW/PW_Atals/DialWeapon/zp_sp_" .. arenaIdx .. ".png");
+    self.mGORecord.anchoredPosition = Vector2(200, 0);
+    self.mGODial.anchoredPosition = Vector2(GC.Config.Position[self.chairId].batteryPos.x, 20);
+    self.mGORecord:SetActive(false);
+
+    for i = 1, pieceNum do
+        local info = self.pieceInfo.arenaInfo[i];
+        if info.arenaID == arenaIdx then
+            if i == pieceNum then
+                if GC.Data.CurrentArenaId > 4 then
+                    info = self.pieceInfo.arenaInfo[4];
+                else
+                    info = self.pieceInfo.arenaInfo[GC.Data.CurrentArenaId];
+                end
+            end 
+            self.nowArenaPiece = info.havePiece;
+            self.buyWeaponPiece = info.needPiece;
+            GetTransform(self.mGOPieces, "mTextPiecesNum"):SetText(info.needPiece);
+            GetTransform(self.mGOPointer, "mTextPointerTips"):SetActive(false);
+            -- GetTransform(self.mGOPointer, "mTextPointerTips"):SetText(GC.Config.DialWeapon.Text6 .. info.ratio);
+        end
+        -- print("------havePiece:"..info.havePiece);
+        GetTransform(self.mGOContent, "Top/" .. i .. "/mTextTop"):SetText(GC.Extend.GoldNumberFormat(info.havePiece, 3));
+    end
+
+    GC.Data.SetCanShoot(GC.Data.SelfChairId, false);
+    self:EnterAction();
+end
+--刷新UI上的碎片显示
+function PW_DialWeaponView:RefreshUI()
+    local info = self.pieceInfo.arenaInfo[4];
+    info.havePiece = self.nowArenaPiece;
+end
+
+function PW_DialWeaponView:InitEvent()
+    GC.Notification.GameRegister(self,"WeaponEarnRecord",function(_,data)
+        -- GC.HallUtils.LogWarn(" *PW* WeaponEarnRecord -- "..tostring(data))
+		self:CreatRecordList(data);
+    end);
+    
+    --刷新转盘武器
+    GC.Notification.GameRegister(self, "DialWeaponPieces", function(_, data)
+        if data.havePiece then 
+            local arenaIdx = GC.Data.CurrentArenaId > 4 and 4 or GC.Data.CurrentArenaId;
+            self.nowArenaPiece = data.havePiece;
+            self:RefreshUI();
+            -- print("-------nowArenaPiece "..self.nowArenaPiece);
+            GetTransform(self.mGOContent, "Top/" .. arenaIdx .. "/mTextTop"):SetText(GC.Extend.GoldNumberFormat(self.nowArenaPiece, 3));
+        end
+        if data.haveOtherPieceId then
+            local otherId = data.haveOtherPieceId;
+            local otherPiece = self.pieceInfo.arenaInfo[otherId].havePiece
+            GetTransform(self.mGOContent, "Top/" .. otherId .. "/mTextTop"):SetText(GC.Extend.GoldNumberFormat(otherPiece, 3));
+        end
+        if data.haveScore then
+            self.haveGold = data.haveScore;
+            self.mTextGold:SetText(GC.Extend.GoldNumberFormat(self.haveGold, 3));
+        end
+    end);
+end
+
+function PW_DialWeaponView:Click_Pointer()
+    if self.buyWeaponPiece <= self.nowArenaPiece then
+        --碎片满足
+        GC.DataReport.BuyWeapon(GC.DataReport.BuyWeapon_Type.Piece, GC.DataReport.BuyWeapon_Err.Ok)
+        self:SendBuyWeapon();
+    elseif self.buyWeaponHaveNum <= 0 then
+        --金币抽奖次数用完
+        GC.DataReport.BuyWeapon(GC.DataReport.BuyWeapon_Type.Gold, GC.DataReport.BuyWeapon_Err.GoldBuyTime)
+        GC.HallShowTip(GC.Config.DialWeapon.Text3)
+    else
+        local msg = nil;
+        local funcBtn = nil;
+        local funcBack = function() end;
+        local btnText = nil;
+        if self.buyWeaponNeedGold <= self.haveGold then
+            --金币满足
+            GC.DataReport.BuyWeapon(GC.DataReport.BuyWeapon_Type.Gold, GC.DataReport.BuyWeapon_Err.Ok)
+            msg = string.format(GC.Config.DialWeapon.Text1, GC.Extend.GoldNumberFormat(self.buyWeaponNeedGold, 3), self.buyWeaponHaveNum, self.buyWeaponTotalNum);
+            funcBtn = function()
+                self:SendBuyWeapon();
+            end
+        else
+            GC.DataReport.BuyWeapon(GC.DataReport.BuyWeapon_Type.Gold, GC.DataReport.BuyWeapon_Err.Gold)
+            msg = string.format(GC.Config.DialWeapon.Text2, GC.Extend.GoldNumberFormat(self.buyWeaponNeedGold, 3));
+            funcBtn = function()
+                GC.ViewAdapter.OpenShoppingView(GC.HallClientCfg.ShopType.Gold, true)
+            end
+            btnText = GC.Config.DialWeapon.GoShop;
+        end
+        GC.ViewMgr.OpenMsgbox("PW_Common",msg,funcBtn,funcBack,btnText);
+    end
+end
+
+function PW_DialWeaponView:SendBuyWeapon()
+    if GC.BatteryMgr.IsPlane(GC.Data.SelfChairId) then
+        GC.BatteryMgr.PlayBatteryTakeoff(GC.Data.SelfChairId);
+    end
+    if GC.BatteryMgr.IsFreeMode(GC.Data.SelfChairId) then
+        GC.HallShowTip(GC.Config.DialWeapon.Tip3)
+        return
+    end
+    if GC.BatteryMgr.GetPropBattery(GC.Data.SelfChairId) then
+        GC.HallShowTip(GC.Config.DialWeapon.Tip2);
+        return;
+    end
+    if self.buyWeaponState then return end
+    self.buyWeaponState = true;
+    self.startBuyWeapon = true;
+    GC.Request.BuyWeapon();
+end
+
+function PW_DialWeaponView:GetWeaponMessage(data)
+    self.canOpenHallViewTips = true;
+    self.getWeaponId = data.weaponID;
+    self.buyWeaponData = data;
+    self:DialMove();
+    if data.PieceInfo then
+        --抽取武器成功, 判断为碎片抽取则扣除消耗碎片数
+        if self.buyWeaponPiece <= self.nowArenaPiece then
+            GC.Data.SubtractDialWeaponPieces(self.buyWeaponPiece);
+        else
+            GC.Data.SubtractDialWeaponGold(GC.Data.SelfChairId,self.buyWeaponNeedGold);
+        end
+    end
+end
+
+-- 转盘移动
+function PW_DialWeaponView:DialMove()
+    self.mGOEffect_zhiyin:SetActive(false);
+    self.mGOEffect_zhizhen:SetActive(true);
+    self.mGOOuter:FindChild("1/Effect"):SetActive(false);
+    self.mGOOuter:FindChild("1").localScale = Vector3(1,1,1);
+    self.mGOOuter:FindChild("1"):GetComponent("RectTransform").anchoredPosition3D = Vector3(0,220,0);
+    SoundMgr:PlaySound(GC.SoundConfig.Turn);
+    local actionList = {
+        [1] = GC.Action.EOutBack;
+        [2] = GC.Action.EOutQuart;
+        [3] = GC.Action.EOutCubic;
+        [4] = GC.Action.EOutElastic;
+        [5] = GC.Action.ELinear;
+    }
+
+    self:RunAction(self.mGOOuter,{
+        {"rotateBy",180,0.5,ease = GC.Action.EInCubic,onEnd = function()
+            self:SureDialResult();
+        end},
+        {"rotateBy",180 + 360 *2,0.5},
+        {"rotateBy",360,1,ease = actionList[math.random(5)],onEnd = function()
+            self:PickOne();
+            self:DialEndMove();
+        end},
+     })
+
+     self:RunAction(self.mGOInner,{
+         {"delay",0.2},
+         {"rotateBy",-180,0.5,ease = GC.Action.EInCubic},
+         {"rotateBy",-180 - 360 * 2,0.8},
+         {"rotateBy",-360,0.5,ease = GC.Action.EOutCubic},
+      })
+
+      self:RunAction(self.mGOPointer,{
+        {"delay",0.2},
+        {"rotateBy",-5,0.2},
+        {"rotateBy",10,0.3},
+        {"rotateBy",-10,0.3},
+        {"rotateBy",10,0.2},
+        {"rotateBy",-10,0.2},
+        {"rotateBy",10,0.2},
+        {"rotateBy",-10,0.2},
+        {"rotateBy",5,0.2,onEnd = function()
+            self.mGOEffect_zhizhen:SetActive(false);
+        end},
+     })
+end
+
+-- 结果选项处理
+function PW_DialWeaponView:PickOne()
+    SoundMgr:PlaySound(GC.SoundConfig.Reward);
+    self:RunAction(self.mGOOuter:FindChild("1"),{
+        {"delay",0.2,onEnd = function()
+            self.mGOOuter:FindChild("1/Effect"):SetActive(true);
+        end},
+        {"spawn",
+            {"localMoveBy",0, 30, 0.2},
+            {"scaleTo", 1.3, 1.3, 0.2},
+        },
+    })
+end
+
+-- 转动过程中确定结果，先摆放好
+function PW_DialWeaponView:SureDialResult()
+    for i = 1, self.itemNum do
+        local mGOItem = self.dialItemList[i]
+        --第一张放确定炮, 其余按照顺序分
+        local weaponType = self.getWeaponId + i - 1;
+        if weaponType > 5 and weaponType < 11 then
+            weaponType = weaponType - 5
+        elseif weaponType > 10 then
+            weaponType = weaponType - 10
+        end
+
+        mGOItem:SetSprite("Assets/Bundles/PW/PW_Sprite/Common/zp_z_fj" .. weaponType .. ".png");
+        GetTransform(mGOItem, "_textName"):SetText(self.weponConfig[weaponType].name);
+        GetTransform(mGOItem, "_multipleShow"):SetText(self.weponConfig[weaponType].ratio);
+
+        -- if self.weponConfig[weaponType].vip > 0 then
+        --     GetTransform(mGOItem, "_textVIP"):SetText("VIP>=" .. self.weponConfig[weaponType].vip);
+        --     GetTransform(mGOItem, "_textVIP"):SetActive(true)
+        -- else
+        --     GetTransform(mGOItem, "_textVIP"):SetText("VIP>=" .. self.weponConfig[weaponType].vip);
+        --     GetTransform(mGOItem, "_textVIP"):SetActive(false)
+        -- end
+    end
+
+    --转盘转动时隐藏其余元素
+    self:RunAction(self.mGOContent, {
+		{"fadeToAll", 0, 1, onEnd = function() end},
+    })
+end
+
+-- 转动结束, 处理结果
+function PW_DialWeaponView:DialEndMove()
+    self.buyWeaponState = false;
+    --确定获得奖励
+    if self.buyWeaponData.weaponInfo then
+        self.canOpenHallViewTips = false;
+        if self.buyWeaponData.weaponInfo.weaponID == 5 then
+            SoundMgr:PlaySound(GC.SoundConfig.DialWeaponDouble);
+        end
+        self:RunAction(self.mGODial, {
+            {"delay", 2},
+            {"localMoveBy", 0, -400, 0.4, ease = GC.Action.EOutBack, onEnd = function()
+                GC.BatteryMgr.CreatPropBattery(self.chairId, self.buyWeaponData.weaponInfo);
+                self:ExitAction();
+            end}
+        })
+    end
+    if self.buyWeaponData.weaponID then
+        local tipsTxt = GetTransform(self.mGOPointer, "mTextPointerTips");
+        tipsTxt:SetActive(true);
+        -- tipsTxt:SetText("武器倍数："..self.weponConfig[self.getWeaponId].ratio);
+        tipsTxt:SetText("武器倍数："..self.buyWeaponData.weaponInfo.ratio);
+    end
+end
+
+--[[
+    @desc: 打开排行界面动画
+]]
+function PW_DialWeaponView:OpenRecord(flag)
+    if self.recordOpenAction then return end
+    if flag and (not self.showRecord) then
+        self.recordOpenAction = true
+        self:RunAction(self.mGORecord,{
+            {"localMoveBy",-400,0,0.1,onEnd = function()
+                self.recordOpenAction = false
+                self.showRecord = true
+                self.mGORecord:FindChild("btn/Image").localEulerAngles = Vector3(0,0,180);
+            end}
+        })
+    elseif (not flag) and self.showRecord then
+        self.recordOpenAction = true;
+        self:RunAction(self.mGORecord,{
+            {"localMoveBy",400,0,0.1,onEnd = function()
+                self.recordOpenAction = false
+                self.showRecord = false
+                self.mGORecord:FindChild("btn/Image").localEulerAngles = Vector3(0,0,0);
+            end}
+        })
+    end
+end
+
+--[[
+    @desc: 创建排行界面
+]]
+function PW_DialWeaponView:CreatRecordList(data)
+    local page = data.page
+    self:OpenRecord(true);
+    if page == 1 then
+        GC.NetworkMgr.Request("WeaponEarnRecord",{page = 2});
+    end
+    for i,v in ipairs(data.recordList) do
+        local itemNum = i + (page - 1) * self.pageNum
+		local item = self.recordList[itemNum] or GC.Extend.CloneNewPrefab(self.mGORecordList:FindChild("DialWeaponItem"),self.mGORecordList,itemNum)
+        item:SetActive(true);
+        local itemData = item:FindChild("Data");
+        itemData:SetActive(false);
+        local sprite = nil;
+        local num1,num2 = math.modf(itemNum / 2)
+        if num2 == 0 then
+            sprite = GC.Extend.LoadSprite("DialWeapon","zp_jlzk_3")
+        else
+            sprite = GC.Extend.LoadSprite("DialWeapon","zp_jlzk_4")
+        end
+        if GC.Data.PlayerId == v.playerID then
+			sprite = GC.Extend.LoadSprite("DialWeapon","zp_jlzk_5")
+        end
+        itemData:GetComponent("Image").sprite = sprite;
+        item:FindChild("Data/Player/Name"):SetText(v.nick)
+        -- GC.HallSubGameInterface.SetHeadIcon(v.icon,item:FindChild("Data/Player/Head/Icon/Icon"))
+        item:FindChild("Data/Player/vip/Text"):SetText(v.vipLevel)
+        item:FindChild("Data/score"):SetText(GC.Extend.GoldNumberFormat(v.earn,3))
+        item:FindChild("Data/weapon"):SetText(v.weaponName)
+        local time = GC.Extend.GetTimeData(v.time);
+        item:FindChild("Data/time"):SetText(string.format(GC.Config.DialWeapon.TimeText,time.hour,time.minute,time.second,time.day,time.month))
+        
+        if (itemNum < 11) and (not self.recordIsOpen) then
+            local rectTransform = itemData:GetComponent("RectTransform");
+            rectTransform.anchoredPosition3D = Vector3(500,0,0);
+            itemData:SetActive(true);
+            self:RunAction(itemData,{
+				{"delay",itemNum / 20},
+				{"localMoveTo",0,0,0.2,ease = GC.Action.EOutBack}
+            })
+        else
+            itemData:SetActive(true);
+        end
+        self.recordList[itemNum] = item;
+    end
+    self.recordIsOpen = true;
+end
+
+function PW_DialWeaponView:UnregisterEvent()
+	GC.Notification.UnregisterAll(self);
+end
+
+function PW_DialWeaponView:OnDestroy()
+    GC.Request.WeaponPieceInfo(false);
+	GC.Data.SetCanShoot(GC.Data.SelfChairId, true);
+	GC.Data.SetCanOpenFullScreenView(true);
+
+	self:UnregisterEvent();
+end
+
+function PW_DialWeaponView:EnterAction()
+	self:RunAction(self.transform, {
+		{"fadeToAll", 0, 0, onEnd = function()
+            self.transform:SetActive(true);
+        end},
+        {"fadeToAll", 1, 0.5};
+	})
+end
+
+function PW_DialWeaponView:ExitAction()
+	self:RunAction(self.transform,{
+		{"fadeToAll", 0, 0.3, onEnd = function()
+			self:Destroy();
+		end},
+	})
+end
+
+return PW_DialWeaponView

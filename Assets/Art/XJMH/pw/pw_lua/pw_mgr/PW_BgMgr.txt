@@ -1,0 +1,206 @@
+local GC = require("PW_GC")
+local PW_BgMgr = {};
+
+local Bg1;
+local Bg1Y;
+local Bg2;
+local Bg2Y;
+local Bg3;
+local Bg3Y;
+
+local BgRollSpeed = 1;
+local BgRollKey;
+local BgHeight = 1152;
+local CloudList;
+local CloudKey;
+local CreateCloudInterval = 30;
+
+local Parent;
+local IsPress;
+local Shadow;
+local EffectEnable;
+
+function PW_BgMgr.EnterGame()
+    Parent = GC.GameMgr.GetBgLayer();
+
+    EffectEnable = true;
+    CloudList = {};
+
+    local touchTrigger = Parent:GetComponent("TouchTriggerUtility")
+	if not touchTrigger then
+        Parent:AddComponent("TouchTriggerUtility")
+	end
+
+    touchTrigger.onDown = function(obj, eventData)
+        IsPress = true;
+        GC.Notification.GamePost("TouchBg", {
+            touchType = 0,
+            pos = eventData.position,
+        })
+    end	
+
+    touchTrigger.onDrag = function(obj, eventData)
+        GC.Notification.GamePost("TouchBg", {
+            touchType = 1,
+            pos = eventData.position,
+        })
+    end	
+
+    touchTrigger.onUp = function(obj, eventData)
+        IsPress = false;
+    end	
+end
+
+function PW_BgMgr.SetShadowEnable(flag)
+    if Shadow then
+        Shadow:SetActive(flag);
+    end
+end
+
+function PW_BgMgr.SetBgEffectEnable(flag)
+    EffectEnable = flag;
+    if Bg1 then 
+        GetTransform(Bg1, "Effect"):SetActive(EffectEnable);
+    end
+    if Bg2 then 
+        GetTransform(Bg2, "Effect"):SetActive(EffectEnable);
+    end
+    if Bg3 then 
+        GetTransform(Bg3, "Effect"):SetActive(EffectEnable);
+    end
+end
+
+function PW_BgMgr.IsPress()
+    return IsPress;
+end
+
+--- 强制设置触摸状态
+--- @param flag boolean 状态
+function PW_BgMgr.SetPress(flag)
+    IsPress = flag
+end
+
+function PW_BgMgr.CreateBg(bgIndex)
+    Bg1 = PW_BgMgr.CreateSubBg(bgIndex, 1);
+    Bg2 = PW_BgMgr.CreateSubBg(bgIndex, 2);
+    Bg3 = PW_BgMgr.CreateSubBg(bgIndex, 3);
+
+    PW_BgMgr.CreateShadow();
+    PW_BgMgr.RollBg(BgRollSpeed);
+
+    if bgIndex == 0 then
+        PW_BgMgr.RollCloud();
+    end
+end
+
+function PW_BgMgr.ExitGame()
+    GC.Extend.StopTimer(BgRollKey);
+    if CloudKey then
+        GC.Extend.StopTimer(CloudKey);
+    end
+
+    PW_BgMgr.RemoveSubBg(Bg1);
+    PW_BgMgr.RemoveSubBg(Bg2);
+    PW_BgMgr.RemoveSubBg(Bg3);
+    PW_BgMgr.RemoveShadow()
+    PW_BgMgr.RemoveAllCloud();
+end
+
+function PW_BgMgr.CreateShadow()
+    Shadow = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Game/Background/PW_Shadow.prefab", Parent, "PW_Shadow");
+end
+
+function PW_BgMgr.RemoveShadow()
+    if Shadow then
+        GC.Extend.Destroy(Shadow.gameObject);
+    end
+end
+
+function PW_BgMgr.RollCloud()
+    PW_BgMgr.CreateCloud();
+    CloudKey = GC.Extend.StartTimer(function()
+        PW_BgMgr.CreateCloud();
+    end, CreateCloudInterval, -1);
+end
+
+function PW_BgMgr.RollBg()
+    Bg1Y = 0;
+    Bg2Y = BgHeight;
+    Bg3Y = BgHeight * 2;
+    Bg1.anchoredPosition = Vector2(0, Bg1Y);
+    Bg2.anchoredPosition = Vector2(0, Bg2Y);
+    Bg3.anchoredPosition = Vector2(0, Bg3Y);
+    BgRollKey = GC.Extend.StartTimer(function()
+        Bg1Y = Bg1Y - BgRollSpeed;
+        Bg2Y = Bg2Y - BgRollSpeed;
+        Bg3Y = Bg3Y - BgRollSpeed;
+
+        if Bg1Y <= -BgHeight then
+            Bg1Y = Bg1Y + BgHeight * 3;
+        end
+        if Bg2Y <= -BgHeight then
+            Bg2Y = Bg2Y + BgHeight * 3;
+        end
+        if Bg3Y <= -BgHeight then
+            Bg3Y = Bg3Y + BgHeight * 3;
+        end
+
+        Bg1.anchoredPosition = Vector2(0, Bg1Y);
+        Bg2.anchoredPosition = Vector2(0, Bg2Y);
+        Bg3.anchoredPosition = Vector2(0, Bg3Y);
+    end)
+end
+
+function PW_BgMgr.CreateCloud()
+    if not EffectEnable then return end
+    local cloud = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Game/Background/PW_BgCloud.prefab", Parent, "PW_BgCloud");
+    local x = 0 
+    local y = math.random(Screen.height * 1.5, Screen.height * 2);
+    local xFilp = math.random(1, 2) == 1 and 1 or -1;
+    local yFlip = math.random(1, 2) == 1 and 1 or -1;
+
+    cloud.anchoredPosition = Vector2(x, y);
+    cloud.localScale = Vector3(xFilp, yFlip, 0);
+    table.insert(CloudList, cloud);
+
+    local actionKey;
+    actionKey = GC.Extend.RunAction(cloud, {
+        "localMoveTo", 0, -Screen.height * 1.5, 30, onEnd = function()
+            PW_BgMgr.RemoveCloud(cloud);
+            GC.Extend.StopAction(actionKey);
+        end
+    })
+    return cloud;
+end
+
+function PW_BgMgr.RemoveCloud(cloud)
+    for i,v in ipairs(CloudList) do
+        if v == cloud then
+            GC.Extend.Destroy(v.gameObject);
+            table.remove(CloudList, i);
+            return
+        end
+    end
+end
+
+function PW_BgMgr.RemoveAllCloud()
+    for _, v in ipairs(CloudList) do
+        GC.Extend.Destroy(v.gameObject);
+    end
+    CloudList = {};
+end
+
+function PW_BgMgr.CreateSubBg(index, subIndex)
+    local name = "PW_Background_" .. index .. "_" .. subIndex
+    local bg = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Game/Background/" .. name .. ".prefab", Parent, name);
+    GetTransform(bg, "Effect"):SetActive(EffectEnable);
+    return bg;
+end
+
+function PW_BgMgr.RemoveSubBg(bg)
+    if bg then
+        GC.Extend.Destroy(bg.gameObject);
+    end
+end
+
+return PW_BgMgr

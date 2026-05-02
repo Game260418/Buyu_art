@@ -1,0 +1,1011 @@
+--管理游戏内数据, 并且充当数据调用者
+local GC = require("PW_GC")
+local PW_Data = {};
+local Debug = GC.isDebug;
+PW_Data.PlayerId = GC.HallPlayer.GetDbId();
+
+-- 记录当前场次
+PW_Data.CurrentArenaId = 1
+-- 记录当前服务器ID
+PW_Data.CurrentServerId = -1
+
+--require就会初始化的数据
+PW_Data.BgIndex = 0;
+PW_Data.ArenaIndex = 1;
+PW_Data.InGame = false;
+-- PW_Data.TestScorePW_Dataap = {};
+-- PW_Data.EnterScore = 0;
+-- PW_Data.InvalidScore = 0;
+-- PW_Data.PW_DatainusTestScore = 0;
+
+function PW_Data.AddTestScorePW_Dataap(key,value1,value2)
+    -- PW_Data.TestScorePW_Dataap[key] = PW_Data.TestScorePW_Dataap[key] or {value1 = 0,value2 = 0};
+    -- PW_Data.TestScorePW_Dataap[key].value1 = PW_Data.TestScorePW_Dataap[key].value1 + value1;
+    -- PW_Data.TestScorePW_Dataap[key].value2 = PW_Data.TestScorePW_Dataap[key].value2 + value2;
+end
+
+function PW_Data.PrintTestScorePW_Dataap()
+    -- GC.HallUtils.LogWarn("玩家进场金币:"..PW_Data.EnterScore);
+    -- GC.HallUtils.LogWarn("玩家消耗:"..PW_Data.PW_DatainusTestScore);
+    -- GC.HallUtils.LogWarn("玩家无效分:"..PW_Data.InvalidScore);
+    -- local score = 0;
+    -- for i,v in pairs(PW_Data.TestScorePW_Dataap) do
+    --     GC.HallUtils.LogWarn("id为"..i.."的收益为:"..(v.value1) .. " , " .. (v.value2));
+    --     score = score + v.value1 + v.value2;
+    -- end
+    -- GC.HallUtils.LogWarn("玩家总收益:"..score);
+    -- GC.HallUtils.LogWarn("当前玩家分数:"..(PW_Data.EnterScore - PW_Data.PW_DatainusTestScore +score) )
+end
+
+--进入游戏内才会初始化的数据
+function PW_Data.EnterGame()
+    PW_Data.InGame = true;
+    PW_Data.InReady = false;
+    PW_Data.CanOpenFullScreenViewFlag = true;
+    PW_Data.SelfChairId = -1;
+    --- 客户端分数
+    PW_Data.ClientScore = 0;
+    --- 服务器分数
+    PW_Data.ServerScore = 0;
+    PW_Data.RatioList = {};
+    PW_Data.BulletMulti = {1,1};    --2为双倍子弹
+    PW_Data.CanShootList = {true, true};
+
+    PW_Data.EnterAction = false;
+    PW_Data.PW_DataagicEmotionLimit = 0;
+
+    PW_Data.Takeoff = false;
+    PW_Data.LockEnemy = false;
+    PW_Data.LastLockEnemy = false;
+    PW_Data.AutoShoot = false;
+    PW_Data.ScatterShoot = false;
+    PW_Data.DoubleShoot = false;
+    PW_Data.SelfScratchCardNum = 0;
+    PW_Data.PW_DataissileList = {};
+    PW_Data.FreeLotterySwitch = false;
+
+    PW_Data.PlayerNameList = {};                    -- 玩家昵称
+    PW_Data.PlayerVipLevelList = {};                -- 玩家VIP
+    PW_Data.PlayerLevelList = {};                   -- 玩家等级
+    PW_Data.PlayerVipTagList = {};                  -- 玩家会员
+    PW_Data.PlayerShowIDList = {};                  -- 玩家展示ID
+    PW_Data.RoomInfo = nil;
+
+    PW_Data.FrameWeaponNumInfo = nil;
+    PW_Data.DialWeaponPiecesInfo = nil;
+    PW_Data.ArenaHaveDialWeaponPiece = 0;
+    PW_Data.ArenaNeedDialWeaponPiece = 0;
+
+    PW_Data.SoundDelay = {};
+    PW_Data.FortuneConfig = {};
+    PW_Data.SettleFromList = {};
+    PW_Data.TempMissileList = nil;
+
+    PW_Data.InitEvent();
+end
+
+function PW_Data.ExitGame()
+    PW_Data.InGame = false;
+    PW_Data.InReady = false;
+    PW_Data.SoundDelay = {};
+    PW_Data.SettleFromList = nil;
+    PW_Data.UnregisterEvent();
+end
+
+---检查是否有结算框已注册消息
+------@param chairId number 座位号
+-----@param from number 起源id
+function PW_Data.HadOtherSettleFrom(chairId, from)
+    if not PW_Data.SettleFromList[chairId] then
+        --GC.HallUtils.LogWarn("没有"..chairId.."的列表");
+        return false;
+    end
+    for i, v in ipairs(PW_Data.SettleFromList[chairId]) do
+        if v.from == from and v.num > 0 then
+            --GC.HallUtils.LogWarn("找到 "..tostring(from).." 的注册消息")
+            return true;
+        end
+    end
+    --GC.HallUtils.LogWarn("没有找到 "..tostring(from).." 的注册消息")
+    return false;
+end
+
+---注册结算等待事件
+------@param chairId number 座位号
+-----@param from number 起源id
+function PW_Data.RegisterSettleFrom(chairId, from)
+    --GC.HallUtils.LogWarn("注册："..tostring(from));
+    if not PW_Data.SettleFromList[chairId] then
+        PW_Data.SettleFromList[chairId] = {};
+    end
+    for i, v in ipairs(PW_Data.SettleFromList[chairId]) do
+        if v.from == from then
+            v.num = v.num + 1;
+            return true;
+        end
+    end
+    local tab = {
+        from = from,
+        num = 1
+    }
+    table.insert(PW_Data.SettleFromList[chairId], tab);
+    return true;
+end
+
+---注销结算等待事件
+---@param chairId number 座位号
+---@param from number 起源id
+function PW_Data.UnregisterSettleForm(chairId, from)
+    --GC.HallUtils.LogWarn("注销："..tostring(from));
+    if not PW_Data.SettleFromList[chairId] then
+        return false;
+    end
+    for i, v in ipairs(PW_Data.SettleFromList[chairId]) do
+        if v.from == from then
+            if v.num > 1 then
+                v.num = v.num - 1;
+            elseif v.num == 1 then
+                table.remove(PW_Data.SettleFromList[chairId], i);
+            end
+            return true;
+        end
+    end
+    return false;
+end
+
+function PW_Data.InitEvent()
+    -- 同步配置
+    GC.Notification.GameRegister(PW_Data, "SyncConfigs", function(_, data)
+        if data.fortuneConfig then
+            PW_Data.RefreshFortuneConfig(data.fortuneConfig);
+        end
+    end);
+
+    -- 用户准备
+    GC.Notification.GameRegister(PW_Data, "Ready", function(_, data)
+        PW_Data.InitRoomInfo(data.roomInfo);
+
+        for _, v in ipairs(data.playerList) do
+            if v.playerID == PW_Data.PlayerId then
+                PW_Data.SelfChairId = v.chair;
+            end
+
+            local chairId = v.chair;
+            if PW_Data.CheckIsSelf(chairId) then
+                local CC = require("CC")
+                if CC.PlatformMgr.isIOS then
+                    GC.BulletMgr.DestroyPlayerBullet(chairId);
+                end
+                if not PW_Data.InReady then
+                    PW_Data.InReady = true
+                    PW_Data.InitPlayer(v);
+                    PW_Data.CreateLocationEffect(chairId);
+                end
+
+                PW_Data.CreateGainMedalBox(v.lastVipLevel, v.vip);
+                PW_Data.SetScratchCardNum(v.scratchCardNum);
+                PW_Data.SetMissileList(v.missileList);
+                GC.BatteryMgr.SetAutoShoot(GC.Data.AutoShoot);
+                GC.BatteryMgr.SetScatter(GC.Data.ScatterShoot);
+                GC.Notification.GamePost("PiggyBankChangeNotify", v.piggyInfo);
+
+                --碎片数量
+                PW_Data.ChangeDialWeaponPiecesInfo(v.WeaponPieceInfo)
+
+                -- 如果飞机是起飞状态的话, 就恢复成落座状态
+                if PW_Data.Takeoff then
+                    GC.BatteryMgr.PlayBatteryReOnlineTakeoff(chairId);
+                end
+            else
+                GC.BulletMgr.DestroyPlayerBullet(chairId);
+                GC.BatteryMgr.DestroyChairAllBattery(chairId);
+                GC.BatteryMgr.DestroyPlayerBattery(chairId);
+
+                PW_Data.InitPlayer(v);
+                PW_Data.CreateLocationEffect(chairId);
+            end
+        end
+    end);
+
+    -- 射击
+    GC.Notification.GameRegister(PW_Data, "Shot", function(_, data)
+       --ToDo 由于发射包服务器都不扣钱, 所以这里无需去设置其他玩家金币数目, 在击中包里面设置
+    end);
+
+    -- 击中飞机
+    GC.Notification.GameRegister(PW_Data, "Hit", function(_, data)
+        PW_Data.SetOtherScore(data.chair, data.score);
+    end);
+
+    -- 其他玩家进入(框架)
+	GC.Notification.GameRegister(PW_Data, "Login", function(_, data)
+        -- TODO 不做处理
+    end);
+
+    -- 设置倍数
+    GC.Notification.GameRegister(PW_Data, "ModRatio", function(_, data)
+        PW_Data.SetRatio(data.chair, data.ratio);
+    end);
+
+    -- 释放核弹
+    GC.Notification.GameRegister(PW_Data, "UseMissile", function(_, data)
+        if data.err == 0 then
+            if PW_Data.CheckIsSelf(data.chair) then
+                PW_Data.SetMissileNum(data.id, data.remainNum);
+            else
+                PW_Data.SetOtherScore(data.chair, data.curMoney);
+            end
+        else
+            if data.err == 1 then
+                GC.HallShowTip("弹头功能维护中, 暂时无法使用");
+            elseif data.err == 2 then
+                GC.HallShowTip("使用弹头错误");
+            elseif data.err == 3 then
+                GC.HallShowTip("弹头数量不足");
+            end
+        end
+    end);
+
+    -- 一键释放核弹
+    GC.Notification.GameRegister(PW_Data,"UseMissileBatch", function(_, data)
+        if data.err == 0 then
+            if PW_Data.CheckIsSelf(data.chair) then
+                PW_Data.SetMissileList(data.remainMissile);
+            else
+                PW_Data.SetOtherScore(data.chair, data.curMoney);
+            end
+        else
+            if data.err == 1 then
+                GC.HallShowTip("弹头功能维护中, 暂时无法使用");
+            elseif data.err == 2 then
+                GC.HallShowTip("使用弹头错误");
+            elseif data.err == 3 then
+                GC.HallShowTip("弹头数量不足");
+            end
+        end
+    end);
+
+    -- 同步分数
+    GC.Notification.GameRegister(PW_Data, "GainNotify", function(_, data)
+        if data.source == 2 then
+            -- 退出玩家当前金币
+            PW_Data.SetServerScore(data.curMoney)
+            PW_Data.SetScore(data.curMoney);
+        elseif data.source == 4 then
+            -- 充值
+            if PW_Data.CheckIsSelf(data.chair) then
+                PW_Data.SetServerScore(data.curMoney)
+                PW_Data.AddScore(data.chair, data.gain);
+
+                GC.HallNotificationCenter:Post(GC.HallNotifications.OnGameRefreshGold, PW_Data.ClientScore)
+            else
+                PW_Data.SetOtherScore(data.chair, data.curMoney);
+            end
+        end
+
+        --- 未使用
+        -- if data.source == 1 then
+        --     -- 服务器返还的无效分
+        --     PW_Data.AddScore(PW_Data.SelfChairId, data.gain);
+        -- elseif data.source == 5 then
+        --     -- 未知
+        --     PW_Data.AddScore(PW_Data.SelfChairId, data.gain);
+        -- elseif data.source == 6 then
+        --     -- 未知
+        --     PW_Data.AddScore(PW_Data.SelfChairId, data.gain);
+        -- end
+    end);
+
+    -- 游戏暂停
+    GC.Notification.GameRegister(PW_Data, "OnGamePause", function()
+        GC.NetworkManager.OnPause();
+        GC.EnemyMgr.DestroyAllEnemy();
+        GC.EnemyMgr.DestroyAllAttack();
+        GC.BatteryMgr.DestroyAllBattery();
+        GC.BulletMgr.DestroyAllBullet();
+        GC.EffectMgr.DestroyAllEffect();
+        GC.GoldColumnMgr.DestroyAllColumn();
+    end);
+
+    -- 设置动画
+    GC.Notification.GameRegister(PW_Data, "GetAnimations", function(_, data)
+        if #data.animations > 0 then
+            for _, animation in pairs(data.animations) do
+                if animation.animationID == GC.Config.GetAnimationID("FortuneWheel") then
+                    --幸运轮
+                    local chair = animation.chair;
+                    local json = GC.JsonCode.DecodeJson(GC.JsonEnum.FortuneWheel, animation.animationMsg);
+                    if PW_Data.CheckIsSelf(chair) then
+                        --减去幸运轮要加的钱
+                        GC.Data.AddScore(chair, -animation.earn);
+                        GC.PropsMgr.ContinueUseProp(101, chair, animation.monsterUID, animation);
+                    else
+                        local tab = {
+                            chairId = chair,
+                            result = json.result,
+                            site = json.site,
+                            earn = animation.earn,
+                            originUID = animation.originUID,
+                        }
+                        GC.BatteryMgr.CreateFortuneWheelTip(chair, tab);
+                    end
+                elseif animation.animationID == GC.Config.GetAnimationID("GoldenToad") then
+                    --金蟾
+                    local chair = animation.chair;
+                    --GC.HallUtils.LogWarn("json: "..tostring(animation.animationMsg));
+                    local json = GC.JsonCode.DecodeJson(GC.JsonEnum.GoldenToad, animation.animationMsg);
+                    if PW_Data.CheckIsSelf(chair) then
+                        --减去金蟾要加的钱
+                        GC.Data.AddScore(chair, -animation.earn);
+                        local param = {
+                            pos = Vector3.zero,
+                            hitData = animation,
+                            orderList = json.orderList,
+                            totalRatio = json.totalRatio,
+                            step = json.step,
+                            ratio = json.ratio,
+                        }
+                        GC.PropsMgr.ContinueUseProp(102, chair, animation.monsterUID, param);
+                    else
+                        local tab = {
+                            chairId = chair,
+                            orderList = json.orderList,
+                            totalRatio = json.totalRatio,
+                            ratio = json.ratio,
+                            step = json.step,
+                            originUID = animation.originUID,
+                            multipleList = animation.multipleList,
+                        }
+                        GC.BatteryMgr.CreateGoldenToadTip(chair, tab);
+                    end
+                end
+            end
+        end
+    end)
+
+    -- 同步动画
+    GC.Notification.GameRegister(PW_Data, "SyncAnimation", function(_, data)
+        local chair = data.animation.chair;
+        if not GC.Data.CheckIsSelf(chair) then
+            if data.animation.animationID == GC.Config.GetAnimationID("FortuneWheel") then
+                local json = GC.JsonCode.DecodeJson(GC.JsonEnum.FortuneWheel, data.animation.animationMsg);
+                local tab = {
+                    multipleList = data.animation.multipleList,
+                    isComplete = data.isComplete,
+                    site = json.site;
+                }
+                GC.BatteryMgr.RefreshFortuneWheelTip(chair, tab);
+            elseif data.animation.animationID == GC.Config.GetAnimationID("GoldenToad") then
+                local json = GC.JsonCode.DecodeJson(GC.JsonEnum.GoldenToad, data.animation.animationMsg);
+                local tab = {
+                    orderList = json.orderList,
+                    totalRatio = json.totalRatio,
+                    ratio = json.ratio,
+                    step = json.step,
+                    isComplete = data.isComplete,
+                }
+                GC.BatteryMgr.RefreshGoldenToadTip(chair, tab);
+
+            end
+        end
+    end)
+    -- GC.Notification.GameRegister(PW_Data,"Interaction",function(_,data)
+    --     PW_Data.SetOtherScore(data.sourceChair,data.curPW_Dataoney);
+    -- end);
+
+    -- GC.Notification.GameRegister(PW_Data,"DrawPersonalPool",function(_,data)
+    --     PW_Data.SetOtherScore(data.chair,data.curPW_Dataoney);
+    -- end);
+
+    -- GC.Notification.GameRegister(PW_Data,"ScratchCardList",function(_,data)
+    --     PW_Data.SetScratchCardNum(data.num);
+    -- end);
+
+    -- GC.Notification.GameRegister(PW_Data,"UseScratchCard",function(_,data)
+    --     if PW_Data.CheckIsSelf(data.chair) then
+    --         PW_Data.SetScratchCardNum(data.remain);
+    --     else
+    --         PW_Data.SetOtherScore(data.chair,data.curPW_Dataoney);
+    --     end
+    -- end);
+
+    -- GC.Notification.GameRegister(PW_Data,"PersonalPoolChangeNotify",function(_,data)
+    --     -- GC.HallUtils.LogWarn(tostring(data))
+    --     PW_Data.FreeLotterySwitch = data.enable;
+    -- end);
+
+    -- GC.Notification.GameRegister(PW_Data,"OpenPiggyBank",function(_,data)
+    --     PW_Data.SetOtherScore(data.chair,data.curPW_Dataoney);
+    -- end);
+
+    -- GC.Notification.GameRegister(PW_Data,"OnGameResume",function()
+    --     GC.NetworkMgr.OnGameResume();
+    -- end);
+end
+
+function PW_Data.UnregisterEvent()
+	GC.Notification.UnregisterAll(PW_Data);
+end
+
+function PW_Data.RefreshFortuneConfig(array)
+    PW_Data.FortuneConfig = {};
+    for i, config in ipairs(array) do
+        local tab = {};
+        for _, v in ipairs(config.fortuneWheelInfo) do
+            local temp = {
+                stage = v.stage,
+                ratio = v.ratio,
+                next = v.next,
+                color = v.color,
+            }
+            table.insert(tab, temp);
+        end
+        PW_Data.FortuneConfig[i] = tab;
+    end
+end
+
+function PW_Data.GetFortuneConfigByIndex(index)
+    return table.copy(PW_Data.FortuneConfig[index]);
+end
+
+function PW_Data.GetFortuneConfigLength()
+    return #PW_Data.FortuneConfig;
+end
+
+
+function PW_Data.InitRoomInfo(roomInfo)
+    PW_Data.RoomInfo = roomInfo;
+    --是否打开刮刮卡
+    GC.Notification.GamePost("OperateGameUi", {
+        scratchCard = PW_Data.RoomInfo.scratchCardEnable and 1 or 0,
+        personalPoolEnable = PW_Data.RoomInfo.free_pool and 1 or 0,
+        piggyBankEnable = PW_Data.RoomInfo.piggyBankEnable and 1 or 0,
+    })
+
+    GC.FreeLotteryMgr:SetConfigData(roomInfo)
+
+    for _,v in ipairs(roomInfo.rewardMonsterList) do
+        GC.Config.EnemyPW_Dataap[v].isBonus = true;
+    end
+
+    PW_Data.PW_DataagicEmotionLimit = roomInfo.interactionNeedVipLevel;
+end
+
+function PW_Data.InitPlayer(playerInfo)
+
+    GC.HallUtils.Log("收到大飞机信息:" .. Json.encode(playerInfo))
+    local chairId = playerInfo.chair;
+    local score = playerInfo.score;
+    local ratio = playerInfo.ratio;
+    local planeId = playerInfo.planeID;
+    local vip = playerInfo.vip;
+    local playerId = playerInfo.playerID;
+
+    local isBack = playerInfo.stateInfo.isBack;
+    --这一部分是不管玩家是否切后台都需要处理的
+    local userData = GC.TableMgr.GetUserByUserID(playerId)
+    PW_Data.PlayerVipLevelList[chairId] = vip;
+    PW_Data.PlayerVipTagList[chairId] = userData.bMonthCard;
+    PW_Data.PlayerShowIDList[chairId] = userData.llUserShowID;
+    if playerId == PW_Data.PlayerId then
+        PW_Data.PlayerNameList[chairId] = GC.HallPlayer.GetNickName() or "Player";
+        PW_Data.SelfChairId = chairId;
+
+        PW_Data.ServerScore = score
+    else
+        PW_Data.PlayerNameList[chairId] = userData.szAgname or "Player";
+    end
+
+    --如果其他玩家处于切后台状态, 不用初始化, 等他重新回来之后用玩家登陆初始化这部分信息
+    if not isBack then
+        GC.BatteryMgr.CreateBattery(chairId, planeId);
+
+        if PW_Data.SelfChairId == chairId then
+            PW_Data.SetScore(score);
+        else
+            PW_Data.SetOtherScore(chairId, score);
+        end
+        PW_Data.SetRatio(chairId, ratio);
+
+        GC.BatteryMgr.SetMedal(chairId, GC.Config.CheckMedalIndex(vip));
+        GC.BatteryMgr.SetVipTag(chairId, userData.bMonthCard);
+
+        local stateInfo = playerInfo.stateInfo;
+
+        if PW_Data.SelfChairId == chairId then
+            GC.BatteryMgr.PlayEnterAction(chairId, PW_Data.EnterAction);
+            PW_Data.EnterAction = true;
+            if GC.GameInstance then
+                GC.GameInstance:SetDoubleMult(stateInfo.extra_mul == 1)
+            end
+        end
+        PW_Data.SetBulletMulti(chairId, stateInfo.extra_mul == 1 and 2 or 1)
+        -- 同步黑洞信息
+        if #stateInfo.blackHoleList > 0 then
+            for _, hole in ipairs(stateInfo.blackHoleList) do
+                local ratio = hole.ratio;
+                local crit = hole.isCrit;
+                local pos = hole.pos;
+                local sourceUid = hole.uid;
+                local originUid = hole.originUID;
+                local bullet;
+                if crit then
+                    bullet = GC.BulletMgr.GetTriggerFromPool("BulletHole", "PW_Bullet_Hole_Crit", chairId, {
+                        pos = pos,
+                        sourceUID = sourceUid,
+                        ratio = ratio,
+                        bulletType = 2,
+                        crit = true,
+                    });
+                else
+                    bullet = GC.BulletMgr.GetTriggerFromPool("BulletHole", "PW_Bullet_Hole", chairId,{
+                        pos = pos,
+                        sourceUID = sourceUid,
+                        ratio = ratio,
+                        bulletType = 2,
+                    });
+                end
+
+                for _, v in ipairs(hole.monsterList) do
+                    bullet:Collider(v);
+                end
+            end
+        end
+
+        -- 同步buff信息
+        if #stateInfo.buffList > 0 then
+            for _, buff in ipairs(stateInfo.buffList) do
+                local ratio = buff.ratio;
+                local crit = buff.isCrit;
+                GC.BatteryMgr.SetFreeMode(chairId, buff, ratio, crit);
+            end
+        end
+
+        -- 同步转盘武器信息
+        local weaponInfo = stateInfo.weaponInfo;
+        if weaponInfo then
+            GC.BatteryMgr.CreatPropBattery(chairId, weaponInfo);
+
+            if PW_Data.SelfChairId == chairId then    --同桌在转轮武器期间切后台判断
+                local view = GC.ViewMgr.GetView("PW_DialWeaponView");
+                if view then
+                    view:Destroy();
+                end
+            end
+        end
+
+        -- 同步星际巡航武器
+        if stateInfo.propWeaponInfo then
+            local info = stateInfo.propWeaponInfo;
+            local weaponInfo = {
+                pos = Vector3.zero,
+                info = info,
+            };
+            GC.PropsMgr.ContinueUseProp(info.weaponID, chairId, info.sourceUID, weaponInfo);
+        end
+
+        -- 同步破坏球
+        if stateInfo.gunInfo then
+            local info = stateInfo.gunInfo;
+            local attackData = {
+                chairId = chairId,
+                bulletType = GC.Config.BulletType.MachineGun,
+                sourceUID = info.sourceUID,
+                info = info,
+                continue = true;
+            }
+            GC.EnemyMgr.CreateAttack(GC.Config.GetWreckingBallId(), nil, attackData);
+        end
+
+        -- {"roomInfo":{"free_pool":true,"planeList":{},"confList":[{"consume":10000,"awardList":[{"awardNum":3000,"awardType":1},{"awardNum":8000,"awardType":1},{"awardNum":14000,"awardType":1},{"awardNum":20000,"awardType":1},{"awardNum":24000,"awardType":1},{"awardNum":1,"awardType":1000}],"level":1},{"consume":50000,"awardList":[{"awardNum":20000,"awardType":1},{"awardNum":50000,"awardType":1},{"awardNum":70000,"awardType":1},{"awardNum":90000,"awardType":1},{"awardNum":120000,"awardType":1},{"awardNum":1,"awardType":1001}],"level":2},{"consume":200000,"awardList":[{"awardNum":80000,"awardType":1},{"awardNum":160000,"awardType":1},{"awardNum":240000,"awardType":1},{"awardNum":360000,"awardType":1},{"awardNum":540000,"awardType":1},{"awardNum":1,"awardType":1002}],"level":3},{"consume":1000000,"awardList":[{"awardNum":450000,"awardType":1},{"awardNum":720000,"awardType":1},{"awardNum":1500000,"awardType":1},{"awardNum":1800000,"awardType":1},{"awardNum":2600000,"awardType":1},{"awardNum":1,"awardType":1003}],"level":4},{"consume":1,"awardList":[{"awardNum":2000000,"awardType":1},{"awardNum":6000000,"awardType":1},{"awardNum":9000000,"awardType":1},{"awardNum":15000000,"awardType":1},{"awardNum":2,"awardType":1003},{"awardNum":3,"awardType":1003}],"level":5}],"InteractionList":{},"personalPoolEnable":true,"rewardMonsterList":{},"torpedo_flag":1,"scratchCardEnable":true,"piggyBankEnable":false,"interactionNeedVipLevel":0},"playerList":[{"lastVipLevel":0,"WeaponPieceInfo":{"totalGoldBuyTime":0,"arenaInfo":[{"arenaID":1,"weaponMul":[{"ratio1":50,"ratio2":80},{"ratio1":20,"ratio2":40},{"ratio1":30,"ratio2":50},{"ratio1":40,"ratio2":60},{"ratio1":10,"ratio2":30}],"havePiece":21,"ratio":0,"needPiece":300},{"arenaID":2,"weaponMul":[{"ratio1":250,"ratio2":400},{"ratio1":100,"ratio2":200},{"ratio1":150,"ratio2":250},{"ratio1":200,"ratio2":300},{"ratio1":50,"ratio2":150}],"havePiece":0,"ratio":0,"needPiece":300},{"arenaID":3,"weaponMul":[{"ratio1":500,"ratio2":800},{"ratio1":200,"ratio2":400},{"ratio1":300,"ratio2":500},{"ratio1":400,"ratio2":600},{"ratio1":100,"ratio2":300}],"havePiece":0,"ratio":0,"needPiece":400},{"arenaID":4,"weaponMul":[{"ratio1":5000,"ratio2":8000},{"ratio1":2000,"ratio2":4000},{"ratio1":3000,"ratio2":5000},{"ratio1":4000,"ratio2":6000},{"ratio1":1000,"ratio2":3000}],"havePiece":0,"ratio":0,"needPiece":600},{"arenaID":5,"weaponMul":[{"ratio1":5000,"ratio2":8000},{"ratio1":2000,"ratio2":4000},{"ratio1":3000,"ratio2":5000},{"ratio1":4000,"ratio2":6000},{"ratio1":1000,"ratio2":3000}],"havePiece":0,"ratio":0,"needPiece":600}],"needGold":20,"remainGoldBuyTime":0},"playerID":1130,"piggyInfo":{"rewardValue":0,"settleThreshold":0,"status":0,"settleTime":"","accumulatingValue":0},"ratio":20000,"stateInfo":{"blackHoleList":{},"lockInfo":{"colliderIndex":0,"lockUID":-1},"extra_mul":1,"formInfo":{"pos":{"y":0,"x":0},"form":1},"flameinfo":[{"originUID":5681,"ratio":20000,"sourceUIDList":[8,9,10,11]}],"buffList":{},"settleList":[{"originUID":5681,"bulletType":8,"weaponID":0,"reward":0}],"isBack":false},"OpenFreePool":true,"chair":0,"scratchCardNum":0,"memberSeconds":0,"vip":9,"playerName":"","prepareLottery":false,"planeID":1,"missileList":{},"score":9951976975}]}
+
+        -- 同步烈焰风暴
+        if stateInfo.flameinfo then
+            if #stateInfo.flameinfo > 0 then
+                for i = 1, #stateInfo.flameinfo, 1 do
+                    local info = stateInfo.flameinfo[i];
+                    local angle = 45;
+                    for _, v in ipairs(info.sourceUIDList) do
+                        angle = math.fmod(angle + 90 + v, 360);
+                        local bulletData = {
+                            sourceUID = v,
+                            originUID = info.originUID,
+                            ratio = info.ratio,
+                            angles = angle,
+                            pos = Vector3.zero,
+                        }
+                        GC.BulletMgr.CreateSpecialBullet(chairId, GC.Config.BulletType.FlameRound, bulletData);
+                    end
+                end
+            end
+        end
+
+        -- 同步破坏球, 星际巡航得分反馈
+        if stateInfo.settleList then
+            if #stateInfo.settleList > 0 then
+                local bulletType = GC.Config.BulletType;
+                for i = 1, #stateInfo.settleList, 1 do
+                    local info = stateInfo.settleList[i];
+                    if info.bulletType == bulletType.MachineGun then
+                        GC.BatteryMgr.CreateAwardFrame(chairId, info.originUID, "WreckingBall");
+                    elseif info.bulletType == bulletType.FlameRound then
+                        GC.BatteryMgr.CreateAwardFrame(chairId, info.originUID, "FlameStrike");
+                    elseif info.bulletType == bulletType.PropBullet then
+                        local id = info.weaponID;
+                        GC.BatteryMgr.CreateAwardFrame(chairId, info.originUID, GC.PropsMgr.GetPropTagById(id));
+                    end
+                end
+            end
+        end
+
+
+        -- if stateInfo:HasField("lockInfo") then
+        --     -- GC.HallUtils.LogWarn(tostring(stateInfo.lockInfo))
+        --     local lockInfo = stateInfo.lockInfo;
+        --     local id = lockInfo.lockUID;
+        --     GC.EnemyMgr.OnLock(id ~= -1,chairId,id,lockInfo.colliderIndex);
+        -- end
+    end
+
+    GC.Notification.GamePost("RefreshUserInfo",{
+        chairId = chairId,
+        name = PW_Data.GetName(chairId,true),
+        vip = PW_Data.GetVipLevel(chairId),
+        isBack = isBack,
+    })
+end
+
+function PW_Data.CreateLocationEffect(chairId)
+    local pos = GC.BatteryMgr.GetAprkPos(chairId);
+    GC.EffectMgr.CreateEffect("LocationEffect", "PW_Effect_Battery_Location", chairId, {
+        pos = pos,
+        isSelf = PW_Data.CheckIsSelf(chairId),
+    })
+end
+
+function PW_Data.CreateGainMedalBox(lastLevel,curLevel)
+    local lastPW_Dataedal = GC.Config.CheckMedalIndex(lastLevel);
+    local curPW_Dataedal = GC.Config.CheckMedalIndex(curLevel)
+    if curPW_Dataedal > lastPW_Dataedal then
+        -- GC.ViewMgr.OpenMsgbox("PW_Gainbox", {
+        --     type = 2, items = {
+        --         {medal = curPW_Dataedal},
+        --     }
+        -- });
+    end
+end
+
+function PW_Data.DestroyPlayer(chairId)
+    GC.BatteryMgr.DestroyPlayerBattery(chairId);
+    GC.BulletMgr.DestroyPlayerBullet(chairId);
+    GC.EffectMgr.DestroyPlayerEffect(chairId);
+    GC.PropsMgr.DestroyPropByChairId(chairId)
+
+    PW_Data.SetBulletMulti(chairId, 1)
+end
+
+--- 是否是自己的椅子号
+--- @param chairId number 玩家椅子号
+function PW_Data.CheckIsSelf(chairId)
+    return chairId == PW_Data.SelfChairId;
+end
+
+function PW_Data.GetName(chairId, sub)
+    if sub then
+        return GC.HallUtils.Utf8NameSub(PW_Data.PlayerNameList[chairId], 1, 6);
+    else
+        return PW_Data.PlayerNameList[chairId];
+    end
+end
+
+function PW_Data.GetVipLevel(chairId)
+    return PW_Data.PlayerVipLevelList[chairId];
+end
+
+
+function PW_Data.GetLevel()
+    return GC.HallPlayer.GetLevel();
+end
+
+function PW_Data.GetVipTag(chairId)
+    return PW_Data.PlayerVipTagList[chairId];
+end
+
+function PW_Data.GetShowID(chairId)
+    return PW_Data.PlayerShowIDList[chairId];
+end
+
+--- 设置其他玩家分数
+--- @param chairId number 椅子号
+--- @param score number 分数
+function PW_Data.SetOtherScore(chairId, score)
+    if PW_Data.CheckIsSelf(chairId) then return end
+    GC.BatteryMgr.SetScore(chairId, score);
+end
+
+--- 客户端增加分数(只有我方用差值, 其他玩家直接调用SetScore)
+--- @param chairId number 椅子号
+--- @param score number 分数
+function PW_Data.AddScore(chairId, score)
+    if PW_Data.CheckIsSelf(chairId) then
+        PW_Data.ClientScore = PW_Data.ClientScore + score;
+
+        --- 矫正分数
+        if PW_Data.ClientScore > PW_Data.ServerScore then
+            PW_Data.ClientScore = PW_Data.ServerScore
+        end
+
+        GC.BatteryMgr.SetScore(chairId, PW_Data.ClientScore, true);
+
+        GC.Notification.GamePost("DialWeaponPieces", {
+            haveScore = PW_Data.ClientScore,
+        })
+    end
+end
+
+--- 设置客户端分数
+--- @param score number 分数
+function PW_Data.SetScore(score)
+    PW_Data.ClientScore = score;
+
+    GC.BatteryMgr.SetScore(PW_Data.SelfChairId, score);
+end
+
+--- 设置服务器分数
+--- @param score number 分数
+function PW_Data.SetServerScore(score)
+    PW_Data.ServerScore = score;
+end
+
+function PW_Data.SetCanShoot(chairId,flag)
+    if not PW_Data.InGame then return end
+    PW_Data.CanShootList[chairId] = flag;
+    GC.BatteryMgr.SetCanShoot(chairId, flag);
+end
+
+function PW_Data.GetCanShoot(chairId)
+    return PW_Data.CanShootList[chairId];
+end
+
+function PW_Data.SetRatio(chairId,ratio)
+    PW_Data.RatioList[chairId] = ratio;
+    GC.BatteryMgr.SetRatio(chairId, ratio);
+end
+
+function PW_Data.GetRatio(chairId)
+    return PW_Data.RatioList[chairId];
+end
+
+function PW_Data.SetScratchCardNum(num)
+    PW_Data.SelfScratchCardNum = num;
+    GC.Notification.GamePost("SetScratchCardNum", PW_Data.SelfScratchCardNum);
+end
+
+function PW_Data.SetTempMissileList(list)
+    PW_Data.TempMissileList = list
+end
+
+function PW_Data.SetMissileList(data)
+    local list = PW_Data.TempMissileList or data
+    if PW_Data.TempMissileList ~= nil then
+        PW_Data.TempMissileList = nil
+    end
+
+    for _, v in ipairs(list) do
+        PW_Data.PW_DataissileList[v.id] = v.num;
+    end
+    GC.Notification.GamePost("RefreshMissileNum");
+end
+
+function PW_Data.AddMissileNum(id, num)
+    PW_Data.SetMissileNum(id, PW_Data.GetMissileNum(id) + num);
+end
+
+function PW_Data.SetMissileNum(id, num)
+    PW_Data.PW_DataissileList[id] = num;
+    GC.Notification.GamePost("RefreshMissileNum");
+end
+
+function PW_Data.GetMissileNum(id)
+    if id == 5 then
+        local allNum = 0;
+        for i = 1, 4 do
+            local num = PW_Data.PW_DataissileList[GC.Config.GetRocketItemIdByIndex(i)] or 0;
+            allNum = allNum + num;
+        end
+        return allNum;
+    else
+        return PW_Data.PW_DataissileList[id] or 0;
+    end
+end
+
+function PW_Data.AddScratchCardNum(num)
+    PW_Data.SelfScratchCardNum = PW_Data.SelfScratchCardNum + num;
+    GC.Notification.GamePost("SetScratchCardNum",PW_Data.SelfScratchCardNum);
+end
+
+--子弹单双倍
+function PW_Data.SetBulletMulti(chairId, multi)
+    PW_Data.BulletMulti[chairId] = multi
+end
+
+--返回是否扣除成功
+function PW_Data.MinusScore(chairId,score)
+    if chairId == PW_Data.SelfChairId then
+        if PW_Data.CheckEnoughScore(chairId,score) then
+            PW_Data.ClientScore = PW_Data.ClientScore - score;
+            GC.BatteryMgr.SetScore(chairId,PW_Data.ClientScore);
+            return true
+        else
+            return false
+        end
+    else
+        return true
+    end
+end
+
+--返回是否有足够的金币扣除
+function PW_Data.CheckEnoughScore(chairId, score)
+    if chairId == PW_Data.SelfChairId then
+        if PW_Data.ClientScore >= score then
+           return true
+        elseif not GC.ViewMgr.GetOnlyOneMsgBox() then
+            GC.Notification.GamePost("OperateGameUi", {
+                autoShoot = 0,
+                lockEnemy = 0,
+                scatterShoot = 0,
+            })
+            GC.ViewMgr.OpenOnlyOneMsgbox("PW_Common", GC.Config.Text.GoToShopTip, function()
+                GC.ViewAdapter.OpenShoppingView(GC.HallClientCfg.ShopType.Gold, true)
+            end);
+            GC.GameMgr.ShakePhone();
+            return false
+        end
+    else
+        return true
+    end
+end
+
+function PW_Data.GetMagicEmotionCost(index)
+    if not GC.Data.RoomInfo.InteractionList then
+        return 0;
+    end
+    for _,v in ipairs(GC.Data.RoomInfo.InteractionList) do
+        if v.ID == index then
+            return v.cost;
+        end
+    end
+    return 0
+end
+
+--是否可以打开全屏界面
+function PW_Data.SetCanOpenFullScreenView(flag)
+    PW_Data.CanOpenFullScreenViewFlag = flag;
+end
+
+function PW_Data.GetCanOpenFullScreenView()
+    return PW_Data.CanOpenFullScreenViewFlag;
+end
+
+
+-- 发送转盘武器信息
+function PW_Data.SendDialWeaponPiecesInfo()
+    local arenaID = PW_Data.ArenaIndex
+    if PW_Data.ArenaIndex > 4 then
+        arenaID = 4
+    end
+    for _, v in ipairs(PW_Data.DialWeaponPiecesInfo.arenaInfo) do
+        if v.arenaID == arenaID then
+            PW_Data.ArenaHaveDialWeaponPiece = v.havePiece;
+            PW_Data.ArenaNeedDialWeaponPiece = v.needPiece;
+        end
+    end
+    GC.Notification.GamePost("DialWeaponPieces", {
+        havePiece = PW_Data.ArenaHaveDialWeaponPiece,
+        needPiece = PW_Data.ArenaNeedDialWeaponPiece,
+        haveScore = PW_Data.ClientScore,    --碎片界面切后台充值抽检成功后, 刷新碎片界面金币数
+    })
+end
+
+-- 修改转盘武器信息
+function PW_Data.ChangeDialWeaponPiecesInfo(info)
+    PW_Data.DialWeaponPiecesInfo = info or {};
+    PW_Data.SendDialWeaponPiecesInfo();
+end
+
+-- 获取碎片信息
+function PW_Data.GetDialWeaponPiecesInfo()
+    if PW_Data.DialWeaponPiecesInfo then
+        return PW_Data.DialWeaponPiecesInfo
+    end
+end
+
+-- 同步框架传过来的武器碎片信息
+function PW_Data.SyncFrameWeaponNumInfo()
+    local info = PW_Data.GetFrameWeaponNumInfo()
+    if info then
+        for _, v in ipairs(info) do
+            local index = GC.Config.WeaponIndex[v.id]
+            for _, x in ipairs(PW_Data.DialWeaponPiecesInfo.arenaInfo) do
+                if x.arenaID == index then
+                    x.havePiece = v.num
+                end
+            end
+        end
+
+        PW_Data.SendDialWeaponPiecesInfo();
+    end
+end
+
+-- 设置框架信息->道具信息
+function PW_Data.SetFrameWeaponNumInfo(info)
+    PW_Data.FrameWeaponNumInfo = info;
+end
+
+-- 获取碎片信息
+function PW_Data.GetFrameWeaponNumInfo()
+    if PW_Data.FrameWeaponNumInfo then
+        local info = PW_Data.FrameWeaponNumInfo
+        PW_Data.FrameWeaponNumInfo = nil
+        return info
+    end
+end
+
+-- 增加转盘武器碎片, 发送消息
+function PW_Data.AddDialWeaponPieces(num)
+    --碎片不设上限
+    PW_Data.ArenaHaveDialWeaponPiece = PW_Data.ArenaHaveDialWeaponPiece + num;
+    local arenaID = PW_Data.ArenaIndex > 4 and 4 or PW_Data.ArenaIndex
+    for _, v in ipairs(PW_Data.DialWeaponPiecesInfo.arenaInfo) do
+        if v.arenaID == arenaID then
+            v.havePiece = PW_Data.ArenaHaveDialWeaponPiece;
+        end
+    end
+
+    GC.Notification.GamePost("DialWeaponPieces", {
+        havePiece = PW_Data.ArenaHaveDialWeaponPiece,
+    })
+end
+
+-- 增加非本场转盘武器碎片
+function PW_Data.AddOtherDialWeaponPieces(id, num)
+    for _, v in ipairs(PW_Data.DialWeaponPiecesInfo.arenaInfo) do
+        local rewardIndex = GC.Config.WeaponIndex[id]
+        if v.arenaID == rewardIndex then
+            local othersNum = PW_Data.DialWeaponPiecesInfo.arenaInfo[rewardIndex].havePiece
+            v.havePiece = othersNum + num;
+
+            GC.Notification.GamePost("DialWeaponPieces", {
+                haveOtherPieceId = rewardIndex,
+            })
+        end
+    end
+end
+
+-- 抽取炮台完成后, 减少消耗的碎片数
+function PW_Data.SubtractDialWeaponPieces(num)
+    PW_Data.ArenaHaveDialWeaponPiece = PW_Data.ArenaHaveDialWeaponPiece - num;
+    for i,v in ipairs(PW_Data.DialWeaponPiecesInfo.arenaInfo) do
+        if v.arenaID == PW_Data.ArenaIndex then
+            v.havePiece = PW_Data.ArenaHaveDialWeaponPiece;
+        end
+    end
+
+    GC.Notification.GamePost("DialWeaponPieces", {
+        havePiece = PW_Data.ArenaHaveDialWeaponPiece,
+    })
+end
+
+-- 抽取炮台完成后, 减少消耗的金币
+function PW_Data.SubtractDialWeaponGold(chairId, num)
+    if PW_Data.ClientScore >= num then
+        PW_Data.ClientScore = PW_Data.ClientScore - num;
+        GC.BatteryMgr.SetScore(chairId, PW_Data.ClientScore);
+
+        GC.Notification.GamePost("DialWeaponPieces", {
+            haveScore = PW_Data.ClientScore,
+        })
+    end
+end
+
+return PW_Data

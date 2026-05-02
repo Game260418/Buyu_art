@@ -1,0 +1,744 @@
+local GC = require("PW_GC")
+local PW_BatteryMgr = {};
+
+local BatteryList = {};
+local PropBatteryList = {};
+--大厅0.2发一次包, 游戏自己开队列处理
+local OtherDataSeqUpdate = nil;
+local OtherDataSequence = {};
+--同桌显示转盘炮台需要延时一会
+local dialWeaponDelayTime = nil;
+
+function PW_BatteryMgr.EnterGame()
+    OtherDataSeqUpdate = GC.Extend.StartTimer(function()
+        PW_BatteryMgr.CheckOtherData();
+    end)
+    PW_BatteryMgr.RegisterEvent();
+end
+
+function PW_BatteryMgr.ExitGame()
+    GC.Extend.StopTimer(OtherDataSeqUpdate);
+    if dialWeaponDelayTime then
+        GC.Extend.StopTimer(dialWeaponDelayTime);
+        dialWeaponDelayTime = nil;
+    end
+    PW_BatteryMgr.DestroyAllBattery();
+    PW_BatteryMgr.UnregisterEvent();
+end
+
+function PW_BatteryMgr.RegisterEvent()
+    -- 射击
+    GC.Notification.GameRegister(PW_BatteryMgr, "Shot", function(_, data)
+        local chairId = data.chair;
+        if not GC.Data.CheckIsSelf(chairId) and BatteryList[chairId] then
+            table.insert(OtherDataSequence[chairId].bullet, data);
+        end
+
+        if GC.Data.CheckIsSelf(chairId) then
+            GC.Data.SetServerScore(data.score)
+        end
+    end);
+
+    --飞机起飞或回到位置
+    GC.Notification.GameRegister(PW_BatteryMgr,"Transform", function(_, data)
+        if data.form == 1 then
+            PW_BatteryMgr.PlaneLeave(data.chair);
+        else
+            PW_BatteryMgr.PlaneBack(data.chair);
+        end
+    end);
+
+    -- 同步飞机位置
+    GC.Notification.GameRegister(PW_BatteryMgr, "PlanePosSync", function(_, data)
+        local chairId = data.chair;
+        if not GC.Data.CheckIsSelf(chairId) and BatteryList[chairId] then
+            table.insert(OtherDataSequence[chairId].pos, data.pos);
+        end
+    end);
+
+    -- 切换飞机
+    GC.Notification.GameRegister(PW_BatteryMgr, "SetPlane", function(_, data)
+        PW_BatteryMgr.ChangeBattery(data.chair, data.planeID);
+    end);
+
+    -- 特殊状态结算
+    GC.Notification.GameRegister(PW_BatteryMgr, "GainSettle", function(_, data)
+        if data.chair == GC.Data.SelfChairId then
+            local score = GC.Data.ServerScore + (data.return_score or 0)
+            GC.Data.SetServerScore(score)
+        end
+
+        PW_BatteryMgr.SettleAward(data.chair, data.originUID, data.return_score or 0);
+    end);
+
+    -- buff组结束
+    GC.Notification.GameRegister(PW_BatteryMgr, "StateEnd", function(_, data)
+        if data.type == 1 then
+            PW_BatteryMgr.UseNextBuff(data.chair);
+        elseif data.type == 3 then
+            local propBatteryLevel = PW_BatteryMgr.GetPropBatteryLevel(data.chair);
+            -- 1 2 3号转盘炮需要子弹消失再更换炮台 4 需要等子弹都消失在换炮台 5不作处理
+            if (propBatteryLevel == 1) or (propBatteryLevel == 2) or (propBatteryLevel == 3) then
+                GC.BulletMgr.DestroyPropBulletBySourceUID(data.chair, data.sourceUID, function()
+                    PW_BatteryMgr.DestroyPropBattery(data.chair);
+                end)
+            else
+                GC.BulletMgr.DestroyPropBulletBySourceUID(data.chair, data.sourceUID, function() end)
+                PW_BatteryMgr.DestroyPropBattery(data.chair);
+            end
+        elseif data.type == 8 then
+            --结束风暴烈焰的子弹
+            GC.BulletMgr.DestroyPropBulletBySourceUID(data.chair, data.sourceUID);
+        end
+    end);
+
+    --登录成功
+    GC.Notification.GameRegister(PW_BatteryMgr, "LoginIn", function(data)
+        for i, k in pairs(BatteryList) do
+            BatteryList[i]:DestroyAllAwardFrame();
+        end
+    end);
+
+    -- buff结束
+    GC.Notification.GameRegister(PW_BatteryMgr, "BuffFinish", function(_, data)
+        PW_BatteryMgr.FinishFreeMode(data.chair)
+    end);
+
+    -- 爆裂金鲨结算
+    GC.Notification.GameRegister(PW_BatteryMgr, "ExplodeSettle", function(_, data)
+        local chairId = data.chair;
+        local remain = data.remain;
+        if remain > 0 then
+            PW_BatteryMgr.AddAwardNum(chairId, data.originUID, remain);
+        end
+    end)
+
+    -- 转盘武器信息
+    GC.Notification.GameRegister(PW_BatteryMgr, "WeaponPieceInfo", function(_, data)
+        local chairId = data.chair;
+        if not GC.Data.CheckIsSelf(chairId) then
+            if data.isBrowsing then
+                PW_BatteryMgr.CreateDialWeaponTip(chairId);
+            else
+                PW_BatteryMgr.RemoveDialWeaponTip(chairId);
+            end
+        end
+    end);
+
+    -- 购买转盘武器
+    GC.Notification.GameRegister(PW_BatteryMgr, "BuyWeapon", function(_, data)
+        local chairId = data.chair;
+        if GC.Data.CheckIsSelf(chairId) then
+            local view = GC.ViewMgr.GetView("PW_DialWeaponView");
+            if view then
+                view:GetWeaponMessage(data);
+            else
+                if data.weaponInfo then
+                    PW_BatteryMgr.CreatPropBattery(chairId, data.weaponInfo);
+                end
+            end
+        else
+            if data.weaponInfo then
+                if dialWeaponDelayTime then
+                    GC.Extend.StopTimer(dialWeaponDelayTime);
+                    dialWeaponDelayTime = nil;
+                end
+                dialWeaponDelayTime = GC.Extend.StartTimer(function(  )
+                    PW_BatteryMgr.CreatPropBattery(chairId, data.weaponInfo);
+                end, 2.3, 1)
+            end
+        end
+    end);
+
+    -- 向同桌同步武器信息
+    GC.Notification.GameRegister(PW_BatteryMgr, "UpdateBulletData", function(_, data)
+        PW_BatteryMgr.UpdateBulletData(data);
+    end);
+
+    -- 强制结算请求(毁天灭地, 球形子弹)
+    GC.Notification.GameRegister(PW_BatteryMgr, "StateForceSettle", function(_, data)
+        local chairId = data.chair;
+        local remain = data.remain;
+        if remain > 0 then
+            PW_BatteryMgr.AddAwardNum(chairId, data.originUID, remain);
+        end
+
+    end)
+
+    -- 双倍奖励增加子弹
+    GC.Notification.GameRegister(PW_BatteryMgr, "AddMissedBullet",  function(_, data)
+    	PW_BatteryMgr.AddMissedBullet(data);
+    end);
+
+    GC.Notification.GameRegister(PW_BatteryMgr, GC.FreeLotteryMgr.NotifyDefine.FreeLotteryViewChange, function(_,data)
+        local chairId = data.chair_idx + 1
+        if not GC.Data.CheckIsSelf(chairId) then
+            if data.prepareLottery then
+                PW_BatteryMgr.CreateFreeLotteryTip(chairId)
+            else
+                PW_BatteryMgr.RemoveFreeLotteryTip(chairId)
+            end
+        end
+    end);
+
+    GC.Notification.GameRegister(PW_BatteryMgr,"DrawPersonalPool",function(_,data)
+        local chairId = data.chair;
+		if not GC.Data.CheckIsSelf(chairId) then
+    		PW_BatteryMgr.ShowFreeLotteryTipResult(chairId,data.reward);
+    	end
+    end);
+
+
+    GC.Notification.GameRegister(PW_BatteryMgr,"PiggyBankInfo",function(_,data)
+        local chairId = data.chair;
+        if not GC.Data.CheckIsSelf(chairId) then
+            if data.isOpen then
+                PW_BatteryMgr.CreatePiggybankTip(chairId);
+            else
+                PW_BatteryMgr.RemovePiggybankTip(chairId);
+            end
+        end
+    end);
+
+    GC.Notification.GameRegister(PW_BatteryMgr,"OpenPiggyBank",function(_,data)
+        local chairId = data.chair;
+		if not GC.Data.CheckIsSelf(chairId) then
+    		PW_BatteryMgr.SetPiggybankResult(chairId,data.rewardList);
+    	end
+    end);
+
+    GC.Notification.GameRegister(PW_BatteryMgr,"PiggyBankOpenFinish",function(_,data)
+        local chairId = data.chair;
+        if not GC.Data.CheckIsSelf(chairId) then
+    		PW_BatteryMgr.ShowPiggybankResult(chairId);
+    	end
+	end);
+
+    -- 点击屏幕
+    GC.Notification.GameRegister(PW_BatteryMgr, "TouchBg", function(_, data)
+        PW_BatteryMgr.SetSelfBatteryAngles(data.pos);
+    end);
+end
+
+function PW_BatteryMgr.UnregisterEvent()
+	GC.Notification.UnregisterAll(PW_BatteryMgr);
+end
+
+function PW_BatteryMgr.CheckOtherData()
+    for chairId, v in pairs(OtherDataSequence) do
+        if v.pos[1] then
+            PW_BatteryMgr.SetPlanePos(chairId, v.pos[1]);
+            table.remove(v.pos, 1);
+        end
+        if v.bullet[1] then
+            if v.bullet[1].bulletType == GC.Config.BulletType.DialWeapon then
+                PW_BatteryMgr.OtherPropBatteryShoot(chairId, v.bullet[1])
+            elseif v.bullet[1].bulletType == GC.Config.BulletType.PropBullet then
+                PW_BatteryMgr.OtherPropBatteryShoot(chairId, v.bullet[1])
+            else
+                PW_BatteryMgr.OtherShoot(chairId, v.bullet[1]);
+            end
+            table.remove(v.bullet, 1);
+        end
+    end
+end
+
+function PW_BatteryMgr.SetSelfBatteryAngles(pos)
+    local battery = BatteryList[GC.Data.SelfChairId];
+    if battery then
+        local pos = GC.GameMgr.GetGameCam():ScreenToWorldPoint(pos);
+        battery:AdjustAnglesByPos(pos);
+    end
+
+    local propBattery = PropBatteryList[GC.Data.SelfChairId];
+    if propBattery then
+        local pos = GC.GameMgr.GetGameCam():ScreenToWorldPoint(pos);
+        propBattery:AdjustAnglesByPos(pos);
+    end
+end
+
+function PW_BatteryMgr.SetAutoShoot(flag)
+    if not BatteryList[GC.Data.SelfChairId] then return end
+    BatteryList[GC.Data.SelfChairId]:SetAutoShoot(flag);
+
+    if not PropBatteryList[GC.Data.SelfChairId] then return end
+    if PropBatteryList[GC.Data.SelfChairId].level ~= 5 then return end
+    PropBatteryList[GC.Data.SelfChairId]:SetAutoShoot(flag);
+end
+
+function PW_BatteryMgr.SetScatter(flag)
+    if not BatteryList[GC.Data.SelfChairId] then return end
+    BatteryList[GC.Data.SelfChairId]:SetScatter(flag);
+
+    if not PropBatteryList[GC.Data.SelfChairId] then return end
+    if PropBatteryList[GC.Data.SelfChairId].level ~= 5 then return end
+    PropBatteryList[GC.Data.SelfChairId]:SetScatter(flag);
+end
+
+function PW_BatteryMgr.SetFreeMode(chairId, buffConfig, ratio, crit)
+    if not BatteryList[chairId] then return end
+    BatteryList[chairId]:SetFreeMode(buffConfig, ratio, crit);
+
+    --- 2023/9/11 取消免费子弹不能锁鱼的功能
+    -- if chairId == GC.Data.SelfChairId then
+    --     GC.GameInstance:FreeModelCloseLock()
+    -- end
+end
+
+function PW_BatteryMgr.IsFreeMode(chairId)
+    if BatteryList[chairId] then
+        return BatteryList[chairId]:IsFreeMode();
+    end
+end
+
+function PW_BatteryMgr.IsPropBatteryeMode()
+    if PropBatteryList[GC.Data.SelfChairId] then
+        return true;
+    end
+end
+
+function PW_BatteryMgr.IsDoubleMode()
+    if PropBatteryList[GC.Data.SelfChairId] then
+        return PropBatteryList[GC.Data.SelfChairId].level == 5;
+    end
+end
+
+function PW_BatteryMgr.CreateBattery(chairId, level)
+    if BatteryList[chairId] then return end
+
+    local battery = GC.Battery.New();
+    battery:OnCreate(chairId,level);
+    BatteryList[chairId] = battery;
+    OtherDataSequence[chairId] = {
+        pos = {},
+        bullet = {},
+    };
+end
+
+function PW_BatteryMgr.OtherShoot(chairId, data)
+    local battery = BatteryList[chairId];
+    if battery then
+        battery:Shoot(data);
+    end
+end
+
+function PW_BatteryMgr.OtherPropBatteryShoot(chairId, data)
+    if PropBatteryList[chairId] then
+        PropBatteryList[chairId]:Shoot(data);
+    end
+end
+
+function PW_BatteryMgr.DestroyPlayerBattery(chairId)
+    local battery = BatteryList[chairId];
+    if battery then
+        battery:OnDestroy();
+        BatteryList[chairId] = nil;
+        OtherDataSequence[chairId] = nil;
+    end
+    local propBattery = PropBatteryList[chairId];
+    if propBattery then
+        propBattery:OnDestroy();
+        PropBatteryList[chairId] = nil;
+    end
+end
+
+function PW_BatteryMgr.DestroyAllBattery()
+    for _, v in pairs(BatteryList) do
+        v:OnDestroy();
+    end
+    for _, v in pairs(PropBatteryList) do
+        v:OnDestroy();
+    end
+    BatteryList = {};
+    OtherDataSequence = {};
+    PropBatteryList = {};
+end
+
+function PW_BatteryMgr.DestroyChairAllBattery(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:DestroyAllAwardFrame();
+    end
+end
+
+function PW_BatteryMgr.GetBattery(chairId)
+    return BatteryList[chairId];
+end
+
+function PW_BatteryMgr.CheckCanChangeBattery(chairId)
+    return BatteryList[chairId]:CheckCanChangeBattery();
+end
+
+function PW_BatteryMgr.GetAprkPos(chairId)
+    if BatteryList[chairId] then
+        return BatteryList[chairId]:GetAprkPos();
+    else
+        return Vector3(0,0,0);
+    end
+end
+
+function PW_BatteryMgr.GetSettlePos(chairId)
+    if BatteryList[chairId] then
+        return BatteryList[chairId]:GetSettlePos();
+    else
+        return Vector3(0, 0, 0);
+    end
+end
+
+function PW_BatteryMgr.GetCoinPos(chairId)
+    if BatteryList[chairId] then
+        return BatteryList[chairId]:GetCoinPos();
+    else
+        return Vector3(0,0,0);
+    end
+end
+
+function PW_BatteryMgr.GetScorePos(chairId)
+    if BatteryList[chairId] then
+        return BatteryList[chairId]:GetScorePos();
+    else
+        return Vector3(0,0,0);
+    end
+end
+
+function PW_BatteryMgr.IsPlaneCanLeave(chairId)
+    return BatteryList[chairId]:IsPlaneCanLeave();
+end
+
+function PW_BatteryMgr.IsPlaneCanBack(chairId)
+    return BatteryList[chairId]:IsPlaneCanBack();
+end
+
+function PW_BatteryMgr.IsPlane(chairId)
+    local battery = BatteryList[chairId];
+    if battery then
+        return battery:IsPlane();
+    end
+end
+
+function PW_BatteryMgr.PlayBatteryTakeoff(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:Takeoff();
+    end
+end
+
+function PW_BatteryMgr.PlayBatteryReOnlineTakeoff(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:ReOnlineTakeoff();
+    end
+end
+
+function PW_BatteryMgr.PlayEnterAction(chairId,immediately)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:EnterAction(immediately);
+    end
+end
+
+function PW_BatteryMgr.PlaneLeave(chairId,immediately)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:PlaneLeave(immediately);
+    end
+end
+
+function PW_BatteryMgr.PlaneBack(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:PlaneBack();
+    end
+end
+
+function PW_BatteryMgr.SetPlanePos(chairId,pos)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetPlanePos(pos.x,pos.y);
+    end
+end
+
+--- 设置客户端分数
+--- @param chairId number 玩家椅子号
+--- @param score number 分数
+--- @param anim boolean 是否显示动画
+function PW_BatteryMgr.SetScore(chairId, score, anim)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetScore(score, anim);
+    end
+
+    if PropBatteryList[chairId] then
+        PropBatteryList[chairId]:SetScore(score, anim);
+    end
+end
+
+--添加炮台旁奖励状态
+function PW_BatteryMgr.SetGiftAddState(chairId,state)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetGiftAddState(state);
+    end
+
+    if PropBatteryList[chairId] then
+        PropBatteryList[chairId]:SetGiftAddState(state);
+    end
+end
+
+--添加炮台旁奖励加成文字
+function PW_BatteryMgr.SetGiftAddText(chairId,text)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetGiftAddText(text);
+    end
+    if PropBatteryList[chairId] then
+        PropBatteryList[chairId]:SetGiftAddText(text);
+    end
+end
+
+function PW_BatteryMgr.SetCanShoot(chairId,flag)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetCanShoot(flag);
+    end
+end
+
+function PW_BatteryMgr.SetRatio(chairId, ratio)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetRatio(ratio);
+    end
+end
+
+--- 设置玩家勋章
+--- @param chairId number 座位ID
+--- @param medal number 勋章索引
+function PW_BatteryMgr.SetMedal(chairId, medal)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetMedal(medal);
+    end
+end
+
+--- 设置玩家会员状态(月卡)
+--- @param chairId number 座位ID
+--- @param status boolean 会员状态(月卡)
+function PW_BatteryMgr.SetVipTag(chairId, status)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetVipTag(status);
+    end
+end
+
+function PW_BatteryMgr.UseNextBuff(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:UseNextBuff();
+    end
+end
+
+function PW_BatteryMgr.FinishFreeMode(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:FinishFreeMode();
+    end
+end
+
+function PW_BatteryMgr.GetAwardNumPos(chairId,originUid)
+    if BatteryList[chairId] then
+        return BatteryList[chairId]:GetAwardNumPos(originUid);
+    else
+        return Vector3(0, 0, 0);
+    end
+end
+
+function PW_BatteryMgr.SettleAward(chairId, originUid, return_score)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:CheckSettleAward(originUid, return_score);
+    end
+end
+
+function PW_BatteryMgr.AddAwardNum(chairId, originUid, score)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:AddAwardNum(originUid, score);
+    end
+end
+
+function PW_BatteryMgr.CreateAwardFrame(chairId, originUid, flag)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:CreateAwardFrame(originUid, flag);
+    end
+end
+
+function PW_BatteryMgr.ChangeBattery(chairId, level)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:ChangeBattery(level);
+    end
+end
+
+function PW_BatteryMgr.CreateFreeLotteryTip(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:CreateFreeLotteryTip();
+    end
+end
+
+function PW_BatteryMgr.ShowFreeLotteryTipResult(chairId, reward)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:ShowFreeLotteryTipResult(reward);
+    end
+end
+
+function PW_BatteryMgr.RemoveFreeLotteryTip(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:RemoveFreeLotteryTip();
+    end
+end
+
+function PW_BatteryMgr.CreatePiggybankTip(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:CreatePiggybankTip();
+    end
+end
+
+function PW_BatteryMgr.SetPiggybankResult(chairId, rewardList)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:SetPiggybankResult(rewardList);
+    end
+end
+
+function PW_BatteryMgr.ShowPiggybankResult(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:ShowPiggybankResult();
+    end
+end
+
+function PW_BatteryMgr.RemovePiggybankTip(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:RemovePiggybankTip();
+    end
+end
+
+
+function PW_BatteryMgr.CreatPropBattery(chairId,data)
+    -- data.weaponID = 5
+    local batteryData = {};
+    if BatteryList[chairId] then
+        BatteryList[chairId]:HideSelf();
+        batteryData.chairId = BatteryList[chairId].chairId;
+        batteryData.scoreNum = BatteryList[chairId].scoreNum;
+        batteryData.ticketNum = BatteryList[chairId].ticketNum;
+        batteryData.shootAngles = BatteryList[chairId].shootAngles;
+        batteryData.ratioNum = data.ratio;
+        batteryData.sourceUID = data.sourceUID;
+        batteryData.proplevel = data.weaponID;
+        batteryData.originUID = data.originUID;
+        batteryData.bulletRemainNum = data.num;
+
+        local battery = nil;
+        if data.weaponID == 1 then
+            battery = GC.ContortLaserBattery.New();
+        elseif data.weaponID == 2 then
+            battery = GC.LaserBattery.New();
+        elseif data.weaponID == 3 then
+            battery = GC.ArrowBattery.New();
+        elseif data.weaponID == 4 then
+            battery = GC.BallBattery.New();
+        elseif data.weaponID == 5 then
+            battery = GC.DoubleBattery.New();
+        end
+        battery:OnCreate(batteryData);
+        PropBatteryList[chairId] = battery;
+        PW_BatteryMgr.CreateAwardFrame(chairId,data.originUID,"DialWeapon"..data.weaponID);
+    end
+end
+
+function PW_BatteryMgr.DestroyPropBattery(chairId)
+    if PropBatteryList[chairId] then
+        PropBatteryList[chairId]:BackAction(function()
+            PropBatteryList[chairId] = nil;
+            if BatteryList[chairId] then
+                BatteryList[chairId]:ShowSelf();
+            end
+        end);
+    else
+        if BatteryList[chairId] then
+            BatteryList[chairId]:ShowSelf();
+        end
+    end
+end
+
+function PW_BatteryMgr.GetPropBattery(chairId)
+    if PropBatteryList[chairId] then
+        return PropBatteryList[chairId];
+    else
+        return false;
+    end
+end
+
+function PW_BatteryMgr.GetPropBatteryLevel(chairId)
+    if PropBatteryList[chairId] then
+        return PropBatteryList[chairId].level;
+    end
+end
+
+--增加免费子弹个数【目前只有双倍炮才需要】
+function PW_BatteryMgr.AddMissedBullet(data)
+    local chairId = data.chair;
+    local propBattery = PropBatteryList[chairId];
+    if propBattery and (data.sourceUID == propBattery.sourceUID) then
+        propBattery:AddBulletNum(data.addNum)
+    end
+end
+
+--同步同桌状态[转盘武器的发射也可以通过同步状态来确定, 可以不根据发射包确定]
+function PW_BatteryMgr.UpdateBulletData(data)
+    local chairId = data.chair;
+    if not GC.Data.CheckIsSelf(chairId) then
+        local propBattery = PropBatteryList[chairId];
+        if propBattery then
+            propBattery:OtherUpdateState(data);
+        end
+    end
+end
+
+--转盘提示
+function PW_BatteryMgr.CreateDialWeaponTip(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:CreateDialWeaponTip();
+    end
+end
+
+-- 机械蝎提示
+function PW_BatteryMgr.CreateDropChipTip(chairId,dataTip)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:CreateDropChipTip(dataTip);
+    end
+end
+
+function PW_BatteryMgr.RemoveDialWeaponTip(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:RemoveDialWeaponTip();
+    end
+end
+
+function PW_BatteryMgr.CreateBatteryRankTitle(chairId,rankTitleNum)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:CreateBatteryRankTitle(rankTitleNum);
+    end
+end
+
+function PW_BatteryMgr.DestroyeBatteryRankTitle(chairId)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:DestroyBatteryRankTitle();
+    end
+end
+
+function PW_BatteryMgr.CheckHaveBattery(chairId)
+    return (BatteryList[chairId] ~= nil) or (PropBatteryList[chairId] ~= nil);
+end
+
+function PW_BatteryMgr.CreateFortuneWheelTip(chairId, data)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:CreateFortuneWheelTip(data);
+    end
+end
+
+function PW_BatteryMgr.RefreshFortuneWheelTip(chairId, data)
+    if BatteryList[chairId] then
+        BatteryList[chairId]:RefreshFortuneWheelTip(data);
+    end
+end
+
+function PW_BatteryMgr.GetUIObjPos(chairId)
+    if BatteryList[chairId] then
+        return BatteryList[chairId]:GetUIObjPos();
+    else
+        return Vector3(0, 0, 0);
+    end
+end
+
+return PW_BatteryMgr

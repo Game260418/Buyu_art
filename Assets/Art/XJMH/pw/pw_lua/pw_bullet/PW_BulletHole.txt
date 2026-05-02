@@ -1,0 +1,207 @@
+--黑洞子弹类
+local GC = require("PW_GC")
+local Hole = {};
+
+function Hole.New()
+    local t = {};
+    setmetatable(t,{
+        __index = Hole;
+    })
+    return t;
+end
+
+function Hole:Init(name, parent, path)
+    self.name = name;
+
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:SetActive(false);
+
+    self.collider = GetTransform(self.bullet, "Collider")
+    self.collider:SetActive(false);
+
+    self.collider.gameObject:GetComponent("CollisionTriggerUtility").onTriggerEnter2D = function(_, other)
+        if not self.activeCollider then return end
+        local id = tonumber(other.transform.parent.name);
+        if self:Collider(id) then 
+            GC.Request.FallIntoBlackHole(id, self.sourceUID)
+        end
+    end
+
+    self.limitT, self.limitB, self.limitL, self.limitR = GC.GameMgr.GetLayerLimit();
+    self.limitT = self.limitT - 3;
+    self.limitB = self.limitB + 3;
+    self.limitL = self.limitL + 3;
+    self.limitR = self.limitR - 3;
+end
+
+function Hole:Release()
+    GC.Extend.Destroy(self.bullet.gameObject);
+end
+
+function Hole:OnCreate(chairId, id, data)
+    self.chairId = chairId;
+    self.id = id
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+
+    self.pos = data.pos;
+    self.pos.x = Mathf.Clamp(self.pos.x, self.limitL, self.limitR);
+    self.pos.y = Mathf.Clamp(self.pos.y, self.limitB, self.limitT);
+    --为了照顾3D怪的层级，默认移到小怪的初始Z轴
+
+    local z = self.pos.z
+    if not z then
+        z = 0
+    end
+    self.pos.z = Mathf.Max(z, GC.EnemyMgr.GetInitialZOrder());
+    
+    self.bullet.position = self.pos; 
+    self.bullet:SetActive(true);
+
+    self.effect = self.effect or GetTransform(self.bullet, "Effect")
+    self.effect.localScale = Vector3(1, 1, 1);
+
+    self.disappearEffect = self.disappearEffect or GetTransform(self.bullet, "DisappearEffect")
+    self.disappearEffect:SetActive(false);
+
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end);
+
+    self.actionKey = {};
+    self.colliderInterval = 0;
+    self.sourceUID = data.sourceUID;
+    self.bulletType = data.bulletType;
+    self.crit = data.crit;
+
+    -- 我方黑洞碰撞自己检测, 同桌黑洞由服务器转发
+    if self.isSelf then 
+        self.loopSound = SoundMgr:PlayLoopSound(GC.SoundConfig.StartHole);
+        self.activeCollider = true;
+        self.collider:SetActive(true);
+    else
+        self.activeCollider = false;
+        self.collider:SetActive(false);
+    end
+
+    self.colliderList = {};
+
+    self.destroyTimer = GC.Extend.StartTimer(function()
+        GC.BulletMgr.DestroyHoleBulletBySourceUID(self.chairId, data.sourceUID);
+    end, 30, 1);
+end
+
+function Hole:SetPos(pos)
+    self.pos = { x = pos.x, y = pos.y, z = pos.z or 0 };
+    self.pos.x = Mathf.Clamp(self.pos.x, self.limitL, self.limitR);
+    self.pos.y = Mathf.Clamp(self.pos.y, self.limitB, self.limitT);
+    self.pos.z = Mathf.Max(self.pos.z, GC.EnemyMgr.GetInitialZOrder())
+    self.bullet.position = self.pos;
+end
+
+function Hole:Update()
+    local dt = Time.deltaTime;
+
+    self:CheckLinkEnemy();
+    if self.isSelf then 
+        self.colliderInterval = self.colliderInterval + dt;
+        if self.colliderInterval >= 0.5 then 
+            self.colliderInterval = 0;
+            self:SendHitMsg();
+        end
+    end
+end
+
+function Hole:SendHitMsg()
+    for id, _ in pairs(self.colliderList) do
+        local enemy = GC.EnemyMgr.GetEnemy(id);
+        if enemy and not enemy:IsDead() then 
+            GC.Request.Hit(self.ratio, id, self.bulletType, self.sourceUID, self.generation)
+        end
+    end 
+end
+
+-- 黑洞击中
+function Hole:Collider(id)  
+    if self.colliderList[id] then return false end
+    local enemy = GC.EnemyMgr.GetEnemy(id);
+    if enemy and not enemy:IsDead() then 
+        GC.EnemyMgr.InHole(id, self.pos);
+        self.colliderList[id] = GC.EffectMgr.CreateEffect("HoleLinkEffect", self.crit and "PW_Effect_HoleLink_Crit" or "PW_Effect_HoleLink", self.chairId, {
+            pos = self.pos,
+            lockId = id,
+            level = enemy:GetPlaneSize();
+        })
+        return true
+    end
+    return false
+end
+
+function Hole:CheckLinkEnemy()
+    for id, effect in pairs(self.colliderList) do
+        local enemy = GC.EnemyMgr.GetEnemy(id);
+        if not enemy or enemy:GetHoleState() == 2 then 
+            effect:DestroySelf();
+            self.colliderList[id] = nil;
+        end
+    end
+end
+
+function Hole:Disappear()
+    if self.isSelf then 
+        if self.loopSound then
+            SoundMgr:StopLoopSound(self.loopSound)
+        end
+        SoundMgr:PlaySound(GC.SoundConfig.DisappearHole)
+    end
+    self:FreeEnemy();
+    local key = GC.Extend.RunAction(self.effect, {
+        {"to", 0, 100, 0.5, function(value)
+            local scale = 1 - value * 0.01;
+            self.effect.localScale = Vector3(scale, scale, scale);
+        end, ease = GC.Action.EInSine, onEnd = function()
+            self.disappearEffect:SetActive(true);
+        end},
+        {"delay", 0.5, onEnd = function()
+            GC.BulletMgr.DestroyBullet(self.chairId, self.id);
+        end}
+    })
+    table.insert(self.actionKey, key);
+end
+
+function Hole:FreeEnemy()
+    self.activeCollider = false;
+    for id, effect in pairs(self.colliderList) do
+        local enemy = GC.EnemyMgr.GetEnemy(id);
+        if enemy then 
+            GC.EnemyMgr.OutHole(id);
+        end
+        effect:DestroySelf();  
+    end
+    self.colliderList = {};
+end
+
+function Hole:OnDestroy()
+    if self.isSelf then 
+        if self.loopSound then
+            SoundMgr:StopLoopSound(self.loopSound)
+        end
+        SoundMgr:PlaySound(GC.SoundConfig.OutHole)
+    end
+
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+
+    GC.Extend.StopTimer(self.destroyTimer);
+    self.destroyTimer = nil;
+
+    for _, v in ipairs(self.actionKey) do 
+        GC.Extend.StopAction(v);
+    end
+    self.actionKey = nil;
+
+    self.bullet:SetActive(false);
+    self:FreeEnemy();
+end
+
+return Hole;

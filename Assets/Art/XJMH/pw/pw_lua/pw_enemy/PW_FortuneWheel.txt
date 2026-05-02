@@ -1,0 +1,274 @@
+local GC = require("PW_GC")
+local FortuneWheel = GC.Enemy.Extend("FortuneWheel");
+local ExplosionShakeScreen = GC.Config.EnemyMap[6000].explosionShakeScreen;
+local ExplosionShakePhone = GC.Config.EnemyMap[6000].explosionShakePhone;
+
+function FortuneWheel:Init(enemyId, parent)
+    self.super.Init(self, enemyId, parent);
+
+    self.animator = self.body:FindChild("Bone"):GetComponent("Animator");
+    self.standEffect = self.body:FindChild("Bone/An_lunzi/Dummy001/standEffect");
+    self.dieEffect = self.enemy:FindChild("Effect/dieEffect");
+    self.explosionEffect = self.enemy:FindChild("Effect/explosionEffect");
+    self.materials = {};
+    for i = 1, 3 do
+        local material = self.body:FindChild("Bone/gl_0" .. i):GetComponent("SkinnedMeshRenderer").material;
+        table.insert(self.materials, material);
+    end
+    self.originalColor = self.materials[1].color;--#63636388
+    self.hitColor = GC.Extend.GetHexToColor("#7A7A7AFF");
+end
+
+function FortuneWheel:OnCreate(id, data)
+    self.super.OnCreate(self, id, data);
+    self.animator:SetBool("die", false);
+    self:RefreshAllNum();
+    self:SetDirection();
+    self:ActiveCollider(true);
+    self:DoHitEffect(false);
+    self.standEffect:Show();
+    self.dieEffect:Hide();
+    self.explosionEffect:Hide();
+
+    self.explosionTime = 0;
+end
+
+function FortuneWheel:OnDestroy()
+    self.super.OnDestroy(self);
+    if self.dieKey then
+        GC.Extend.StopAction(self.dieKey);
+        self.dieKey = nil;
+    end
+    if self.delayRefreshKey then
+        GC.Extend.StopTimer(self.delayRefreshKey);
+        self.delayRefreshKey = nil;
+        self.delayTime = nil;
+    end
+end
+
+function FortuneWheel:CreateAppearTip()
+    if self.appearTip then
+        GC.EffectMgr.CreateEffect("EnemyAppearEffect", "PW_Effect_Boss_Appear", GC.Data.SelfChairId, {
+            prefab = self.enemyId,
+            isBoss = true,
+        })
+        -- SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_Show);
+    end
+end
+
+function FortuneWheel:OnExplosion(data)
+    local chairId = data.chair;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    if #data.fortuneWheelList > 0 then
+        self:SetIsDead();
+    end
+    self.explosionEffect:Hide();
+    if self.isDead then
+        self.canMove = false;
+        self:ActiveCollider(false);
+
+        if data.bulletType == GC.Config.BulletType.Free then
+            --- 被免费子弹打死
+            self:OrdinaryHit(chairId, data);
+            GC.EnemyMgr.DestroyEnemy(self.id);
+        else
+            --- 被普通子弹打死
+            if isSelf then
+                if ExplosionShakeScreen and GC.Data.CheckIsSelf(chairId) then
+                    GC.GameMgr.ShakeScreen(ExplosionShakeScreen);
+                end
+                if ExplosionShakePhone and GC.Data.CheckIsSelf(chairId) then
+                    GC.GameMgr.ShakePhone();
+                end
+                --同步一下动画产生
+                local json = GC.JsonCode.EncodeJson(GC.JsonEnum.FortuneWheel, 0, data.fortuneWheelList);
+                local animation = {
+                    animationID = GC.Config.GetAnimationID("FortuneWheel"),
+                    animationMsg = json,
+                    chair = chairId,
+                    monsterUID = data.monsterUID,
+                    earn = data.earn,
+                    originUID = data.originUID,
+                    bulletType = data.bulletType,
+                    multipleList = data.multipleList;
+                },
+    
+                GC.Request.SyncAnimation(animation, false);
+                SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_Explosion);
+            end
+    
+            local func = function()
+                if isSelf then
+                    -- SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_Die);
+                    GC.PropsMgr.UseSingleProp(101, chairId, data.monsterUID, {
+                        chairId = chairId,
+                        hitData = data,
+                        pos = self.pos,
+                    });
+                else
+                    --同桌创建框
+                    GC.BatteryMgr.CreateFortuneWheelTip(chairId, {
+                        chairId = chairId,
+                        result = data.fortuneWheelList,
+                        earn = data.earn,
+                        originUID = data.originUID,
+                        site = 0
+                    })
+                end
+                GC.EnemyMgr.DestroyEnemy(self.id);
+            end
+    
+            if not self.dieAniLength then
+                --self.dieAniLength = self:GetAniTimeLength("die");
+                self.dieAniLength = 2;
+            end
+            self.animator:SetBool("die", true);
+            self.standEffect:Hide();
+            self.dieEffect:Show();
+            if self.dieKey then
+                GC.Extend.StopAction(self.dieKey);
+            end
+            self.dieKey = GC.Extend.RunAction(self.enemy, {
+                { "delay", self.dieAniLength, onEnd = function()
+                    self.dieKey = nil;
+                    self.dieEffect:Hide();
+                    func();
+                end
+                }
+            })
+        end
+    else
+        self:OrdinaryHit(chairId, data);
+    end
+end
+
+function FortuneWheel:DoHitEffect(isHit)
+    local color = isHit and self.hitColor or self.originalColor;
+    for _, material in ipairs(self.materials) do
+        material.color = color;
+    end
+end
+
+function FortuneWheel:Update()
+    self.super.Update(self);
+    if self.explosionTime and self.explosionTime > 0 then
+        self.explosionTime = self.explosionTime - Time.deltaTime;
+        if self.explosionTime < 0 then
+            self.explosionEffect:Hide();
+        end
+    end
+end
+
+function FortuneWheel:InHole(pos)
+    --幸运轮被黑洞吸收没有表现
+    return ;
+end
+
+function FortuneWheel:GetPos()
+    return Vector3(self.pos.x, self.pos.y, self.pos.z - 4);
+end
+
+function FortuneWheel:GetHolePos()
+    return Vector3(self.pos.x, self.pos.y, self.pos.z + 4);
+end
+
+function FortuneWheel:CheckInScreen()
+    if self.pos.x + 3 < self.limitL or self.pos.x - 3 > self.limitR or self.pos.y < self.limitB or self.pos.y > self.limitT then
+        if self.inScreen then
+            self:OutScreen();
+        end
+    else
+        if not self.inScreen then
+            self:InScreen();
+        end
+    end
+end
+
+function FortuneWheel:RefreshAllNum()
+    if GC.Data.GetFortuneConfigLength() > 0 then
+        local bone = self.body:FindChild("Bone");
+        for i = 1, 3 do
+            local config = GC.Data.GetFortuneConfigByIndex(i);
+            local nextList = {};
+            local endList = {};
+            for _, v in pairs(config) do
+                if v.next then
+                    table.insert(nextList, v);
+                else
+                    table.insert(endList, v);
+                end
+            end
+            for j = 1, 8 do
+                --local data = config[j];
+                local data = table.remove(nextList);
+                if not data then
+                    data = table.remove(endList);
+                end
+                bone:FindChild("arrow" .. i .. "_" .. j):SetActive(data.next);
+                local num = bone:FindChild("An_lunzi/Dummy001/Bone00" .. (4 + i) .. "/num" .. j .. "/canvas/text"):GetComponent("Text");
+                num.text = data.ratio;
+                local color = data.color == 1 and "Red" or data.color == 2 and "Green" or "Blue";
+                local fontName = "Assets/Bundles/PW/PW_Font/PW_" .. color .. "NumFont.fontsettings";
+                num.font = ResMgr:LoadFont(fontName);
+            end
+        end
+    else
+        self.delayTime = 0;
+        --同步怪和同步配置的顺序无法确定，所以这里做一个延迟刷新的处理
+        self.delayRefreshKey = GC.Extend.StartTimer(function()
+            if GC.Data.GetFortuneConfigLength() > 0 then
+                GC.Extend.StopTimer(self.delayRefreshKey);
+                self.delayRefreshKey = nil;
+                self:RefreshAllNum();
+            else
+                self.delayTime = self.delayTime + 0.5;
+                if self.delayTime > 10 then
+                    GC.HallUtils.LogWarn("长时间没有同步配置 SyncConfigs");
+                    self.delayTime = nil;
+                    GC.Extend.StopTimer(self.delayRefreshKey);
+                    self.delayRefreshKey = nil;
+                end
+            end
+        end, 0.5);
+    end
+
+end
+
+function FortuneWheel:GetAniTimeLength(name)
+    local animator = self.animator;
+    local length = 0;
+    local ac = animator.runtimeAnimatorController;
+    for _, v in ipairs(ac.animationClips) do
+        if v and v.name == name then
+            length = v.length;
+        end
+    end
+    return length;
+end
+
+function FortuneWheel:SetDirection()
+    local pos1 = self.dotList[1].pos;
+    local pos2 = self.dotList[2].pos;
+    if pos2.x > pos1.x then
+        self.enemy.localEulerAngles = Vector3(0, 180, 0);
+    else
+        self.enemy.localEulerAngles = Vector3(0, 0, 0);
+    end
+end
+
+function FortuneWheel:ActiveCollider(flag)
+    self.collider1:SetActive(flag);
+end
+
+function FortuneWheel:OrdinaryHit(chairId, data)
+    local isSelf = GC.Data.CheckIsSelf(data.chair);
+    if isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.WreckingBallExplosionSmall);
+    end
+    self.explosionEffect:Show();
+    self.explosionTime = 1;
+
+    GC.EffectMgr.UseWheelEffect(chairId, self:GetClampPos(), self.enemyId, data);
+end
+
+return FortuneWheel;

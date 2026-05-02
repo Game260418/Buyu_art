@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 1596_s1
+  m_Shader: {fileID: 4800000, guid: 1dfdab9e62136a0498ef1adb54305d30, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _COLORADJUST
+  - _EMISSCOLOR_ON
+  - _RIM_ON
+  m_InvalidKeywords:
+  - _ALPHATEST_ON
+  - _NORMALMAP
+  - _OCCLUSIONMAP
+  - _USESSS_ON
+  - _USEUNITYINDIRSPECULAR_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 1
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _DissolveTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _IndirCubeMap:
+        m_Texture: {fileID: 8900000, guid: 0e169efb124039140a0925ebbff8fad5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTex:
+        m_Texture: {fileID: 2800000, guid: fdb520e9d37b38d4c85e499325363b45, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MetalSmoothTex:
+        m_Texture: {fileID: 2800000, guid: babdebd0adb14bc409b15ca1094da4f9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _NormalTex:
+        m_Texture: {fileID: 2800000, guid: bd16931b8629d2d4a98724345cc9ffb5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _AOIntensity: 2
+      _AlphaClip: 1
+      _Blend: 0
+      _Brightness: 0.97
+      _BumpScale: 1
+      _CLIP_HIDE: 0
+      _COLORADJUST: 1
+      _Contrast: 1.44
+      _CosMin: 0.1
+      _Cull: 0
+      _Cutoff: 0.723
+      _DISSOLVE_ON: 0
+      _DirLightExposure: 2.5
+      _DissAmount: 0
+      _DissolveSpread: 0.11
+      _DstBlend: 0
+      _EMISSCOLOR_ON: 1
+      _EdgeIntensity: 10
+      _EdgeWidth: 0.5
+      _EmissionExposure: 2
+      _EnvExposure: 0.85
+      _EnvironmentReflections: 1
+      _GlossMapScale: 0
+      _Glossiness: 0
+      _GlossyReflections: 0
+      _IBLToneMapping: 0
+      _IndirIntensity: 1.15
+      _InvFade: 0.8
+      _Metallic: 0.814
+      _Metalness: 1
+      _MetalnessAdd: 0.2
+      _OcclusionAdd: 0.055
+      _OcclusionStrength: 1
+      _PointLightExposure: 1.37
+      _PunctualLightSpecularExposure: 8
+      _QueueOffset: 50
+      _RIM_ON: 1
+      _ReceiveShadows: 1
+      _RimHardness: 7
+      _RimRange: 0.8
+      _RotateAngle: 300
+      _Roughness: 0.65
+      _RoughnessAdd: -0.06
+      _SHExposure: 0.85
+      _Saturation1: 1.3
+      _ShadowDarkness: 0.14
+      _SkinSSSTransmission: 0.526
+      _SkinSSSfresnelMask: 0.098
+      _Smoothness: 0.507
+      _SmoothnessTextureChannel: 0
+      _SpecularHighlights: 1
+      _SpecularMetal: 3
+      _SpecularNonMetal: 0.1
+      _SrcBlend: 1
+      _Surface: 0
+      _SurfaceAlpha: 0.5
+      _SurfaceBlend: 0.5
+      _SurfaceSpeed: 0.5
+      _UseIndirSpecular: 0
+      _UseSSS: 1
+      _UseUnityIndirSpecular: 1
+      _WorkflowMode: 1
+      _ZWrite: 1
+      _envBDRFFactor: 0
+    m_Colors:
+      _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+      _Color: {r: 1, g: 1, b: 1, a: 1}
+      _DarkCornerColor: {r: 0, g: 0, b: 0, a: 0}
+      _DirLightColor: {r: 0.9150943, g: 0.867613, b: 0.88175637, a: 0}
+      _EdgeColor: {r: 0.5019608, g: 0.5019608, b: 0.5019608, a: 0}
+      _EmissionCol: {r: 0, g: 0.7529412, b: 2.8705883, a: 0.9843137}
+      _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+      _IndirColor: {r: 0.6862745, g: 0.4784314, b: 0.2392157, a: 1}
+      _OverlayColor: {r: 0, g: 0, b: 0, a: 0}
+      _RimColor: {r: 5.1320753, g: 0.40304255, b: 0.08060851, a: 0}
+      _RimViewDirOffsetXYZ: {r: 0.26, g: 0.1, b: 0, a: 0}
+      _ShadowCol: {r: 0, g: 0, b: 0, a: 0}
+      _SkinSSSScatterColor: {r: 0.44705886, g: 0.18431373, b: 0.6431373, a: 0.72156864}
+      _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+      _SpecularColor: {r: 0.990566, g: 0.83166045, b: 0.4906105, a: 0}
+      _TintColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []

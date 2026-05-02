@@ -1,0 +1,1457 @@
+local GC = require("PW_GC")
+
+local Battery = {};
+
+function Battery.New()
+    local t = {};
+    setmetatable(t,{
+        __index = Battery;
+    })
+    return t;
+end
+
+function Battery:OnCreate(chairId, level)
+    self.actionKey = {};
+    self.chairId = chairId;
+    self.level = level;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+    self.canShoot = GC.Data.GetCanShoot(self.chairId);
+
+    self:InitData();
+    self:InitBattery();
+    self:InitPlane();
+
+    self.canUpdate = true;
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end);
+    -- self:DestroyAllAwardFrame();
+end
+
+function Battery:InitData()
+    --炮台相关
+    self.autoShoot = false;
+    self.scatter = false;
+    self.bulletType = 0;
+    self.shootSpeedUpRatio = 1;
+    self.cam = GC.GameMgr.GetGameCam();
+    self.shootInterval = 0;
+    self.shootLimitTime = GC.Config.Shoot.shootLimitTime;
+    self.shootAngles = 0;
+    self.gunShow = true;
+    self.btnIsHide = true;
+    self.isShowingSelf = false
+
+    --飞机相关
+    self.planePos = Vector3(0,0,self.isSelf and 0 or 3);
+    self.planeBodyShow = false;
+    self.defendEffectShow = false;
+    self.isPlaneState = false;
+    self.planeCanBack = false;
+    self.planeCanLeave = true;
+    self.limitT,self.limitB,self.limitL,self.limitR = GC.GameMgr.GetLayerLimit();
+    self.limitB = self.limitB + 2;
+    self.planePrePos = nil;
+    self.freeEffectShow = false;
+    self.freeEffectCritShow = false;
+    self.freeEffectSpeedupShow = false;
+    self.canPlaneFly = true;
+    --免费模式相关
+    local name = "PW_Battery_FreeFrame_" .. (self:IsLeft() and "L" or "R")
+    local path = "Assets/Bundles/PW/PW_Prefab/Game/Battery/" .. name .. ".prefab"
+    self.freeFrame = GC.Extend.LoadPrefab(path, GC.GameMgr.GetGameCanvas(), name);
+    self.freeFrame:SetActive(false);
+    self.freeImage = self.freeFrame:FindChild("FreeImage");
+    self.freeTime = self.freeFrame:FindChild("FreeTime");
+    self.freeTimeText = self.freeTime:FindChild("Time");
+
+    self.freeBuffList = {};
+    --当前炮台上具有多少个奖励弹框
+    self.awardFrameList = {};
+    self.checkSettleKeyList = {};
+    self.awardFrameNum = 0;
+    --免费抽奖相关
+    self.freeLotteryTip = nil;
+end
+
+function Battery:CheckCanChangeBattery()
+    return true
+end
+
+function Battery:ChangeBattery(level)
+    self.level = level;
+
+    self:InitBattery();
+    self:InitPlane();
+
+    if self.btnIsHide then
+        self:HideBtn();
+    else
+        self:ShowBtn();
+    end
+
+    self:SetRatio(self.ratioNum);
+    self:SetScore(self.scoreNum);
+    self:SetMedal(self.medalIndex);
+    self:SetVipTag(self.vipTag)
+    self:SetAngles(self.shootAngles);
+end
+
+----------------飞机相关----------------
+function Battery:InitPlane()
+    if self.plane then
+        GC.Extend.Destroy(self.plane.gameObject);
+    end
+
+    local name = "PW_Plane_" .. self.level
+    local path = "Assets/Bundles/PW/PW_Prefab/Game/Plane/" .. name .. ".prefab"
+    self.plane = GC.Extend.LoadPrefab(path, GC.GameMgr.GetPlaneLayer(), name);
+
+    self:SetPlanePos(self.planePos.x, self.planePos.y);
+
+    self.planeBody = self.plane:FindChild("Body");
+    self.planeBody:SetActive(self.planeBodyShow);
+
+    self.planeSkeleton = GetTransform(self.planeBody, "SkeletonGraphic"):GetComponent("SkeletonGraphic")
+    self.defendEffect = self.plane:FindChild("PW_Effect_Defend");
+    self.defendEffect:SetActive(self.defendEffectShow);
+    self.freeEffect = self.plane:FindChild("FreeEffect");
+    self.freeEffect:SetActive(self.freeEffectShow);
+
+    self.freeEffectCrit = self.plane:FindChild("FreeEffect_Crit");
+    self.freeEffectCrit:SetActive(self.freeEffectCritShow);
+
+    self.freeEffectSpeedup = self.plane:FindChild("FreeEffect_Speedup");
+    self.freeEffectSpeedup:SetActive(self.freeEffectSpeedupShow);
+
+    self:PlaneFlyAnim();
+end
+
+function Battery:SetPlanePos(x, y)
+    self.planePos.x = x;
+    self.planePos.y = y;
+    self.plane.position = self.planePos;
+end
+
+function Battery:AddPosition(x,y)
+    self.planePos.x = self.planePos.x + x;
+    self.planePos.y = self.planePos.y + y;
+
+    self.planePos.x = Mathf.Clamp(self.planePos.x,self.limitL,self.limitR);
+    self.planePos.y = Mathf.Clamp(self.planePos.y,self.limitB,self.limitT);
+
+    self.plane.position = self.planePos;
+
+    GC.Request.PlanePosSync({
+        x = self.planePos.x,
+        y = self.planePos.y,
+    })
+end
+
+----------------飞机相关----------------
+function Battery:InitBattery()
+    if self.battery then
+        GC.Extend.Destroy(self.battery.gameObject);
+    end
+
+    local name = "PW_Battery_".. self.level
+    local path = "Assets/Bundles/PW/PW_Prefab/Game/Battery/" .. name .. ".prefab"
+    self.battery = GC.Extend.LoadPrefab(path, GC.GameMgr.GetGameCanvas(), name);
+    self.battery.anchoredPosition = GC.Config.Position[self.chairId].batteryPos;
+
+    self.bottom = GetTransform(self.battery, "Bottom")
+    self.btnPlus = GetTransform(self.bottom, "BtnPlus")
+    self.btnPlus:SetActive(false);
+    self.btnMinus = GetTransform(self.bottom, "BtnMinus")
+    self.btnMinus:SetActive(false);
+    local btnSelBattery = GetTransform(self.bottom, "BtnSelBattery")
+    self.btnOtherInfo = GetTransform(self.bottom, "BtnOtherInfo")
+
+    self.btnTakeoffNode = GetTransform(self.battery, "TakeoffNode")
+    self.btnMaigicEmotion = GetTransform(self.battery, "BtnMagicEmotion")
+
+    if self.isSelf then
+        self.bottomSkeleton = self.bottom:GetComponent("SkeletonGraphic");
+        self.btnTakeoffNode.localPosition = GC.Config.Position[self.chairId].takeoffPos;
+        self.btnTakeoffNode.localScale = self:IsLeft() and Vector3(1, 1, 1) or Vector3(-1, 1, 1);
+        self.btnTakeoff = self.btnTakeoffNode:FindChild("BtnTakeoff");
+
+        local takeoffText = GetTransform(self.btnTakeoff, "Text")
+        takeoffText:SetText(GC.Data.Takeoff and GC.Config.Text.Land or GC.Config.Text.Takeoff);
+        takeoffText.localScale = self:IsLeft() and Vector3(1, 1, 1) or Vector3(-1, 1, 1);
+        local takeoffText = GetTransform(self.btnTakeoff, "Effect")
+        takeoffText:SetActive(GC.Data.Takeoff);
+
+        GC.Extend.AddClick(btnSelBattery, function()
+            if self:CheckCanChangeBattery() then
+                local view = GC.ViewMgr.OpenOnce("PW_SelectBatteryView");
+                view:EnterAction(self.level);
+            end
+        end)
+
+        GC.Extend.AddClick(self.btnPlus, function()
+            if self.btnIsHide then return end
+            self:AddRatio();
+        end)
+
+
+        GC.Extend.AddClick(self.btnMinus, function()
+            if self.btnIsHide then return end
+            self:MinusRatio();
+        end)
+
+        GC.Extend.AddClick(self.btnTakeoff, function()
+            self:Takeoff();
+        end)
+
+        btnSelBattery:SetActive(true)
+        self.btnOtherInfo:SetActive(false)
+    else
+        self.btnTakeoffNode:SetActive(false);
+        btnSelBattery:SetActive(false)
+        self.btnOtherInfo:SetActive(true)
+
+        self.btnMaigicEmotion.localPosition = GC.Config.Position[self.chairId].magicEmotionPos;
+        self.btnMaigicEmotion.localScale = self:IsLeft() and Vector3(1, 1, 1) or Vector3(-1, 1, 1);
+
+        GC.Extend.AddClick(self.btnOtherInfo, function()
+            GC.ViewMgr.OpenMsgbox("PW_UserInfo", self.chairId);
+        end)
+
+        GC.Extend.AddClick(self.btnMaigicEmotion, function()
+            if GC.Data.GetVipLevel(GC.Data.SelfChairId) >= GC.Data.MagicEmotionLimit then
+                local view = GC.ViewMgr.OpenOnce("PW_MagicEmotionView");
+                view:EnterAction(self:IsLeft(), self.chairId);
+            else
+                GC.HallShowTip(GC.Config.Text.VipLimit .. GC.Data.MagicEmotionLimit .. GC.Config.Text.CanSendMagicEmotion);
+            end
+        end)
+    end
+
+    -- 表情功能暂时屏蔽
+    self.btnMaigicEmotion:SetActive(false);
+
+    self.gun = self.battery:FindChild("Gun");
+    self.gun:SetActive(self.gunShow);
+
+    self.gunSkeleton = self.gun:FindChild("Body"):GetComponent("SkeletonGraphic");
+
+    self.shootPos = self.gun:FindChild("ShootPos");
+    self.shootPos:SetActive(false);
+
+    self.board = self.battery:FindChild("Board");
+    self.boardShow = true;
+    self.board:SetActive(self.boardShow);
+
+    self.score = self.board:FindChild("Score"):GetComponent("NumberRoller");
+    self.scorePos = self.board:FindChild("Score").position;
+    self.scoreNum = self.scoreNum or 0;
+
+    self.ratio = self.board:FindChild("Ratio"):GetComponent("Text");
+    self.ratioNum = self.ratioNum or 1;
+
+    self.medal = GetTransform(self.board, "Medal")
+    self.medal.localPosition = GC.Config.Position[self.chairId].medalPos;
+
+    self.mImgVipTag = GetTransform(self.board, "mImgVipTag")
+    self.mImgVipTag.localPosition = GC.Config.Position[self.chairId].vipTagPos;
+
+    self.medalIndex = self.medalIndex or 1;
+    self.vipTag = self.vipTag or false;
+
+    --金币飞向的位置
+    self.coin = self.board:FindChild("Coin");
+    self.coinPos = self.coin.position;
+    --飞机停靠位置
+    self.aprk = self.battery:FindChild("Aprk");
+    self.aprkPos = self.aprk.position;
+end
+
+function Battery:Takeoff()
+    if not self.canPlaneFly then return end
+
+    if GC.Data.Takeoff then
+        if self.planeCanBack then
+            GC.Request.Transform(0)
+            GC.Data.Takeoff = false;
+            GetTransform(self.btnTakeoff, "Effect"):SetActive(GC.Data.Takeoff);
+            GetTransform(self.btnTakeoff, "Text"):SetText(GC.Config.Text.Takeoff);
+        end
+    else
+        if self.planeCanLeave then
+            GC.Request.Transform(1)
+            GC.Data.Takeoff = true;
+            GetTransform(self.btnTakeoff, "Effect"):SetActive(GC.Data.Takeoff);
+            GetTransform(self.btnTakeoff, "Text"):SetText(GC.Config.Text.Land);
+            GC.HallShowTip(GC.Config.Text.OpenTakeoff);
+        end
+    end
+end
+
+function Battery:ReOnlineTakeoff()
+    GC.Data.Takeoff = false;
+    GetTransform(self.btnTakeoff, "Effect"):SetActive(GC.Data.Takeoff);
+    GetTransform(self.btnTakeoff, "Text"):SetText(GC.Config.Text.Takeoff);
+end
+
+function Battery:IsLeft()
+    return self.chairId == 1;
+end
+
+function Battery:AddRatio()
+    -- 打点(切换倍数 加)
+    GC.DataReport.ChangeBatteryMultiple(self.ratioNum, 1)
+    GC.Request.ModRatio(1)
+end
+
+function Battery:MinusRatio()
+    -- 打点(切换倍数 减)
+    GC.DataReport.ChangeBatteryMultiple(self.ratioNum, 0)
+    GC.Request.ModRatio(-1)
+end
+
+function Battery:SetScore(score, anim)
+    local scoreStr = tostring(score)
+    if not self.isSelf then
+        local str = ""
+        local k = 0;
+        if #scoreStr - 2 > 3 then
+            k = 3
+        else
+            k = #scoreStr - 2
+        end
+        local sub1 = string.sub(scoreStr, -2, -1)
+        for i = 1, k do
+            str = str .. "+"
+        end
+        local sub2 = string.sub(scoreStr, 1, #scoreStr - k - 2)
+        scoreStr = sub2 .. str .. sub1
+    end
+    self.scoreNum = score;
+    self.score.text = scoreStr;
+    if anim then
+        local key = GC.Extend.RunAction(self.coin, {
+            {"scaleTo", 1, 1, 0.1},
+            {"scaleTo", 0.8, 0.8, 0.1}
+        });
+        table.insert(self.actionKey, key);
+    end
+end
+
+--- 设置勋章
+--- @param index number 索引
+function Battery:SetMedal(index)
+    self.medalIndex = index;
+    self.medal:SetSprite(GC.Config.MedalConfig[self.medalIndex].image);
+end
+
+--- 设置会员状态
+--- @param status boolean 状态
+function Battery:SetVipTag(status)
+    self.vipTag = status;
+    self.medal:SetActive(not status)
+    self.mImgVipTag:SetActive(status)
+end
+
+function Battery:SetRatio(ratio)
+    self.ratioNum = ratio;
+    self.ratio.text = ratio;
+end
+
+function Battery:SetAutoShoot(flag)
+    self.autoShoot = flag;
+end
+
+function Battery:SetScatter(flag)
+    self.scatter = flag;
+end
+
+function Battery:GetAwardNumPos(originUid)
+    if self.awardFrameList[originUid] then
+        return self.awardFrameList[originUid]:GetNumPos();
+    else
+        return self.scorePos;
+    end
+end
+
+function Battery:AddAwardNum(originUid, score)
+    if self.awardFrameList[originUid] then
+        if self.isSelf then
+            SoundMgr:PlaySound(GC.SoundConfig.AwardFrameAddScore);
+        end
+        self.awardFrameList[originUid]:AddScore(score);
+        -- if self.isSelf then
+        --     GC.DataReport.AddFreeModeScore(originUid,score);
+        -- end
+    else
+
+        --备注：如果被销毁掉 可以在这里额外创建新的计分效果
+
+
+        --如果这个框提前被销毁了, 那直接加钱
+        GC.Data.AddScore(self.chairId, score);
+    end
+end
+
+function Battery:CreateAwardFrame(originUid, flag)
+    if not self.awardFrameList[originUid] then
+        self.awardFrameNum = self.awardFrameNum + 1;
+        local frame = GC.EffectMgr.CreateEffect("AwardFrameEffect", "PW_Effect_AwardFrame_" .. flag, self.chairId, {
+            flag = flag,
+            pos = Vector3(self.aprkPos.x, self.aprkPos.y, 0);
+        })
+        frame:SetPos(Vector3(self.aprkPos.x, self.aprkPos.y + self.awardFrameNum * 1.7 + 3.5, 0));
+        self.awardFrameList[originUid] = frame;
+    end
+
+    if self.isSelf then
+        -- GC.DataReport.AddFreeModeOrigin(originUid, flag);
+    end
+end
+
+function Battery:DestroyAllAwardFrame()
+    local tab = DeepCopy(self.awardFrameList)
+    -- local tab = self.awardFrameList
+    for k, _ in pairs(tab) do
+        self:SettleAward(k)
+    end
+end
+
+-- 完成结算
+function Battery:CheckSettleAward(originUid, return_score)
+    if self.checkSettleKeyList[originUid] then return end
+
+    self.checkSettleKeyList[originUid] = GC.Extend.StartTimer(function()
+        if not GC.EffectMgr.HadEffectFrom(self.chairId,originUid) then
+            self:SettleAward(originUid, return_score);
+            GC.Extend.StopTimer(self.checkSettleKeyList[originUid]);
+            self.checkSettleKeyList[originUid] = nil;
+        end
+    end, 1);
+end
+
+function Battery:SettleAward(originUid, return_score)
+    local returnScore = return_score or 0
+    if self.awardFrameList[originUid] then
+        self.awardFrameNum = self.awardFrameNum - 1;
+        local frame = self.awardFrameList[originUid];
+        local numList = frame:GetRecordScoreList();
+        local num = returnScore;
+        for _,v in ipairs(numList) do
+            num = num + v;
+        end
+        local flag = frame:GetFlag();
+        frame:DestroySelf();
+
+        self.awardFrameList[originUid] = nil;
+        if num > 0 then
+            if flag == "Shark" then
+                local baseValue = num / self.ratioNum;
+                local data = {
+                    chair = self.chairId,
+                    multipleList = {},
+                    bulletType = GC.Config.BulletType.Normal,
+                    earn = num,
+                }
+                if GC.Config.CheckUseFuJiaTianXia(baseValue) then
+                    GC.EffectMgr.UseFuJiaTianXiaEffect(self.chairId, nil, 1000, data);
+                elseif GC.Config.CheckUseBaoFu(baseValue) then
+                    GC.EffectMgr.UseBaoFuEffect(self.chairId, nil, 1000, data);
+                else
+                    GC.EffectMgr.UseNvShenEffect(self.chairId, nil, 1000, data);
+                end
+            elseif flag == "Free" then
+                if self.isSelf then
+                    SoundMgr:PlaySound(GC.SoundConfig.Settle_Free);
+                end
+
+                GC.EffectMgr.CreateEffect("SettleEffect","PW_Effect_Settle_Free", self.chairId, {
+                    pos =  self:GetSettlePos(),
+                    num = num,
+                    callBack = function()
+                        GC.Data.AddScore(self.chairId, num);
+                        GC.EffectMgr.ColumnEffect(self.chairId, num);
+                    end,
+                    isSelf = self.isSelf,
+                })
+            elseif flag == "Hole" then
+                if self.isSelf then
+                    SoundMgr:PlaySound(GC.SoundConfig.Settle_Hole);
+                end
+
+                GC.EffectMgr.CreateEffect("SettleEffect","PW_Effect_Settle_Hole", self.chairId, {
+                    pos = self:GetSettlePos(),
+                    num = num,
+                    callBack = function()
+                        GC.Data.AddScore(self.chairId, num);
+                        GC.EffectMgr.ColumnEffect(self.chairId, num);
+                    end,
+                    isSelf = self.isSelf,
+                })
+            elseif flag == "DialWeapon1" or flag == "DialWeapon2" or flag == "DialWeapon3" or flag == "DialWeapon4" or flag == "DialWeapon5" then
+                local dialWeaponType = frame:GetDialWeaponType();
+                if self.isSelf then
+                    SoundMgr:PlaySound(GC.SoundConfig.Settle_BaoFu1);
+                end
+
+                GC.EffectMgr.CreateEffect("SettleEffect", "PW_Effect_Settle_DialWeapon", self.chairId, {
+                    num = num,
+                    callBack = function()
+                        GC.Data.AddScore(self.chairId, num);
+                        GC.EffectMgr.ColumnEffect(self.chairId, num);
+                    end,
+                    pos =  self:GetSettlePos(),
+                    isSelf = self.isSelf,
+                    ratio = ratio,
+                    isDialWeapon = true,
+                    dialWeaponType = dialWeaponType;
+                })
+            elseif flag == "WreckingBall" then
+                GC.EffectMgr.CreateEffect("GeneralSettle", "PW_Effect_Settle_WreckingBall_" .. (self.isSelf and "Self" or "Other"), self.chairId, {
+                    num = num,
+                    callback = function(pos)
+                        GC.Data.AddScore(self.chairId, num);
+                        GC.EffectMgr.ColumnEffect(self.chairId, num);
+                    end,
+                    pos = self.isSelf and Vector3.zero or self:GetSettlePos() + Vector3(0, 2, 0),
+                    isSelf = self.isSelf,
+                    ratio = 0,
+                    scale = Vector3.one * (self.isSelf and 1 or 0.6),
+                })
+            elseif flag == "IronFist" or flag == "GammaStorm" or flag == "Symmetra" then
+                GC.EffectMgr.CreatePropWeaponSettle(self.chairId, flag, { earn = num });
+            elseif flag == "FlameStrike" then
+                GC.EffectMgr.CreateEffect("GeneralSettle", "PW_Effect_Settle_FlameStrike_" .. (self.isSelf and "Self" or "Other"), self.chairId, {
+                    num = num,
+                    callback = function(pos)
+                        GC.Data.AddScore(self.chairId, num);
+                        GC.EffectMgr.ColumnEffect(self.chairId, num);
+                    end,
+                    pos = self.isSelf and Vector3.zero or self:GetSettlePos() + Vector3(0, 2, 0),
+                    isSelf = self.isSelf,
+                    ratio = ratio,
+                    scale = Vector3.one * (self.isSelf and 1 or 0.6),
+                })
+            end
+        end
+
+        local num = 0;
+        for _,v in pairs(self.awardFrameList) do
+            num = num + 1;
+            v:SetPos(Vector3(self.aprkPos.x,self.aprkPos.y + num * 1.7 + 3.5,0));
+        end
+    end
+end
+
+function Battery:IsFreeMode()
+    return self.bulletType == GC.Config.BulletType.Free;
+end
+
+function Battery:SetFreeMode(buffConfig, ratio, crit)
+    --第一次进入的时候调用
+    if #self.freeBuffList == 0 then
+        self:HideBtn();
+        self:ShowFreeFrame();
+    end
+    local buff;
+    if self:IsLeft() then
+        buff = GC.EffectMgr.CreateEffect("FreeItemEffect", "PW_Effect_FreeItem", self.chairId, {
+            parent = self.freeFrame:FindChild("Frame/Items"),
+            localPos = Vector3(12 - #self.freeBuffList * 60, 0, 0),
+            buff = buffConfig,
+            ratio = ratio,
+            crit = crit,
+        })
+        buff:Offset(-60, 0);
+        buff:Move(60, 0);
+    else
+        buff = GC.EffectMgr.CreateEffect("FreeItemEffect", "PW_Effect_FreeItem", self.chairId, {
+            parent = self.freeFrame:FindChild("Frame/Items"),
+            localPos = Vector3(-12 + #self.freeBuffList * 60, 0, 0);
+            buff = buffConfig,
+            ratio = ratio,
+            crit = crit,
+        })
+        buff:Offset(60, 0);
+        buff:Move(-60, 0);
+    end
+
+    table.insert(self.freeBuffList, buff);
+    self.freeFrame:FindChild("Frame/Num"):SetText(#self.freeBuffList);
+
+    --只有一个buff时候才会调用也就是第一次进入的时候调用
+    if #self.freeBuffList == 1 then
+        self.freeEffectShow = self.isSelf;
+        self.freeEffect:SetActive(self.freeEffectShow);
+        self:SetCurUseBuff();
+    end
+end
+
+function Battery:FinishFreeMode()
+    --- 2023/9/11 取消免费子弹不能锁鱼的功能
+    -- if self.isSelf then
+    --     -- 如果是自己结束了免费模式, 那么要检查是否重新开启锁定功能
+    --     GC.GameInstance:FreeModelOpenLock()
+    -- end
+
+    self.freeBuffList = {};
+    self.buffFinish = true
+    self.bulletType = 0;
+    self.shootSpeedUpRatio = 1;
+    self.freeTimeBegin = false;
+
+    self:HideFreeFrame();
+    self:ShowBtn();
+    self:SetRatio(self.ratioNum);
+end
+
+function Battery:SetCurUseBuff()
+    local buff = self.freeBuffList[1];
+    buff:SetIsUse(true);
+
+    self.bulletType = GC.Config.BulletType.Free;
+    self.freeTimeBegin = true;
+    self.freeTimeRecord = buff:GetTime();
+    self.freeBuffUId = buff:GetBuffUid();
+    self.freeEffectCritShow = false;
+    self.freeEffectCrit:SetActive(self.freeEffectCritShow);
+    self.freeEffectSpeedupShow = false;
+    self.freeEffectSpeedup:SetActive(self.freeEffectSpeedupShow);
+    self.shootSpeedUpRatio = 1;
+
+    for i,v in ipairs(buff:GetDesc()) do
+        local compose = buff:GetCompose()[i];
+        GC.EffectMgr.CreateEffect("FreeEffectText", "PW_Effect_FreeText_" .. compose, self.chairId, {
+            pos = Vector3(self.aprkPos.x, self.aprkPos.y + 1.5, 0),
+            text = v,
+            delay = i * 0.3,
+        })
+
+        if compose == 3 then
+            self.freeEffectCritShow = self.isSelf;
+            self.freeEffectCrit:SetActive(self.freeEffectCritShow);
+        elseif compose == 4 then
+            self.freeEffectSpeedupShow = self.isSelf;
+            self.freeEffectSpeedup:SetActive(self.freeEffectSpeedupShow);
+        end
+    end
+
+    self.freeBuff = GC.EffectMgr.CreateEffect("FreeItemEffect","PW_Effect_FreeItem",self.chairId,{
+        parent = self.freeImage,
+        pos = self.freeImage.position,
+        scale = 0.6,
+        buff = buff:GetBuff(),
+        ratio = buff:GetRatio(),
+        hideRatio = true;
+    })
+
+    self.freeRatioNum = buff:GetRatio();
+    self.shootSpeedUpRatio = buff:GetSpeedupRatio();
+    self.ratio.text = self.freeRatioNum;
+    self.buffFinish = false
+end
+
+function Battery:UseNextBuff()
+    Dump(self.freeBuffList, " 用下一个buff")
+    if self.freeBuff then
+        self.freeBuff:DestroySelf();
+        self.freeBuff = nil
+    end
+
+    local curBuff = table.remove(self.freeBuffList, 1);
+    if curBuff then
+        curBuff:DestroySelf();
+    end
+
+    local offsetX,offsetY;
+    if self:IsLeft() then
+        offsetX = 60;
+        offsetY = 0;
+    else
+        offsetX = -60;
+        offsetY = 0;
+    end
+
+    if #self.freeBuffList > 0 then
+        for _,buff in ipairs(self.freeBuffList) do
+            buff:Move(offsetX, offsetY);
+        end
+        self.freeFrame:FindChild("Frame/Num"):SetText(#self.freeBuffList);
+
+        self:SetCurUseBuff();
+    else
+        self:FinishFreeMode();
+    end
+end
+
+function Battery:FreeModeUpdate(dt)
+    if self.freeTimeBegin then
+        self.freeTimeRecord = self.freeTimeRecord - dt;
+        if self.freeTimeRecord <= 0 then
+            self.freeTimeRecord = 0;
+
+            if not self.buffFinish then
+                -- self.buffFinish = true
+                GC.Request.BuffFinish(0, self.freeBuffUId)
+            end
+        end
+        self.freeTimeText:SetText(string.format("%.1f",self.freeTimeRecord));
+    end
+end
+
+function Battery:SetCanShoot(flag)
+    self.canShoot = flag;
+end
+
+--设置炮台是否因为转盘武器可以发射
+function Battery:SetDialWeaponCanShoot(flag)
+    self.DialWeaponCanShoot = flag;
+end
+
+function Battery:AdjustAnglesByPos(pos)
+    local worldPos = self.gun.position;
+    local angles = Mathf.Atan2((pos.y - worldPos.y),(pos.x - worldPos.x)) * Mathf.Rad2Deg;
+    self:SetAngles(angles - 90);
+end
+
+function Battery:CanShoot()
+    --- 测试代码, 免费模式下测试人员手动发射
+    -- return self.canShoot and (GC.BgMgr.IsPress() or self.autoShoot or GC.EnemyMgr.GetLockEnemy(self.chairId));
+
+    --- 正常情况, 免费模式也是自动发射的
+    return self:IsFreeMode() or self.canShoot and (GC.BgMgr.IsPress() or self.autoShoot or GC.EnemyMgr.GetLockEnemy(self.chairId));
+end
+
+function Battery:ShootUpdate(dt)
+    if self:CanShoot() then
+        if not self.isPlaneState then
+            local lockEnemy = GC.EnemyMgr.GetLockEnemy(self.chairId);
+            if lockEnemy then
+                self:AdjustAnglesByPos(lockEnemy:GetLockPos(self.chairId));
+            end
+        end
+
+        if self.shootInterval <= 0 then
+            self.shootInterval = self.shootInterval + self.shootLimitTime / self.shootSpeedUpRatio;
+            self:Shoot();
+        end
+    end
+
+    if self.shootInterval > 0 then
+        self.shootInterval = self.shootInterval - dt;
+    end
+end
+
+function Battery:MoveUpdate()
+    if GC.Extend.IsTouch(0) then
+        local pos = self.cam:ScreenToWorldPoint(GC.Extend.GetTouchPos(0));
+        if not self.planePrePos  then
+            self.planePrePos = pos;
+        end
+        local deltaX = pos.x - self.planePrePos.x;
+        local deltaY = pos.y - self.planePrePos.y;
+        if deltaX ~= 0 or deltaY ~= 0 then
+            self:AddPosition(deltaX,deltaY);
+            self.planePrePos = pos;
+        end
+    else
+        self.planePrePos = nil;
+    end
+end
+
+function Battery:Update()
+    if not self.canUpdate then return end
+
+    local dt = Time.deltaTime;
+    if self.isSelf then
+        self:ShootUpdate(dt);
+
+        if self.isPlaneState then
+            self:MoveUpdate();
+        end
+    end
+
+    if self:IsFreeMode() then
+        self:FreeModeUpdate(dt);
+    end
+end
+
+function Battery:GetFreeBulletLevel()
+    if not self.freeBuff then
+        return self.level;
+    end
+
+    local compose = self.freeBuff:GetCompose();
+
+    local split = false;
+    local light = false;
+    local crit = false;
+    local speedup = false;
+
+    for i,v in ipairs(compose) do
+        if v == 1 then
+            split = true;
+        elseif v == 2 then
+            light = true;
+        elseif v == 3 then
+            crit = true;
+        elseif v == 4 then
+            speedup = true;
+        end
+    end
+
+    local level = self.level;
+
+    if split and light then
+        level = "SplitAndLight";
+    elseif split then
+        level = "Split";
+    elseif light then
+        level = "Light";
+    elseif crit then
+        level = "Crit";
+    elseif speedup then
+        level = "Speedup";
+    end
+
+    return level;
+end
+
+function Battery:Shoot(data)
+    if data then
+        self:SetAngles(data.angle);
+        self:SetScatter(data.scatter == 3);
+        self.bulletType = data.bulletType;
+
+        if not self.isSelf and data.score then
+            local scoreStr = tostring(data.score)
+            local str = ""
+            local k = 0;
+            if #scoreStr - 2 > 3 then
+                k = 3
+            else
+                k = #scoreStr - 2
+            end
+            local sub1 = string.sub(scoreStr , -2 , -1)
+            for i = 1 , k do
+                str = str .."+"
+            end
+            local sub2 = string.sub(scoreStr , 1 , #scoreStr - k - 2)
+            scoreStr = sub2 .. str .. sub1
+            self.scoreNum = data.score;
+            self.score.text = scoreStr;
+        end
+    end
+
+    if not self.isPlaneState and self.canUpdate then
+        self.gunSkeleton.AnimationState:SetAnimation(0,"shot",false);
+        self.shootPos:SetActive(false);
+        self.shootPos:SetActive(true);
+    end
+
+    local bulletNum,level,ratio;
+
+    if self:IsFreeMode() then
+        ratio = self.freeRatioNum;
+        bulletNum = 1;
+        level = self:GetFreeBulletLevel();
+    else
+        ratio = self.ratioNum;
+        bulletNum = self.scatter and 3 or 1;
+        level = self.level;
+    end
+
+    GC.BulletMgr.CreateBullet(self.chairId, {
+        ratio = ratio,
+        pos = self.isPlaneState and self.planePos or self.shootPos.position,
+        angles = self.isPlaneState and 0 or self.shootAngles,
+        bulletNum = bulletNum,
+        level = level,
+        bulletType = self.bulletType,
+        sourceUID = self.freeBuffUId,
+        isPlane = self.isPlaneState,
+    })
+
+    if self.isSelf then
+        SoundMgr:PlaySound(GC.SoundConfig.Shoot);
+    end
+end
+
+function Battery:SetAngles(angles)
+	angles = Mathf.Clamp(angles,-75,75);
+	self.shootAngles = angles;
+	self.gun.localEulerAngles = Vector3(0,0,angles);
+end
+
+function Battery:IsPlaneCanLeave()
+    return self.planeCanLeave;
+end
+
+function Battery:IsPlaneCanBack()
+    return self.planeCanBack;
+end
+
+function Battery:IsPlane()
+    return self.isPlaneState;
+end
+
+function Battery:GetAprkPos()
+    return self.aprkPos;
+end
+
+function Battery:GetSettlePos()
+    return Vector3(self.aprkPos.x,self.aprkPos.y + 1.5,0);
+end
+
+function Battery:GetCoinPos()
+    return self.coinPos;
+end
+
+function Battery:GetScorePos()
+    return self.scorePos;
+end
+
+------------------------action--------------------------
+--入场动画
+function Battery:EnterAction(immediately)
+    self:SetPlanePos(self.aprkPos.x,self.aprkPos.y);
+    if self.isSelf then
+        if immediately then
+            self:ShowBtn();
+        else
+            SoundMgr:PlaySound(GC.SoundConfig.Enter);
+
+            self.btnIsHide = false;
+            self.planeCanLeave = false;
+            self.planeCanBack = true;
+
+            self.planeBodyShow = true
+            self.planeBody:SetActive(self.planeBodyShow);
+
+            self.defendEffectShow = true;
+            self.defendEffect:SetActive(self.defendEffectShow);
+
+            self.gunShow = false;
+            self.gun:SetActive(self.gunShow);
+
+            self.boardShow = false;
+            self.board:SetActive(self.boardShow);
+
+            self.btnTakeoff:SetActive(false);
+            self.canUpdate = false;
+
+            self.bottomSkeleton.AnimationState:SetAnimation(0, "out", false);
+            self.bottomSkeleton:Update(0.1);
+
+            self:SetPlanePos(self.planePos.x,-15);
+            local key = GC.Extend.RunAction(self.plane, {
+                {
+                    "to", 0, 100, 0.5,function(value)
+                        local t = value * 0.01;
+                        local x = self.planePos.x + (self.aprkPos.x - self.planePos.x) * t;
+                        local y = self.planePos.y + (-7 - self.planePos.y) * t;
+                        self.plane.position = Vector3(x, y, self.planePos.z);
+                    end, ease = GC.Action.EInQuart,},
+                {
+                    "delay", 0.3, onEnd = function()
+                        self:SetPlanePos(self.aprkPos.x, -7);
+                        self:PlaneBack();
+                    end
+                }
+            });
+            table.insert(self.actionKey, key);
+        end
+    end
+end
+
+--飞机回归炮台
+function Battery:PlaneBack()
+    if not self.planeCanBack then return end
+    self.planeCanBack = false;
+    self.isPlaneState = false;
+    self.planePrePos = nil;
+    self.canUpdate = false;
+    self.defendEffectShow = false;
+    self.defendEffect:SetActive(self.defendEffectShow);
+
+    local key = GC.Extend.RunAction(self.plane,{
+        {
+            "to", 0, 100, 0.5, function(value)
+                local t = value * 0.01;
+                local x = self.planePos.x + (self.aprkPos.x - self.planePos.x) * t;
+                local y = self.planePos.y + (self.aprkPos.y - self.planePos.y) * t;
+                self.plane.position = Vector3(x, y, self.planePos.z);
+            end,
+            ease = GC.Action.EOutQuart,
+            onEnd = function()
+                if self.isSelf then
+                    SoundMgr:PlaySound(GC.SoundConfig.PlaneBack);
+                end
+                self:SetPlanePos(self.aprkPos.x, self.aprkPos.y);
+                self:PlaneBackAnim();
+            end
+        },
+        {
+            "delay", 0.95, onEnd = function()
+                self:ShowGun();
+            end
+        },
+        {
+            "delay", 0.5, onEnd = function()
+                self.planeCanLeave = true;
+                self.canUpdate = true;
+            end
+        }
+    });
+    table.insert(self.actionKey, key);
+end
+
+--飞机离开炮台
+function Battery:PlaneLeave(immediately)
+    if not self.planeCanLeave then return end
+
+    local aimPos = Vector2(self.planePos.x,self.planePos.y + 2);
+    self:SetAngles(0);
+
+    self.gunSkeleton.AnimationState:SetAnimation(0, "trans", false);
+    self.planeCanLeave = false;
+
+    if immediately then
+        self.canUpdate = true;
+
+        self.gunShow = false;
+        self.gun:SetActive(self.gunShow);
+
+        self.planeBodyShow = true;
+        self.planeBody:SetActive(self.planeBodyShow);
+
+        self:PlaneFlyAnim();
+
+        self.defendEffectShow = self.isSelf;
+        self.defendEffect:SetActive(self.defendEffectShow);
+
+        self.planeCanBack = true;
+        self.isPlaneState = true;
+
+        self:SetPlanePos(aimPos.x, aimPos.y);
+    else
+        self.canUpdate = false;
+        if self.isSelf then
+            SoundMgr:PlaySound(GC.SoundConfig.PlaneLeave);
+        end
+        local key = GC.Extend.RunAction(self.gun, {
+            {"delay", 1.2, onEnd = function()
+                self.gunShow = false;
+                self.gun:SetActive(self.gunShow);
+
+                self.planeBodyShow = true;
+                self.planeBody:SetActive(self.planeBodyShow);
+
+                self:PlaneLeaveAnim();
+                local key = GC.Extend.RunAction(self.plane,{
+                        "to", 0, 100, 1, function(value)
+                            local t = value * 0.01;
+                            local x = self.planePos.x + (aimPos.x - self.planePos.x) * t;
+                            local y = self.planePos.y + (aimPos.y - self.planePos.y) * t;
+                            self.plane.position = Vector3(x, y, self.planePos.z);
+                        end,
+                        onEnd = function()
+                            self:SetPlanePos(aimPos.x, aimPos.y);
+
+                            self.planeCanBack = true;
+                            self.isPlaneState = true;
+                            self.canUpdate = true;
+
+                            if self.isSelf then
+                                GC.Request.PlanePosSync({
+                                    x = self.planePos.x,
+                                    y = self.planePos.y,
+                                })
+                                self.defendEffectShow = true;
+                                self.defendEffect:SetActive(self.defendEffectShow);
+                            else
+                                self.defendEffectShow = false;
+                                self.defendEffect:SetActive(self.defendEffectShow);
+                            end
+                            if self.isSelf and GC.ViewMgr.GetView("PW_DialWeaponView") ~= nil then
+                                --起飞期间打开轮盘武器
+                                self:Takeoff()
+                            end
+                        end
+                    });
+                table.insert(self.actionKey, key);
+            end}
+        });
+        table.insert(self.actionKey, key);
+    end
+end
+
+function Battery:PlaneFlyAnim()
+    self.planeSkeleton.AnimationState:SetAnimation(0, "stand01", true);
+end
+
+--离开动画的处理
+function Battery:PlaneLeaveAnim()
+    self.planeSkeleton.AnimationState:SetAnimation(0, "trans", false);
+    local key = GC.Extend.RunAction(self.plane, {
+        {
+            "delay", 1, onEnd = function()
+                self:PlaneFlyAnim();
+            end
+        }
+    });
+    table.insert(self.actionKey,key);
+end
+
+--回归动画的处理
+function Battery:PlaneBackAnim()
+    self.planeSkeleton.AnimationState:SetAnimation(0, "back", false);
+    local key = GC.Extend.RunAction(self.plane, {
+        {
+            "delay", 1, onEnd = function()
+                self.planeBodyShow = false;
+                self.planeBody:SetActive(self.planeBodyShow);
+            end
+        }
+    });
+    table.insert(self.actionKey,key);
+end
+
+function Battery:ShowBoard()
+    if not self.isSelf then return end
+    if self.boardShow then return end
+    self.boardShow = true;
+    self.board:SetActive(self.boardShow);
+    local pos = self.board.localPosition;
+    self.board.localPosition = Vector3(pos.x,pos.y - 100,pos.z);
+
+    local key = GC.Extend.RunAction(self.board,
+        {"localMoveTo",pos.x,pos.y,0.3,ease = GC.Action.EOutBack}
+    );
+    table.insert(self.actionKey,key);
+
+    self.btnTakeoff:SetActive(true);
+    local pos = self.btnTakeoff.localPosition;
+    self.btnTakeoff.localPosition = Vector3(pos.x - 100,pos.y,pos.z);
+    local key = GC.Extend.RunAction(self.btnTakeoff,
+        {"localMoveTo",pos.x,pos.y,0.3,ease = GC.Action.EOutBack}
+    );
+    table.insert(self.actionKey,key);
+
+    self:ShowBtn();
+end
+
+function Battery:ActiveFreeTimeAndImagePos()
+    self.freeImage:SetActive(true);
+    self.freeImage.position = self.bottom:FindChild("FreeImagePos").position;
+    self.freeTime:SetActive(true);
+    self.freeTime.position = self.bottom:FindChild("FreeTimePos").position;
+end
+
+function Battery:DeactiveFreeTimeAndImagePos()
+    self.freeImage:SetActive(false);
+    self.freeTime:SetActive(false);
+end
+
+function Battery:ShowFreeFrame()
+    self.freeFrame:SetActive(true);
+
+    self.freeTimeRecord = 0;
+    self.freeRatioNum = 0;
+    self.freeBuff = nil;
+    self.freeBuffUId = nil;
+    self.freeEffect:SetActive(false);
+    self.freeEffectCrit:SetActive(false);
+    self.freeEffectSpeedup:SetActive(false);
+
+    if self.isSelf then
+        self.freeFullScreenEffect = GC.EffectMgr.CreateEffect("NormalEffect", "PW_Effect_FullScreen_FreeMode", self.chairId, {
+            pos = Vector3(0, 0, 0);
+            scale = 1;
+        })
+        self.freeFullScreenEffect:SetFullScreen()
+        SoundMgr:PlayBackMusic(GC.SoundConfig.BgFree);
+
+        self:DeactiveFreeTimeAndImagePos();
+        GC.Extend.StopAction(self.freeShowFrameActionKey);
+
+        local posX = GC.GameMgr.GetGameCanvasWidth() * 0.5;
+        local posY = GC.GameMgr.GetGameCanvasHeight() * 0.5;
+        if self:IsLeft() then
+            self.freeFrame.localPosition = Vector2(-posX - 200,-posY);
+            self.freeShowFrameActionKey = GC.Extend.RunAction(self.freeFrame,
+                {"localMoveTo",-posX,-posY,0.4,onEnd = function()
+                    self:ActiveFreeTimeAndImagePos();
+                end}
+            );
+        else
+            self.freeFrame.localPosition = Vector2(posX + 200,-posY);
+            self.freeShowFrameActionKey = GC.Extend.RunAction(self.freeFrame,
+                {"localMoveTo",posX,-posY,0.4,onEnd = function()
+                    self:ActiveFreeTimeAndImagePos();
+                end}
+            );
+        end
+        self.freeFrame:FindChild("Frame"):SetActive(true);
+    else
+        self:ActiveFreeTimeAndImagePos();
+        self.freeFrame:FindChild("Frame"):SetActive(false);
+    end
+end
+
+function Battery:HideFreeFrame()
+    self.freeEffectShow = false;
+    self.freeEffect:SetActive(self.freeEffectShow);
+    self.freeEffectCritShow = false;
+    self.freeEffectCrit:SetActive(self.freeEffectCritShow);
+    self.freeEffectSpeedupShow = false;
+    self.freeEffectSpeedup:SetActive(self.freeEffectSpeedupShow);
+
+    if self.isSelf then
+        if self.freeFullScreenEffect then
+            self.freeFullScreenEffect:DestroySelf();
+            self.freeFullScreenEffect = nil;
+            SoundMgr:PlayBackMusic(GC.SoundConfig.BG);
+        end
+
+        GC.Extend.StopAction(self.freeShowFrameActionKey);
+
+        self:DeactiveFreeTimeAndImagePos();
+
+        local posX = GC.GameMgr.GetGameCanvasWidth() * 0.5;
+        local posY = GC.GameMgr.GetGameCanvasHeight() * 0.5;
+        if self:IsLeft() then
+            self.freeShowFrameActionKey = GC.Extend.RunAction(self.freeFrame,
+                {"localMoveTo",-posX - 200,-posY,0.3,onEnd = function()
+                    self.freeFrame:SetActive(false);
+                end}
+            );
+        else
+            self.freeShowFrameActionKey = GC.Extend.RunAction(self.freeFrame,
+                {"localMoveTo",posX + 200,-posY,0.3,onEnd = function()
+                    self.freeFrame:SetActive(false);
+                end}
+            );
+        end
+    else
+        self:DeactiveFreeTimeAndImagePos();
+        self.freeFrame:SetActive(false);
+    end
+end
+
+function Battery:ShowBtn()
+    if not self.isSelf then return end
+
+    self.btnIsHide = false;
+
+    self.bottomSkeleton.AnimationState:SetAnimation(0,"open",false);
+
+    GC.Extend.StopAction(self.btnActionKey1);
+    GC.Extend.StopAction(self.btnActionKey2);
+
+    self.btnPlus:SetActive(true);
+    self.btnPlus.localScale = Vector3(0,0,0);
+
+    self.btnMinus:SetActive(true);
+    self.btnMinus.localScale = Vector3(0,0,0);
+
+    self.btnActionKey1 = GC.Extend.RunAction(self.btnPlus,
+        {"scaleTo",1,1,0.3,delay = 0.3}
+    );
+    self.btnActionKey2 = GC.Extend.RunAction(self.btnMinus,
+        {"scaleTo",1,1,0.3,delay = 0.3}
+    );
+end
+
+function Battery:HideBtn()
+    if not self.isSelf then return end
+
+    self.btnIsHide = true;
+
+    self.bottomSkeleton.AnimationState:SetAnimation(0,"close",false);
+
+    GC.Extend.StopAction(self.btnActionKey1);
+    GC.Extend.StopAction(self.btnActionKey2);
+
+    self.btnActionKey1 = GC.Extend.RunAction(self.btnPlus,
+        {"scaleTo",0,0,0.3,onEnd = function()
+            self.btnPlus:SetActive(false);
+        end}
+    );
+
+    self.btnActionKey2 = GC.Extend.RunAction(self.btnMinus,
+        {"scaleTo",0,0,0.3,onEnd = function()
+            self.btnMinus:SetActive(false);
+        end}
+    );
+end
+
+function Battery:ShowGun()
+    self.gunSkeleton.AnimationState:SetAnimation(0,"out",false);
+    self.gunSkeleton:Update(0.1);
+    self.gunShow = true;
+    self.gun:SetActive(self.gunShow);
+
+    self:ShowBoard();
+end
+
+function Battery:CreateFreeLotteryTip()
+    self.freeLotteryTip = GC.EffectMgr.CreateEffect("FreeLotteryTipEffect","PW_Effect_FreeLottery_Tip",self.chairId,{
+        pos = self:GetSettlePos();
+    })
+end
+
+function Battery:ShowFreeLotteryTipResult(reward)
+    if self.freeLotteryTip then
+        self.freeLotteryTip:ShowResult(reward);
+    end
+end
+
+function Battery:RemoveFreeLotteryTip()
+    if self.freeLotteryTip then
+        self.freeLotteryTip:DestroySelf();
+        self.freeLotteryTip = nil;
+    end
+end
+
+
+function Battery:CreatePiggybankTip()
+    self.piggybankTip = GC.EffectMgr.CreateEffect("PiggybankTipEffect","PW_Effect_Piggybank_Tip",self.chairId,{
+        pos = self:GetSettlePos();
+    })
+end
+
+function Battery:SetPiggybankResult(rewardList)
+    if self.piggybankTip then
+        self.piggybankTip:SetResult(rewardList);
+    end
+end
+
+function Battery:ShowPiggybankResult()
+    if self.piggybankTip then
+        self.piggybankTip:ShowResult();
+    end
+end
+
+function Battery:RemovePiggybankTip()
+    if self.piggybankTip then
+        self.piggybankTip:DestroySelf();
+        self.piggybankTip = nil;
+    end
+end
+
+function Battery:CreateDialWeaponTip()
+    self.dialWeaponTip = GC.EffectMgr.CreateEffect("DialWeaponTipEffect","PW_Effect_DialWeapon_Tip",self.chairId,{
+        pos = self:GetSettlePos();
+    })
+end
+
+function Battery:CreateDropChipTip(dataTip)
+    local delayTime = dataTip.delayTime and dataTip.delayTime or 0;
+    GC.EffectMgr.CreateEffect("DropChipTipEffect","PW_Effect_DropChip_Tip",self.chairId,{
+        pos = dataTip.pos,
+        delayTime = dataTip.delayTime,
+    })
+end
+
+function Battery:RemoveDialWeaponTip()
+    if self.dialWeaponTip then
+        self.dialWeaponTip:DestroySelf();
+        self.dialWeaponTip = nil;
+    end
+end
+------------------------action--------------------------
+
+function Battery:OnDestroy()
+    for i,v in ipairs(self.actionKey) do
+        GC.Extend.StopAction(v);
+    end
+    self.actionKey = nil;
+
+    GC.Extend.StopAction(self.btnActionKey1);
+
+    GC.Extend.StopAction(self.btnActionKey2);
+
+    GC.Extend.StopAction(self.freeShowFrameActionKey);
+
+    GC.Extend.StopTimer(self.updateKey);
+
+    for i,v in pairs(self.checkSettleKeyList) do
+        GC.Extend.StopTimer(v);
+    end
+    self.checkSettleKeyList = nil;
+
+    GC.Extend.Destroy(self.battery.gameObject);
+
+    GC.Extend.Destroy(self.plane.gameObject);
+
+    if self.dialWeaponTip then
+        self.dialWeaponTip:DestroySelf();
+        self.dialWeaponTip = nil;
+    end
+
+    if self.freeFrame then
+        GC.Extend.Destroy(self.freeFrame.gameObject);
+        self.freeFrame = nil;
+    end
+
+    if self.freeFullScreenEffect then
+        self.freeFullScreenEffect:DestroySelf();
+        self.freeFullScreenEffect = nil;
+        SoundMgr:PlayBackMusic(GC.SoundConfig.BG);
+    end
+end
+
+function Battery:HideSelf()
+    self:SetDialWeaponCanShoot(false);
+    self.canUpdate = false;
+    self.canPlaneFly = false;
+    if self.battery then
+        self.battery:SetActive(false);
+    end
+end
+
+function Battery:ShowSelf()
+    if self.battery and not self.isShowingSelf then
+        self.isShowingSelf = true
+        self.battery.anchoredPosition = Vector2(GC.Config.Position[self.chairId].batteryPos.x, -100);
+        self.battery:SetActive(true);
+        local key = GC.Extend.RunAction(self.battery, {
+            "localMoveBy", 0, 100, 1, onEnd = function()
+                self.canUpdate = true;
+                self.canPlaneFly = true;
+                self:SetDialWeaponCanShoot(true);
+                self.isShowingSelf = false
+            end
+        })
+        table.insert(self.actionKey, key);
+    end
+end
+
+function Battery:CreateFortuneWheelTip(data)
+    local pos = self:GetSettlePos();
+    pos.y = pos.y + 1;
+    self.fortuneWheelTip = GC.EffectMgr.CreateEffect("FortuneWheelTipEffect", "PW_Effect_FortuneWheel_Tip", self.chairId, {
+        pos = pos,
+        chairId = data.chairId,
+        originUID = data.originUID,
+        result = data.result,
+        earn = data.earn,
+        site = data.site,
+    });
+end
+
+function Battery:RefreshFortuneWheelTip(data)
+    if self.fortuneWheelTip then
+        self.fortuneWheelTip:Refresh(data);
+        if data.isComplete then
+            self.fortuneWheelTip = nil;
+        end
+    end
+end
+
+function Battery:GetUIObjPos()
+    return Vector3(self.aprkPos.x + (self.chairId == 1 and -3 or 3), self.aprkPos.y + 5, 0);
+end
+
+return Battery;

@@ -1,0 +1,827 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!90 &9000000
+Avatar:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ZhuqueAvatar
+  m_AvatarSize: 9228
+  m_Avatar:
+    serializedVersion: 3
+    m_AvatarSkeleton:
+      data:
+        m_Node:
+        - m_ParentId: -1
+          m_AxesId: -1
+        - m_ParentId: 0
+          m_AxesId: -1
+        - m_ParentId: 0
+          m_AxesId: -1
+        - m_ParentId: 2
+          m_AxesId: -1
+        - m_ParentId: 3
+          m_AxesId: -1
+        - m_ParentId: 4
+          m_AxesId: -1
+        - m_ParentId: 5
+          m_AxesId: -1
+        - m_ParentId: 6
+          m_AxesId: -1
+        - m_ParentId: 7
+          m_AxesId: -1
+        - m_ParentId: 8
+          m_AxesId: -1
+        - m_ParentId: 9
+          m_AxesId: -1
+        - m_ParentId: 10
+          m_AxesId: -1
+        - m_ParentId: 6
+          m_AxesId: -1
+        - m_ParentId: 12
+          m_AxesId: -1
+        - m_ParentId: 13
+          m_AxesId: -1
+        - m_ParentId: 14
+          m_AxesId: -1
+        - m_ParentId: 15
+          m_AxesId: -1
+        - m_ParentId: 6
+          m_AxesId: -1
+        - m_ParentId: 17
+          m_AxesId: -1
+        - m_ParentId: 18
+          m_AxesId: -1
+        - m_ParentId: 19
+          m_AxesId: -1
+        - m_ParentId: 20
+          m_AxesId: -1
+        - m_ParentId: 6
+          m_AxesId: -1
+        - m_ParentId: 22
+          m_AxesId: -1
+        - m_ParentId: 23
+          m_AxesId: -1
+        - m_ParentId: 24
+          m_AxesId: -1
+        - m_ParentId: 25
+          m_AxesId: -1
+        - m_ParentId: 26
+          m_AxesId: -1
+        - m_ParentId: 25
+          m_AxesId: -1
+        - m_ParentId: 28
+          m_AxesId: -1
+        - m_ParentId: 25
+          m_AxesId: -1
+        - m_ParentId: 30
+          m_AxesId: -1
+        - m_ParentId: 25
+          m_AxesId: -1
+        - m_ParentId: 32
+          m_AxesId: -1
+        - m_ParentId: 6
+          m_AxesId: -1
+        - m_ParentId: 34
+          m_AxesId: -1
+        - m_ParentId: 35
+          m_AxesId: -1
+        - m_ParentId: 36
+          m_AxesId: -1
+        - m_ParentId: 37
+          m_AxesId: -1
+        - m_ParentId: 38
+          m_AxesId: -1
+        - m_ParentId: 37
+          m_AxesId: -1
+        - m_ParentId: 40
+          m_AxesId: -1
+        - m_ParentId: 37
+          m_AxesId: -1
+        - m_ParentId: 42
+          m_AxesId: -1
+        - m_ParentId: 37
+          m_AxesId: -1
+        - m_ParentId: 44
+          m_AxesId: -1
+        - m_ParentId: 4
+          m_AxesId: -1
+        - m_ParentId: 46
+          m_AxesId: -1
+        - m_ParentId: 47
+          m_AxesId: -1
+        - m_ParentId: 48
+          m_AxesId: -1
+        - m_ParentId: 49
+          m_AxesId: -1
+        - m_ParentId: 47
+          m_AxesId: -1
+        - m_ParentId: 51
+          m_AxesId: -1
+        - m_ParentId: 52
+          m_AxesId: -1
+        - m_ParentId: 53
+          m_AxesId: -1
+        - m_ParentId: 54
+          m_AxesId: -1
+        - m_ParentId: 54
+          m_AxesId: -1
+        - m_ParentId: 56
+          m_AxesId: -1
+        - m_ParentId: 57
+          m_AxesId: -1
+        - m_ParentId: 53
+          m_AxesId: -1
+        - m_ParentId: 59
+          m_AxesId: -1
+        - m_ParentId: 60
+          m_AxesId: -1
+        - m_ParentId: 52
+          m_AxesId: -1
+        - m_ParentId: 62
+          m_AxesId: -1
+        - m_ParentId: 63
+          m_AxesId: -1
+        - m_ParentId: 47
+          m_AxesId: -1
+        - m_ParentId: 65
+          m_AxesId: -1
+        - m_ParentId: 66
+          m_AxesId: -1
+        - m_ParentId: 67
+          m_AxesId: -1
+        - m_ParentId: 68
+          m_AxesId: -1
+        - m_ParentId: 68
+          m_AxesId: -1
+        - m_ParentId: 70
+          m_AxesId: -1
+        - m_ParentId: 71
+          m_AxesId: -1
+        - m_ParentId: 67
+          m_AxesId: -1
+        - m_ParentId: 73
+          m_AxesId: -1
+        - m_ParentId: 74
+          m_AxesId: -1
+        - m_ParentId: 66
+          m_AxesId: -1
+        - m_ParentId: 76
+          m_AxesId: -1
+        - m_ParentId: 77
+          m_AxesId: -1
+        m_ID: 0000000003d549+c2ecb3c/6b120fb3363891f15f5998c)037f36424eb1982,c002366-4f6753a33635784-cf2b68b/03b8c04(b08ab6c*2500845/c3e5d4c32431eed(0b355d61c6849885e515cc7.3e4e3fd2da5271b0ff8df29*0c8437662f23dd9-6648587.a8df0d15c82dbb1(d37a1d8,539ec5a(d441818-2dab3d7+84335a0353bd1d567b9ee32+9b719af)46cd152,f6dcf11147c2eb4.fea4ef81c7b030c088d8ba0)58e1d9649c053aa22a27c98*773de3f.5560ce80ea10ecb5e1dc1b1(820c3e3*130ea71,d71607e*85457906174608e0219eacd.1941ffa17685250709a540d25eaef26/fd002046f809e8d131533c2.396c4f1(50b65a90a92e09215305165+12b0d49)7ea8c051b10a05b1fab04ee,dccef1f)f7141c62ecd173e/55b2aa4*30b0e10/11c1d4b2bbfef2f47024185580d056a,8
+        m_AxesArray: []
+    m_AvatarSkeletonPose:
+      data:
+        m_X:
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: -0.41, z: -0.05}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0.3312541, z: 0.05952781}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0.059216, y: 0, z: 0, w: 0.9982452}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: -0.009042003, z: -0.06998256}
+          q: {x: 0.008865149, y: 0, z: 0, w: 0.9999607}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 5.916457E-33, y: 0.02451732, z: -0.06262325}
+          q: {x: 0.1770011, y: -5.716987E-17, z: 5.380132E-17, w: 0.9842107}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 1.267271E-17, y: 0.02099636, z: -0.112198}
+          q: {x: -0.04987421, y: -1.357495E-16, z: 2.078505E-16, w: 0.9987555}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 2.453979E-17, y: 0.03818229, z: -0.1138034}
+          q: {x: -0.1025668, y: -2.610427E-16, z: 3.449884E-17, w: 0.9947261}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 5.541727E-17, y: 0.08385632, z: -0.1281726}
+          q: {x: -0.05266365, y: -2.262893E-16, z: 7.616235E-17, w: 0.9986123}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 6.215325E-17, y: 0.09151654, z: -0.1361488}
+          q: {x: 3.885781E-16, y: -2.444871E-16, z: 4.307906E-17, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.04549526, y: 0.01181414, z: -0.06688982}
+          q: {x: 0.184305, y: 0.001832445, z: -0.03337513, w: 0.9823006}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01215329, y: 0.01250046, z: -0.1115682}
+          q: {x: -0.05243449, y: -0.002538639, z: 0.004970148, w: 0.9986088}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01754555, y: 0.02916773, z: -0.1180599}
+          q: {x: -0.09702139, y: -0.003273825, z: 0.01627615, w: 0.9951438}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0240126, y: 0.04444607, z: -0.1277824}
+          q: {x: -0.06709737, y: 0.002611229, z: 0.01345099, w: 0.9976524}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01269036, y: 0.02430644, z: -0.08194743}
+          q: {x: 6.383782E-16, y: -4.857226E-16, z: -2.081668E-17, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0454953, y: 0.01181421, z: -0.06688986}
+          q: {x: 0.9661726, y: 0.0269354, z: 0.05356841, w: -0.2508295}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -3.435808E-05, y: 0.002544505, z: 0.1128937}
+          q: {x: -0.05063748, y: -0.005730383, z: 0.0001892908, w: 0.9987007}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.005376888, y: -0.01254674, z: 0.1221083}
+          q: {x: -0.04580633, y: 0.02019788, z: 0.0001733121, w: 0.9987462}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.004797089, y: -0.01190304, z: 0.136805}
+          q: {x: -0.02365382, y: 0.008777075, z: 0.0004944887, w: 0.9996816}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0005446147, y: 0.004077481, z: 0.08631585}
+          q: {x: -0.01756109, y: -0.009423326, z: 0.003068302, w: 0.9997967}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.03821615, y: -0.04016943, z: -0.05030553}
+          q: {x: 0.6301952, y: -0.1339581, z: -0.1424968, w: 0.7514013}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.009540185, y: -0.06499868, z: 0.02164401}
+          q: {x: 0.228859, y: 0, z: 0, w: 0.9734596}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.00674089, y: -0.03095385, z: -0.07696633}
+          q: {x: -0.2155747, y: 0, z: 0, w: 0.9764873}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.007083153, y: -0.07027361, z: -0.001673181}
+          q: {x: 0.2137689, y: 0, z: 0, w: 0.9768843}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0125685, y: -0.02499313, z: 0.009888444}
+          q: {x: 6.383782E-16, y: -2.020953E-16, z: -3.131176E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.002262379, y: -0.0206472, z: -0.002589946}
+          q: {x: -1.31839E-16, y: -8.023095E-17, z: 2.214483E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.001487228, y: -0.02695455, z: 0.01299348}
+          q: {x: 7.355228E-16, y: -2.775558E-16, z: -3.825065E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.00247273, y: -0.02846187, z: -0.00377847}
+          q: {x: 4.163336E-17, y: -3.816392E-17, z: 1.075529E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01482146, y: -0.02139646, z: 0.006631211}
+          q: {x: 2.775558E-17, y: -3.469447E-18, z: -3.599551E-17, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.008176428, y: -0.02325177, z: -0.00377847}
+          q: {x: -7.632783E-17, y: 3.816392E-17, z: 2.190088E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0001415703, y: -0.001297393, z: -0.002350407}
+          q: {x: -5.551115E-17, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0001500034, y: -0.0062912, z: -0.01577888}
+          q: {x: -3.330669E-16, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0382161, y: -0.04016979, z: -0.05030556}
+          q: {x: -0.6721563, y: -0.1380702, z: 0.1445041, w: 0.7129243}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0095402, y: 0.064998, z: -0.021644}
+          q: {x: -0.07925588, y: 0.1002715, z: 0.01940243, w: 0.9916087}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0067409, y: 0.030954, z: 0.0769667}
+          q: {x: -0.1561228, y: 0.04522847, z: -0.01712463, w: 0.986553}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0070832, y: 0.0702738, z: 0.001673}
+          q: {x: -0.1500557, y: 0.01999733, z: 0.001018143, w: 0.9884748}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0125685, y: 0.0249931, z: -0.009889}
+          q: {x: 0.06733649, y: -0.005957901, z: 0.03709716, w: 0.9970226}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.000701524, y: 0.02091895, z: -0.0001995665}
+          q: {x: -0.004482923, y: 0.001581462, z: 0.02326123, w: 0.9997181}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0014872, y: 0.0269545, z: -0.012994}
+          q: {x: -0.04333765, y: -0.003570536, z: -0.01155162, w: 0.9989873}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0003470636, y: 0.02881439, z: -0.0002943431}
+          q: {x: -0.00385366, y: 0.001399457, z: -0.00662574, w: 0.9999697}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0148214, y: 0.0213965, z: -0.006631}
+          q: {x: 0.07195701, y: -0.01206022, z: -0.164857, w: 0.9836153}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0001485222, y: 0.02493444, z: 0.0001508368}
+          q: {x: -0.008284541, y: -0.0006716562, z: -0.004844444, w: 0.9999537}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0001416, y: 0.0012974, z: 0.00235}
+          q: {x: -0.2090966, y: 0, z: 0, w: 0.977895}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.00015, y: -0.0007117259, z: 0.01697202}
+          q: {x: 0.02249853, y: 0, z: 0, w: 0.9997469}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0.05415131, y: 0, z: 0, w: 0.9985328}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0.01566435, z: 0.08638888}
+          q: {x: 0.2612208, y: 0, z: 0, w: 0.965279}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0.08555245, z: 0.07055634}
+          q: {x: -0.1184465, y: 0, z: 0, w: 0.9929605}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0.04582267, z: 0.02403446}
+          q: {x: -0.2383108, y: 0, z: 0, w: 0.971189}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: -0.02332639, z: 0.04859278}
+          q: {x: -0.1736482, y: 0, z: 0, w: 0.9848078}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.08289737, y: 0.05474047, z: 0.06232566}
+          q: {x: -0.3192891, y: -0.07039191, z: -0.1805887, w: 0.9276245}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.149423, y: 0.03082297, z: 0.02341693}
+          q: {x: -0.08476308, y: -0.1226175, z: 0.09555737, w: 0.9841997}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.1333322, y: 0.0324935, z: 0.03982925}
+          q: {x: 0.0240453, y: -0.01477748, z: -0.03916759, w: 0.998834}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.1914701, y: 0.00660101, z: -0.03707175}
+          q: {x: -0.003139397, y: 0.0005089632, z: -0.00916569, w: 0.999953}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.1683622, y: 0.02732238, z: 0.01763779}
+          q: {x: -5.157085E-09, y: 2.732521E-16, z: -5.029474E-08, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.009625054, y: -0.01075581, z: -0.05690729}
+          q: {x: 0.05693579, y: 0.1266, z: -0.04956705, w: 0.9890773}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0119033, y: -0.01400575, z: -0.05882779}
+          q: {x: -2.856138E-08, y: 1.647099E-09, z: 6.130772E-09, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01394296, y: -0.01570771, z: -0.06009153}
+          q: {x: -0.1688731, y: 0.01008916, z: 0.03916373, w: 0.9848078}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0161177, y: -0.01332303, z: -0.08128642}
+          q: {x: 0.1451674, y: 0.09731402, z: -0.009956134, w: 0.9845595}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0119033, y: -0.02513239, z: -0.07728625}
+          q: {x: -2.907715E-08, y: 8.435878E-10, z: 3.139974E-09, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01066403, y: -0.019881, z: -0.08278089}
+          q: {x: -0.1726541, y: 0.004628718, z: 0.01796759, w: 0.9848078}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0004636541, y: -0.01301415, z: -0.07197421}
+          q: {x: 0.2885907, y: 0.08067832, z: 0.07678296, w: 0.9509526}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0006399917, y: -0.01920135, z: -0.066343}
+          q: {x: -2.925836E-08, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0007470131, y: -0.019881, z: -0.070788}
+          q: {x: -0.1736482, y: 0, z: 0, w: 0.9848078}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.08289739, y: 0.05474086, z: 0.0623253}
+          q: {x: 0.9040782, y: 0.3007424, z: -0.02629774, w: 0.302498}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.1543493, y: 0.000868644, z: 0.001039627}
+          q: {x: -0.08654198, y: -0.08739864, z: 0.06180985, w: 0.9904805}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.1428839, y: 0.0005098643, z: -0.00196378}
+          q: {x: 0.05423688, y: -0.2432183, z: 0.07456356, w: 0.9655794}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.1950239, y: -0.006601, z: -0.0008770881}
+          q: {x: -0.01334059, y: 0.1493205, z: -0.07359064, w: 0.9859563}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.1714007, y: -0.005014491, z: -4.297858E-05}
+          q: {x: 0.0001309726, y: -0.0009649287, z: -0.004137976, w: 0.999991}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.002224179, y: 0.01114115, z: 0.05759919}
+          q: {x: -0.07881672, y: 0.1781301, z: 0.02061048, w: 0.9806288}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0008095988, y: -0.001734417, z: 0.06160269}
+          q: {x: 0.02617336, y: -0.005236779, z: -0.005448248, w: 0.9996289}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0001349876, y: -0.0004213741, z: 0.06365514}
+          q: {x: -0.1686836, y: 0.007847956, z: 0.002563613, w: 0.9856357}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0316196, y: 0.013323, z: 0.07659984}
+          q: {x: 0.01518911, y: 0.2626055, z: 0.002438086, w: 0.9647806}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0004734, y: 0.004223685, z: 0.08202673}
+          q: {x: 0.001123553, y: -0.01372318, z: 0.0127401, w: 0.999824}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.001140774, y: -0.002278229, z: 0.08576233}
+          q: {x: -0.168589, y: -0.002215339, z: 0.0001810084, w: 0.985684}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.02166598, y: 0.008235246, z: 0.06937311}
+          q: {x: 0.1548633, y: -0.04802261, z: 0.2213785, w: 0.9616147}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.00064, y: 0.001334353, z: 0.06905272}
+          q: {x: -0.0186093, y: -0.0004376566, z: 0.0325568, w: 0.9992965}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.000747, y: 0.0008334774, z: 0.07352211}
+          q: {x: -0.1685591, y: -1.665335E-16, z: 5.551115E-16, w: 0.9856915}
+          s: {x: 1, y: 1, z: 1}
+    m_DefaultPose:
+      data:
+        m_X:
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: -0.41, z: -0.05}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0.3312541, z: 0.05952781}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0.059216, y: 0, z: 0, w: 0.9982452}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: -0.009042003, z: -0.06998256}
+          q: {x: 0.008865149, y: 0, z: 0, w: 0.9999607}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 5.916457E-33, y: 0.02451732, z: -0.06262325}
+          q: {x: 0.1770011, y: -5.716987E-17, z: 5.380132E-17, w: 0.9842107}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 1.267271E-17, y: 0.02099636, z: -0.112198}
+          q: {x: -0.04987421, y: -1.357495E-16, z: 2.078505E-16, w: 0.9987555}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 2.453979E-17, y: 0.03818229, z: -0.1138034}
+          q: {x: -0.1025668, y: -2.610427E-16, z: 3.449884E-17, w: 0.9947261}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 5.541727E-17, y: 0.08385632, z: -0.1281726}
+          q: {x: -0.05266365, y: -2.262893E-16, z: 7.616235E-17, w: 0.9986123}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 6.215325E-17, y: 0.09151654, z: -0.1361488}
+          q: {x: 3.885781E-16, y: -2.444871E-16, z: 4.307906E-17, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.04549526, y: 0.01181414, z: -0.06688982}
+          q: {x: 0.184305, y: 0.001832445, z: -0.03337513, w: 0.9823006}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01215329, y: 0.01250046, z: -0.1115682}
+          q: {x: -0.05243449, y: -0.002538639, z: 0.004970148, w: 0.9986088}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01754555, y: 0.02916773, z: -0.1180599}
+          q: {x: -0.09702139, y: -0.003273825, z: 0.01627615, w: 0.9951438}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0240126, y: 0.04444607, z: -0.1277824}
+          q: {x: -0.06709737, y: 0.002611229, z: 0.01345099, w: 0.9976524}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01269036, y: 0.02430644, z: -0.08194743}
+          q: {x: 6.383782E-16, y: -4.857226E-16, z: -2.081668E-17, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0454953, y: 0.01181421, z: -0.06688986}
+          q: {x: 0.9661726, y: 0.0269354, z: 0.05356841, w: -0.2508295}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -3.435808E-05, y: 0.002544505, z: 0.1128937}
+          q: {x: -0.05063748, y: -0.005730383, z: 0.0001892908, w: 0.9987007}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.005376888, y: -0.01254674, z: 0.1221083}
+          q: {x: -0.04580633, y: 0.02019788, z: 0.0001733121, w: 0.9987462}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.004797089, y: -0.01190304, z: 0.136805}
+          q: {x: -0.02365382, y: 0.008777075, z: 0.0004944887, w: 0.9996816}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0005446147, y: 0.004077481, z: 0.08631585}
+          q: {x: -0.01756109, y: -0.009423326, z: 0.003068302, w: 0.9997967}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.03821615, y: -0.04016943, z: -0.05030553}
+          q: {x: 0.6301952, y: -0.1339581, z: -0.1424968, w: 0.7514013}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.009540185, y: -0.06499868, z: 0.02164401}
+          q: {x: 0.228859, y: 0, z: 0, w: 0.9734596}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.00674089, y: -0.03095385, z: -0.07696633}
+          q: {x: -0.2155747, y: 0, z: 0, w: 0.9764873}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.007083153, y: -0.07027361, z: -0.001673181}
+          q: {x: 0.2137689, y: 0, z: 0, w: 0.9768843}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0125685, y: -0.02499313, z: 0.009888444}
+          q: {x: 6.383782E-16, y: -2.020953E-16, z: -3.131176E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.002262379, y: -0.0206472, z: -0.002589946}
+          q: {x: -1.31839E-16, y: -8.023095E-17, z: 2.214483E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.001487228, y: -0.02695455, z: 0.01299348}
+          q: {x: 7.355228E-16, y: -2.775558E-16, z: -3.825065E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.00247273, y: -0.02846187, z: -0.00377847}
+          q: {x: 4.163336E-17, y: -3.816392E-17, z: 1.075529E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01482146, y: -0.02139646, z: 0.006631211}
+          q: {x: 2.775558E-17, y: -3.469447E-18, z: -3.599551E-17, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.008176428, y: -0.02325177, z: -0.00377847}
+          q: {x: -7.632783E-17, y: 3.816392E-17, z: 2.190088E-16, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0001415703, y: -0.001297393, z: -0.002350407}
+          q: {x: -5.551115E-17, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0001500034, y: -0.0062912, z: -0.01577888}
+          q: {x: -3.330669E-16, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0382161, y: -0.04016979, z: -0.05030556}
+          q: {x: -0.6721563, y: -0.1380702, z: 0.1445041, w: 0.7129243}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0095402, y: 0.064998, z: -0.021644}
+          q: {x: -0.07925588, y: 0.1002715, z: 0.01940243, w: 0.9916087}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0067409, y: 0.030954, z: 0.0769667}
+          q: {x: -0.1561228, y: 0.04522847, z: -0.01712463, w: 0.986553}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0070832, y: 0.0702738, z: 0.001673}
+          q: {x: -0.1500557, y: 0.01999733, z: 0.001018143, w: 0.9884748}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0125685, y: 0.0249931, z: -0.009889}
+          q: {x: 0.06733649, y: -0.005957901, z: 0.03709716, w: 0.9970226}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.000701524, y: 0.02091895, z: -0.0001995665}
+          q: {x: -0.004482923, y: 0.001581462, z: 0.02326123, w: 0.9997181}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0014872, y: 0.0269545, z: -0.012994}
+          q: {x: -0.04333765, y: -0.003570536, z: -0.01155162, w: 0.9989873}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0003470636, y: 0.02881439, z: -0.0002943431}
+          q: {x: -0.00385366, y: 0.001399457, z: -0.00662574, w: 0.9999697}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0148214, y: 0.0213965, z: -0.006631}
+          q: {x: 0.07195701, y: -0.01206022, z: -0.164857, w: 0.9836153}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0001485222, y: 0.02493444, z: 0.0001508368}
+          q: {x: -0.008284541, y: -0.0006716562, z: -0.004844444, w: 0.9999537}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0001416, y: 0.0012974, z: 0.00235}
+          q: {x: -0.2090966, y: 0, z: 0, w: 0.977895}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.00015, y: -0.0007117259, z: 0.01697202}
+          q: {x: 0.02249853, y: 0, z: 0, w: 0.9997469}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0, z: 0}
+          q: {x: 0.05415131, y: 0, z: 0, w: 0.9985328}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0.01566435, z: 0.08638888}
+          q: {x: 0.2612208, y: 0, z: 0, w: 0.965279}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0.08555245, z: 0.07055634}
+          q: {x: -0.1184465, y: 0, z: 0, w: 0.9929605}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: 0.04582267, z: 0.02403446}
+          q: {x: -0.2383108, y: 0, z: 0, w: 0.971189}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0, y: -0.02332639, z: 0.04859278}
+          q: {x: -0.1736482, y: 0, z: 0, w: 0.9848078}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.08289737, y: 0.05474047, z: 0.06232566}
+          q: {x: -0.3192891, y: -0.07039191, z: -0.1805887, w: 0.9276245}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.149423, y: 0.03082297, z: 0.02341693}
+          q: {x: -0.08476308, y: -0.1226175, z: 0.09555737, w: 0.9841997}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.1333322, y: 0.0324935, z: 0.03982925}
+          q: {x: 0.0240453, y: -0.01477748, z: -0.03916759, w: 0.998834}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.1914701, y: 0.00660101, z: -0.03707175}
+          q: {x: -0.003139397, y: 0.0005089632, z: -0.00916569, w: 0.999953}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.1683622, y: 0.02732238, z: 0.01763779}
+          q: {x: -5.157085E-09, y: 2.732521E-16, z: -5.029474E-08, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.009625054, y: -0.01075581, z: -0.05690729}
+          q: {x: 0.05693579, y: 0.1266, z: -0.04956705, w: 0.9890773}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0119033, y: -0.01400575, z: -0.05882779}
+          q: {x: -2.856138E-08, y: 1.647099E-09, z: 6.130772E-09, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01394296, y: -0.01570771, z: -0.06009153}
+          q: {x: -0.1688731, y: 0.01008916, z: 0.03916373, w: 0.9848078}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0161177, y: -0.01332303, z: -0.08128642}
+          q: {x: 0.1451674, y: 0.09731402, z: -0.009956134, w: 0.9845595}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0119033, y: -0.02513239, z: -0.07728625}
+          q: {x: -2.907715E-08, y: 8.435878E-10, z: 3.139974E-09, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.01066403, y: -0.019881, z: -0.08278089}
+          q: {x: -0.1726541, y: 0.004628718, z: 0.01796759, w: 0.9848078}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0004636541, y: -0.01301415, z: -0.07197421}
+          q: {x: 0.2885907, y: 0.08067832, z: 0.07678296, w: 0.9509526}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0006399917, y: -0.01920135, z: -0.066343}
+          q: {x: -2.925836E-08, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0007470131, y: -0.019881, z: -0.070788}
+          q: {x: -0.1736482, y: 0, z: 0, w: 0.9848078}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.08289739, y: 0.05474086, z: 0.0623253}
+          q: {x: 0.9040782, y: 0.3007424, z: -0.02629774, w: 0.302498}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.1543493, y: 0.000868644, z: 0.001039627}
+          q: {x: -0.08654198, y: -0.08739864, z: 0.06180985, w: 0.9904805}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.1428839, y: 0.0005098643, z: -0.00196378}
+          q: {x: 0.05423688, y: -0.2432183, z: 0.07456356, w: 0.9655794}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.1950239, y: -0.006601, z: -0.0008770881}
+          q: {x: -0.01334059, y: 0.1493205, z: -0.07359064, w: 0.9859563}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.1714007, y: -0.005014491, z: -4.297858E-05}
+          q: {x: 0.0001309726, y: -0.0009649287, z: -0.004137976, w: 0.999991}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.002224179, y: 0.01114115, z: 0.05759919}
+          q: {x: -0.07881672, y: 0.1781301, z: 0.02061048, w: 0.9806288}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.0008095988, y: -0.001734417, z: 0.06160269}
+          q: {x: 0.02617336, y: -0.005236779, z: -0.005448248, w: 0.9996289}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0001349876, y: -0.0004213741, z: 0.06365514}
+          q: {x: -0.1686836, y: 0.007847956, z: 0.002563613, w: 0.9856357}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0316196, y: 0.013323, z: 0.07659984}
+          q: {x: 0.01518911, y: 0.2626055, z: 0.002438086, w: 0.9647806}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.0004734, y: 0.004223685, z: 0.08202673}
+          q: {x: 0.001123553, y: -0.01372318, z: 0.0127401, w: 0.999824}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.001140774, y: -0.002278229, z: 0.08576233}
+          q: {x: -0.168589, y: -0.002215339, z: 0.0001810084, w: 0.985684}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: -0.02166598, y: 0.008235246, z: 0.06937311}
+          q: {x: 0.1548633, y: -0.04802261, z: 0.2213785, w: 0.9616147}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.00064, y: 0.001334353, z: 0.06905272}
+          q: {x: -0.0186093, y: -0.0004376566, z: 0.0325568, w: 0.9992965}
+          s: {x: 1, y: 1, z: 1}
+        - t: {x: 0.000747, y: 0.0008334774, z: 0.07352211}
+          q: {x: -0.1685591, y: -1.665335E-16, z: 5.551115E-16, w: 0.9856915}
+          s: {x: 1, y: 1, z: 1}
+    m_SkeletonNameIDArray: 0000000003d549+c2ecb3c/61b34361aa73d32(1cb1a41(35d2a46/4cc37f9645a07fe13c413af+75223a8,0e872a1597e42a62eddd7c2+04be7c5,7f1b6cc5e6786cb29f69b74+960ab73,e074082)c917085.b2b218c72bd118b051e84ef)b88b4e8.c32e5e1756a10976b6d4bab)dd0419e/2d71aa204a3f85e.5467199(5a4d5e60235c859)2fc20901c5fb5f4(2c985f3/573d4fa6ce5e4fd1b74f942(be2c945/c81e7d8,a17d7df+dad86d6243bb6d1539823b5,d688f251dd2de2c(444ee2b/3e77b4f6d714b481a0e13b2+ab442bb232272bc54b36f03,4255f04+3d912ae-4867e02+9dfc044+b7a87ca4a3c2f0b2065914d22c0d6c3-356e6c4*4ecb7cd3d4f22a9*3f573a03a6343a74df25e18-d646e1f*a0385ee/895b5e9(f2fe4e016b9d4e7611a4183/f8c7184(836208d11a0108a66310d35/6
+    m_Human:
+      data:
+        serializedVersion: 2
+        m_RootX:
+          t: {x: 0, y: 0, z: 0}
+          q: {x: 0, y: 0, z: 0, w: 1}
+          s: {x: 1, y: 1, z: 1}
+        m_Skeleton:
+          data:
+            m_Node: []
+            m_ID:
+            m_AxesArray: []
+        m_SkeletonPose:
+          data:
+            m_X: []
+        m_LeftHand:
+          data:
+            m_HandBoneIndex: ffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/f
+        m_RightHand:
+          data:
+            m_HandBoneIndex: ffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/f
+        m_HumanBoneIndex: ffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/fffffff/f
+        m_HumanBoneMass:
+        - 0.1454546
+        - 0.1212121
+        - 0.1212121
+        - 0.04848485
+        - 0.04848485
+        - 0.009696971
+        - 0.009696971
+        - 0.03030303
+        - 0.1454546
+        - 0.1454546
+        - 0.01212121
+        - 0.04848485
+        - 0.006060607
+        - 0.006060607
+        - 0.02424243
+        - 0.02424243
+        - 0.01818182
+        - 0.01818182
+        - 0.006060607
+        - 0.006060607
+        - 0.002424243
+        - 0.002424243
+        - 0
+        - 0
+        - 0
+        m_Scale: 1
+        m_ArmTwist: 0.5
+        m_ForeArmTwist: 0.5
+        m_UpperLegTwist: 0.5
+        m_LegTwist: 0.5
+        m_ArmStretch: 0.05
+        m_LegStretch: 0.05
+        m_FeetSpacing: 0
+        m_HasLeftHand: 0
+        m_HasRightHand: 0
+        m_HasTDoF: 0
+    m_HumanSkeletonIndexArray:
+    m_HumanSkeletonReverseIndexArray:
+    m_RootMotionBoneIndex: -1
+    m_RootMotionBoneX:
+      t: {x: 0, y: 0, z: 0}
+      q: {x: 0, y: 0, z: 0, w: 1}
+      s: {x: 1, y: 1, z: 1}
+    m_RootMotionSkeleton:
+      data:
+        m_Node: []
+        m_ID:
+        m_AxesArray: []
+    m_RootMotionSkeletonPose:
+      data:
+        m_X: []
+    m_RootMotionSkeletonIndexArray:
+  m_TOS:
+    2247214230: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint50
+    2725030664: nurbsCircle2/waist/joint69/joint6/joint7/joint13/joint14
+    2538147115: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56
+    2371546169: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26/joint31/joint30 1
+    1884312168: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47/joint48/joint54
+    621630618: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47/joint48/joint54/joint51 2
+    2687098872: nurbsCircle2/waist/joint69/joint6/joint7/joint23
+    784744817: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57/joint58/joint60/joint61
+    1742065979: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26/joint27/joint28
+    2716058400: nurbsCircle2/waist/joint69/joint1/joint2/joint3/joint4
+    3478311276: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35
+    1485127938: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint66/joint67
+    3446794800: nurbsCircle2/waist/joint69/joint1/joint2/joint3/joint4/joint5
+    1585989992: nurbsCircle2/waist/joint69/joint6/joint7/joint18/joint19
+    2745444955: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57/joint63
+    3101144026: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26/joint29/joint30
+    2293350685: nurbsCircle2/waist/joint69/joint1/joint2/joint3
+    135005051: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36/joint39
+    859469302: nurbsCircle2/waist/joint69/joint6/joint7/joint8/joint9/joint10
+    581587904: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36/joint41/joint42
+    2163023427: nurbsCircle2/waist/joint69/joint6/joint7/joint13/joint14/joint15/joint16/joint17
+    4280741866: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47/joint48/joint54/joint51 2/joint52 2
+    1590365857: nurbsCircle2/waist/joint69/joint1/joint2
+    899691843: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26/joint27
+    872095921: nurbsCircle2/waist
+    354388323: nurbsCircle2/waist/joint69
+    483808691: nurbsCircle2/waist/joint69/joint6/joint7/joint18
+    328048256: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47/joint53/joint51 1
+    3788368409: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47/joint48
+    3604561394: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25
+    610595639: nurbsCircle2/waist/joint69/joint6/joint7
+    42885236: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47
+    2425133557: nurbsCircle2/waist/joint69/joint6
+    486035178: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36/joint37/joint38
+    3524794436: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26/joint29
+    771613668: nurbsCircle2/waist/joint69/joint6/joint7/joint18/joint19/joint20/joint21
+    1636849492: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46
+    1194323903: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint66
+    1651917768: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24
+    4131179310: nurbsCircle2
+    2332331067: nurbsCircle2/waist/joint69/joint6/joint7/joint13
+    250088534: nurbsCircle2/waist/joint69/joint1
+    253437861: nurbsCircle2/waist/joint69/joint6/joint7/joint18/joint19/joint20/joint21/joint22
+    1234574734: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36/joint41
+    3699660643: nurbsCircle2/waist/joint69/joint6/joint7/joint8/joint9/joint10/joint11
+    3821493329: nurbsCircle2/waist/joint69/joint6/joint7/joint18/joint19/joint20
+    2669670348: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57/joint58/joint60
+    3846168179: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36/joint43/joint44
+    3431078379: nurbsCircle2/waist/joint69/joint6/joint7/joint8
+    2811788450: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36/joint43
+    3107122873: nurbsCircle2/waist/joint69/joint6/joint7/joint33
+    2826854513: nurbsCircle2/waist/joint69/joint1/joint2/joint45
+    3563463424: nurbsCircle2/waist/joint69/joint6/joint7/joint8/joint9
+    402268052: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47/joint48/joint49
+    3821155093: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47/joint53/joint51 1/joint52 1
+    1557262477: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26/joint32
+    361947282: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint50/joint51/joint52
+    526098448: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57/joint58
+    336711533: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36
+    3319308599: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26/joint31
+    3454928043: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57/joint58/joint59
+    4021563004: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36/joint37
+    4232382544: nurbsCircle2/waist/joint69/joint6/joint7/joint13/joint14/joint15
+    726342940: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57/joint63/joint64/joint65
+    3158955267: mengpi_polySurface1
+    453348586: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57
+    0:
+    843865406: nurbsCircle2/waist/joint69/joint6/joint7/joint13/joint14/joint15/joint16
+    178873611: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint50/joint51
+    4035688178: nurbsCircle2/waist/joint69/joint6/joint7/joint8/joint9/joint10/joint11/joint12
+    4114487245: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57/joint58/joint60/joint61/joint62
+    2494503351: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34
+    2510326669: nurbsCircle2/waist/joint69/joint6/joint7/joint33/joint34/joint35/joint36/joint39/joint40
+    4044361227: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint57/joint63/joint64
+    2377243522: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26/joint32/joint30 2
+    3934750052: nurbsCircle2/waist/joint69/joint6/joint7/joint23/joint24/joint25/joint26
+    1862533840: nurbsCircle2/waist/joint69/joint1/joint2/joint45/joint46/joint47/joint53
+    2976207152: nurbsCircle2/waist/joint69/joint1/joint2/joint55
+    3362391309: nurbsCircle2/waist/joint69/joint1/joint2/joint55/joint56/joint66/joint67/joint68
+  m_HumanDescription:
+    serializedVersion: 3
+    m_Human: []
+    m_Skeleton: []
+    m_ArmTwist: 0.5
+    m_ForeArmTwist: 0.5
+    m_UpperLegTwist: 0.5
+    m_LegTwist: 0.5
+    m_ArmStretch: 0.05
+    m_LegStretch: 0.05
+    m_FeetSpacing: 0
+    m_GlobalScale: 1
+    m_RootMotionBoneName:
+    m_HasTranslationDoF: 0
+    m_HasExtraRoot: 0
+    m_SkeletonHasParents: 1

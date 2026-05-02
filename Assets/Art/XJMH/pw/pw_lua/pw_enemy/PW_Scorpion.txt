@@ -1,0 +1,268 @@
+-- 荒漠蝎王
+local GC = require("PW_GC")
+local Scorpion = GC.Enemy.Extend("Scorpion");
+
+function Scorpion:Init(prefab, parent)
+    self.super.Init(self, prefab, parent);
+    self.skeletonAnim = self.body:GetComponent("SkeletonAnimation");
+
+    self.collider1 = GetTransform(self.skeletonAnim, "1")
+    self.collider2 = GetTransform(self.skeletonAnim, "2")
+    self.collider3 = GetTransform(self.skeletonAnim, "3")
+    
+    self.showDotIndex = 1;
+end
+
+function Scorpion:OnCreate(id, data)
+    self.super.OnCreate(self,id,data);
+    self.isShow = false;
+    self.standAnimDelay = 2.2;
+    self.isStand = false;
+    self.isAttack = false;
+    self.isOut = false;
+
+    self:HideCollider();
+    self:ActiveCollider(false);
+
+    self.delayDead = false;
+    self.scorepionTimerNum = 0;
+    self.deltaTimeNum = 0;
+    self.ScorpionTimer = nil;
+    self:ScorpionCountDown(data.moveT);
+end
+
+function Scorpion:CreateAppearTip()
+    if self.appearTip  then 
+        GC.EffectMgr.CreateEffect("EnemyAppearEffect", "PW_Effect_Boss_Appear", GC.Data.SelfChairId, {
+            prefab = self.enemyId,
+            isBoss = true,
+        });
+        SoundMgr:PlaySound(GC.SoundConfig.TextScorpion);
+    end
+end
+
+function Scorpion:ActiveCollider(flag)
+    self.collider1:SetActive(flag);
+    self.collider2:SetActive(flag);
+    self.collider3:SetActive(flag);
+end
+
+function Scorpion:DelayDead(callBack, time)
+    self.delayDead = true;
+    self.canMove = false;
+    self.delayDeadTime = time;
+    self.deadCallBack = callBack;
+end
+
+function Scorpion:HideCollider()
+    for i = 1, 3, 1 do 
+        self["collider" .. i]:SetActive(false);
+    end
+end
+
+function Scorpion:ShowCollider()
+    for i = 1, 3, 1 do 
+        self["collider" .. i]:SetActive(true);
+    end
+end
+
+function Scorpion:OnHit()
+    if self.beHit then return end
+    self.beHit = true;
+    self.beHitT = 0;
+end
+
+function Scorpion:ScorpionCountDown(ratio)
+    self.ScorpionTimer = GC.ViewMgr.GetView("PW_ScorpionTimerView")
+    if not self.ScorpionTimer then
+        self.ScorpionTimer = GC.ViewMgr.Open("PW_ScorpionTimerView");
+    end
+
+    local time = 0;
+    if ratio then
+        time = (1 / self.roadSpeed * 10) * (1 - ratio);
+        time = math.floor(time);
+        self.ScorpionTimer:SetTimerText(time);
+        self.scorepionTimerNum = time;
+        self.ScorpionTimer:EnterAction();
+    end
+end
+
+function Scorpion:TimerUpdate()
+    self.scorepionTimerNum = self.scorepionTimerNum - 1;
+    if self.scorepionTimerNum >= 0 then
+        self.ScorpionTimer:SetTimerText(self.scorepionTimerNum);
+    end
+end
+
+function Scorpion:HitUpdate(dt)
+    if self.beHit and not self.isOut then
+        self.beHitT = self.beHitT + dt;
+        self.body.localPosition = Vector3(math.random(-100, 100) * 0.0003, math.random(-50, 50) * 0.0006, 0);
+		if self.beHitT >= 0.2 then 
+            self.beHit = false;
+            self.body.localPosition = Vector3(0, 0, 0);
+        end
+    end
+end
+
+function Scorpion:Update()
+    self.super.Update(self);
+    if self.dotIndex >= self.showDotIndex and not self.isShow then 
+        self.isShow = true;
+        GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Scorpion_Born", GC.Data.SelfChairId, {
+            pos = self.pos,
+            time = 3,
+        })
+        self.skeletonAnim.AnimationState:SetAnimation(0, "in", false);
+        self:ShowCollider();
+    end
+    
+    local dt = Time.deltaTime;
+    if self.isShow and not self.isStand then 
+        self.standAnimDelay = self.standAnimDelay - dt;
+        if self.standAnimDelay <= 0 then 
+            self.isStand = true;
+            self.actionChangeTime = math.random(10, 25);
+            self.skeletonAnim.AnimationState:SetAnimation(0, "stand", true);
+            self:ActiveCollider(true);
+        end
+    end
+
+    if self.isStand then 
+        if not self.isAttack and self.actionChangeTime <= 0 then 
+            self.isAttack = true;
+            self.actionChangeTime = 2;
+
+            if self.scorepionTimerNum > 5 then
+                self.isAttackSound = true;
+                self.skeletonAnim.AnimationState:SetAnimation(0, "attack", false);
+                GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Scorpion_Attack", GC.Data.SelfChairId, {
+                    pos = self.pos,
+                    time = 3.5,
+                })
+            end
+        elseif self.isAttack and self.actionChangeTime <= 0 then
+            self.isAttack = false;
+            self.actionChangeTime = math.random(10, 25);
+            if not self.isOut then
+                self.skeletonAnim.AnimationState:SetAnimation(0, "stand", true);
+            end
+        end 
+        if self.isAttackSound and self.actionChangeTime <= 1 then
+            self.isAttackSound = false;
+            SoundMgr:PlaySound(GC.SoundConfig.ScorpionAttack);
+            SoundMgr:PlaySound(GC.SoundConfig.ScorpionAttackVoice);
+        end
+        self.actionChangeTime = self.actionChangeTime - dt;
+    end
+    
+    --蝎子出场倒计时
+    self.deltaTimeNum = self.deltaTimeNum + dt;
+    if self.deltaTimeNum >= 1 then
+        self.deltaTimeNum = 0;
+        self:TimerUpdate(); 
+    end
+
+    if self.delayDead then 
+        self.delayDeadTime = self.delayDeadTime - dt;
+        if self.delayDeadTime <= 0 and self.deadCallBack then 
+            self.deadCallBack();
+            self.deadCallBack = nil;
+        end
+    end
+end
+
+function Scorpion:Lock(chairId,colliderIndex,fromPos)
+    if not self.lockEffect[chairId] then
+        self.lockColliderIndex = colliderIndex;
+        local parent = self["collider" .. self.lockColliderIndex];
+        local scaleAim = self.lockScale;
+        local posAim = parent.position;
+        local effect;
+        if GC.Data.CheckIsSelf(chairId) then 
+            effect = GC.EffectMgr.CreateEffect("LockEffect", "PW_Effect_LockSelf", chairId, {
+                parent = parent,
+                scaleFrom = fromPos and scaleAim or 8,
+                scaleAim = scaleAim,
+                posFrom = fromPos;
+                posAim = posAim;
+            })
+        else
+            effect = GC.EffectMgr.CreateEffect("LockEffect", "PW_Effect_LockOther", chairId, {
+                parent = parent,
+                scaleAim = scaleAim,
+                posAim = posAim,         
+            })
+        end
+        self.lockEffect[chairId] = effect;
+    elseif self.lockColliderIndex ~= colliderIndex then
+        self.lockColliderIndex = colliderIndex;
+        local parent = self["collider" .. self.lockColliderIndex];
+        self.lockEffect[chairId]:SetParent(parent);
+        self.lockEffect[chairId]:SetPos(parent.position);
+	end
+end
+
+function Scorpion:OnMoveFinish()
+    self.isOut = true;
+    self.skeletonAnim.AnimationState:SetAnimation(0, "out", false);
+    self:SetIsDead();
+    self:StopMove();    --离场动画期间不再刷路径
+
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Scorpion_Out", GC.Data.SelfChairId, {
+        pos = self.pos,
+        time = 2,
+        callBack = function()
+            GC.EnemyMgr.DestroyEnemy(self.id);
+        end
+    })
+    self.ScorpionTimer:ExitAction();
+end
+
+-- 被黑洞吸收没有表现
+function Scorpion:InHole(pos)
+    return
+end
+
+function Scorpion:GetPos()
+    return Vector3(self.pos.x, self.pos.y + 4,0);
+end
+
+function Scorpion:OnExplosion(data)
+    local chairId = data.chair; 
+    --是否是自己击中
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    self:SetIsDead();
+
+    --爆点
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Explosion_Scorpion", chairId, {
+        pos = self.pos,
+        time = 1,
+    })
+
+    if self.explosionShakeScreen and GC.Data.CheckIsSelf(chairId) then 
+        GC.GameMgr.ShakeScreen(self.explosionShakeScreen);
+    end
+
+    --爆炸是否抖动手机
+    if self.explosionShakePhone and GC.Data.CheckIsSelf(chairId) then 
+        GC.GameMgr.ShakePhone();
+    end
+
+    if isSelf then 
+        SoundMgr:PlaySound(GC.SoundConfig.ScorpionDie);
+        SoundMgr:PlaySound(GC.SoundConfig.ScorpionDieVoice);
+    end
+
+    local callBack = function()          
+        -- 蝎子的分数在执行完十连抽特效之后展示
+        GC.EnemyMgr.DestroyEnemy(self.id);
+    end
+
+    self:ActiveCollider(false);
+    self.ScorpionTimer:ExitAction();
+    self:DelayDead(callBack, 0.5);
+end
+
+return Scorpion;

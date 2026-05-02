@@ -1,0 +1,210 @@
+-- 星际巡航
+local GC = require("PW_GC")
+local StarShip = GC.Enemy.Extend("StarShip");
+
+function StarShip:Init(enemyId, parent)
+    self.super.Init(self, enemyId, parent);
+    self.skeletonAnim = self.body:GetComponent("SkeletonAnimation");
+
+    self.hitting = GetTransform(self.body, "Bone/Hitting");
+    self.explosionEffect = GetTransform(self.body, "Bone/Explosion");
+    self.effectCoin = GetTransform(self.body, "Bone/Effect_coin");
+    self.hitEffectNode = GetTransform(self.body, "Bone/HitEffect");
+
+    self.collider = GetTransform(self.body, "Bone/Collider");
+    self.collider1 = GetTransform(self.collider, "1");
+    self.collider2 = GetTransform(self.collider, "2");
+    self.collider3 = GetTransform(self.collider, "3");
+end
+
+function StarShip:OnCreate(id, data)
+    self.super.OnCreate(self, id, data);
+    self:SetDirection();
+    self:ActiveCollider(true);
+    self:SetNormalState();
+
+    self.canMove = true;
+    self.effectCoin:Hide();
+end
+
+function StarShip:SetId(id)
+    self.super.SetId(self, id);
+    self.collider.gameObject.name = id;
+end
+
+function StarShip:OnDestroy()
+    self.super.OnDestroy(self);
+    if self.timer then
+        self.timer:Stop();
+        self.timer = nil;
+    end
+end
+
+---登场提示
+function StarShip:CreateAppearTip()
+    if self.appearTip then
+        GC.EffectMgr.CreateEffect("EnemyAppearEffect", "PW_Effect_Boss_Appear", GC.Data.SelfChairId, {
+            prefab = self.enemyId,
+            isBoss = true,
+        });
+        -- SoundMgr:PlaySound(GC.SoundConfig.StarShip_Show);
+    end
+end
+
+---设置方向
+function StarShip:SetDirection()
+    local pos1 = self.dotList[1].pos;
+    local pos2 = self.dotList[2].pos;
+    if pos2.x > pos1.x then
+        self.enemy.localScale = Vector3(-1, 1, 1);
+    else
+        self.enemy.localScale = Vector3(1, 1, 1);
+    end
+end
+
+---碰撞体设置
+function StarShip:ActiveCollider(flag)
+    self.collider1:SetActive(flag);
+    self.collider2:SetActive(flag);
+    self.collider3:SetActive(flag);
+end
+
+function StarShip:Update()
+    local dt = Time.deltaTime;
+    if self.delay > 0 then
+        self.delay = self.delay - dt;
+        if self.delay <= 0 then
+            self.enemy:SetActive(true);
+        end
+        return
+    end
+
+    self:HitUpdate(dt);
+    if self.canMove then
+        self:MoveUpdate(dt);
+    end
+end
+
+function StarShip:InHole(pos)
+    --星际战舰被黑洞吸收没有表现
+    return
+end
+
+function StarShip:SetNormalState()
+    self.canMove = true;
+    self.skeletonAnim.AnimationState:SetAnimation(0, "stand01", true);
+    self.hitting:Hide();
+    self.explosionEffect:Hide();
+end
+
+---被击中处理
+function StarShip:OnExplosion(data)
+    local chairId = data.chair;
+    local earn = data.earn;
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+
+    if data.weaponID and data.weaponID > 0 then
+        self:SetIsDead();
+    end
+
+    if self.isDead then
+        self.canMove = false;
+        self:ActiveCollider(false);
+        self:SetNormalState();
+
+        local shakeScreen = GC.Config.EnemyMap[self.enemyId].explosionShakeScreen;
+        local shakePhone = GC.Config.EnemyMap[self.enemyId].explosionShakePhone;
+        if shakeScreen and GC.Data.CheckIsSelf(chairId) then
+            GC.GameMgr.ShakeScreen(shakeScreen);
+        end
+        
+        if shakePhone and GC.Data.CheckIsSelf(chairId) then
+            GC.GameMgr.ShakePhone();
+        end
+
+        if isSelf then
+            SoundMgr:PlaySound(GC.SoundConfig.StarShip_Explosion)
+        end
+
+        self.explosionEffect:Hide();
+        self.explosionEffect:Show();
+
+        if data.bulletType == GC.Config.BulletType.Free then
+            --- 被免费子弹打死
+            if isSelf then
+                SoundMgr:PlaySound(GC.SoundConfig.StarShip_On_Hit)
+            end
+    
+            self:OnHitting(function()
+                GC.EffectMgr.UseEffect(chairId, self:GetClampPos(), self.enemyId, data);
+                self:SetNormalState();
+
+                GC.EnemyMgr.DestroyEnemy(self.id);
+            end);
+        else
+            --- 普通子弹打死
+            local callback = function()
+                if earn > 0 then
+                    GC.EffectMgr.UseNormalEffect(chairId, self:GetClampPos(), data);
+                end
+                local selfPos = self.pos;
+                selfPos.z = 0;
+                local propData = {
+                    pos = selfPos,
+                    info = data.weaponInfo,
+                }
+                local flag = GC.PropsMgr.GetPropTagById(data.weaponID);
+                --生成叠加金币特效
+                GC.BatteryMgr.CreateAwardFrame(chairId, data.originUID, flag);
+                --使用掉落出来的武器
+                GC.PropsMgr.UseSingleProp(data.weaponID, data.chair, data.weaponInfo.sourceUID, propData);
+                GC.EnemyMgr.DestroyEnemy(self.id);
+                if self.timer then
+                    self.timer:Stop();
+                    self.timer = nil;
+                end
+            end
+    
+            self.timer = Timer.New(callback, 0.9, 1);
+            self.timer:Start();
+        end
+    else
+        if isSelf then
+            SoundMgr:PlaySound(GC.SoundConfig.StarShip_On_Hit)
+        end
+
+        self:OnHitting(function()
+            GC.EffectMgr.UseEffect(chairId, self:GetClampPos(), self.enemyId, data);
+            self:SetNormalState();
+        end);
+    end
+end
+
+--被击中处理
+function StarShip:OnHitting(callback)
+    if self.action then
+        GC.Extend.StopAction(self.action)
+        -- self.action:Kill(false);
+        if self.actionCallBack then
+            self.actionCallBack();
+            self.actionCallBack = nil;
+        end
+    end
+    
+    local state = self.skeletonAnim.AnimationState;
+    state:SetAnimation(0, "stand02", false);
+    self.actionCallBack = callback;
+    self.action = GC.Extend.RunAction(self.enemy, { "delay", 2, onEnd = function()
+        if self.actionCallBack then
+            self.actionCallBack();
+            self.actionCallBack = nil;
+        end
+    end})
+
+    self.hitting:Hide();
+    self.hitting:Show();
+    self.effectCoin:Hide();
+    self.effectCoin:Show();
+end
+
+return StarShip;

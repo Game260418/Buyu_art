@@ -1,0 +1,166 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: eff_mate_bs173_wjh_0003
+  m_Shader: {fileID: 4800000, guid: 8763a4c45ed2f044bb2efe9399ebceae, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _NOISECODETOGGLE
+  - _SECONDTEXCODETOGGLE
+  - _USECIRCLEMASK
+  m_InvalidKeywords:
+  - _MAINTEXLIGHTAFFECTALPHA_ON
+  - _NOISEUVROLLUSETIME_ON
+  - _USECIRCLEMASK_ON
+  - _USEEXPOSUREFX_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+      _DissolveControlTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _DissolveMask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _MainTexFlowmap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _Mask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0.01}
+      _Noise:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+      _SecondTex:
+        m_Texture: {fileID: 2700000, guid: 0000000deadbeef15deadf00d0000000, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: {}
+    m_Floats:
+      _AddMulti: 0
+      _AlphaPremulti: 0
+      _AttenuationFallback: -0.9
+      _AttenuationPosition: 1
+      _Blend: 1
+      _Blink: 0
+      _CircleMask: 0.45
+      _Cull: 0
+      _DissolveControl: 0
+      _DissolveCustom: 0
+      _DissolveIntensity: 1
+      _DissolveMaskUVScale: 1
+      _DissolveUVCustom: 0
+      _Foldout: 108
+      _Frequency: 1
+      _FresnelColorLight: 1
+      _FresnelInColorLight: 1
+      _FresnelInside: 0
+      _FresnelOutColorLight: 1
+      _FresnelSideA: 0
+      _FresnelSideB: 1
+      _Fresnel_Pow: 1
+      _Fresnel_Width: 0.6
+      _MainCustom: 0
+      _MainCustomTiling: 0
+      _MainTexAlphaPower: 1
+      _MainTexFlowmapControl: 0
+      _MainTexFlowmapCustom: 0
+      _MainTexLight: 1
+      _MainTexLightAffectAlpha: 1
+      _MainTexPolarUScale: 1
+      _MainTexPolarUV: 0
+      _MainTexPolarUVScale: 1
+      _MainTexRGBDetailLerp: 0
+      _MainTexRGBPower: 1
+      _MaskForTex2: 0
+      _MaskIntensity: 1
+      _MaskPolarUV: 0
+      _MaskPolarUVCustom: 0
+      _MaskPolarUVCustomTiling: 0
+      _Mode: 0
+      _NoiseMulti: 0.11
+      _NoisePolarUScale: 0
+      _NoisePolarUV: 0
+      _NoisePolarUVScale: 0
+      _NoiseUVRollUseTime: 1
+      _ObjectUV: 0
+      _Opacity: 1
+      _PolarMaskControl: 5
+      _PolarMaskDirection: 0
+      _PolarMaskSmoothSide: 1
+      _SecondCustom: 0
+      _SecondTexLight: 2.4
+      _SecondTexLightAffectAlpha: 0
+      _SecondTexPolarUScale: 0
+      _SecondTexPolarUV: 0
+      _SecondTexPolarUVScale: 0
+      _SideTransControl: 0
+      _SmokeShadowIntensity: 0.3
+      _Stencil: 0
+      _StencilComp: 8
+      _StencilOp: 0
+      _StencilReadMask: 255
+      _StencilWriteMask: 255
+      _StrengthenY: 0
+      _TextureColorBlend: 0
+      _UseCircleMask: 1
+      _UseCustom: 0
+      _UseDoubleFresnel: 0
+      _UseExposureFX: 1
+      _UseFlowmap: 0
+      _UseFresnel: 0
+      _UseNormalSmoke: 0
+      _UsePolarMask: 0
+      _UseTexture: 0
+      _UseUVScale: 0
+      _UseVertexAnimAtten: 0
+      _VATScale: 0
+      _VATScaleCustom: 0
+      _WaveDirection: 0
+      _WaveScale: 0
+      _WaveScaleCustom: 0
+      _WaveSpeed: 0
+      _ZWrite: 0
+      _ZWrite0: 0
+      _Ztest: 4
+      _alphaCutoff: 0
+      _rotation: 0
+    m_Colors:
+      _AttenuationDirection: {r: 0, g: -1, b: 0, a: 0}
+      _DistanceRange: {r: 3, g: 8, b: 0, a: 0}
+      _FresnelColor: {r: 0, g: 0, b: 0, a: 1}
+      _FresnelDoubleControl: {r: 0, g: 0.5, b: 0.5, a: 1}
+      _FresnelInColor: {r: 1, g: 0, b: 0, a: 1}
+      _FresnelOutColor: {r: 0, g: 1, b: 0, a: 1}
+      _MainTexColor: {r: 1, g: 1, b: 1, a: 1}
+      _MaskUVRoll: {r: 0, g: 0, b: 0, a: 0}
+      _MoveSpeed: {r: 0, g: 0, b: 0, a: 0}
+      _NoiseUVRoll: {r: 0, g: 0, b: 0, a: 0}
+      _SecondTexColor: {r: 2.0946703, g: 0.6877645, b: 0.6027117, a: 1}
+      _TexUVRoll: {r: 1, g: 0, b: 1, a: 0}
+      _TextureColor: {r: 1, g: 1, b: 1, a: 1}
+      _VATUVRoll: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []

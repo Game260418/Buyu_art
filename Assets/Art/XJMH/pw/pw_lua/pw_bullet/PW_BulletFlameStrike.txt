@@ -1,0 +1,183 @@
+local GC = require("PW_GC");
+local PW_BulletFlameStrike = {}
+local Mathf = Mathf;
+local Time = Time;
+
+function PW_BulletFlameStrike.New()
+    local t = {};
+    setmetatable(t, {
+        __index = PW_BulletFlameStrike;
+    })
+    return t;
+end
+
+function PW_BulletFlameStrike:Init(name, parent, path)
+    self.name = name;
+    self.bullet = GC.Extend.LoadPrefab(path, parent, self.name);
+    self.bullet:Hide();
+    self.limitT, self.limitB, self.limitL, self.limitR = GC.GameMgr.GetLayerLimit();
+    local trigger = self.bullet:GetComponent("CollisionTriggerUtility");
+    trigger.onTriggerEnter2D = function(_, other)
+        self:Collider(tonumber(other.transform.parent.name));
+    end
+    self.sprite = self.bullet:GetChild(0);
+    self.effectTab = {
+        [1] = self.bullet:Find("Glow"),
+        [2] = self.bullet:Find("Explosion")
+    }
+
+    self.speed = 30;
+    self.spinSpeed = 2400;
+end
+
+function PW_BulletFlameStrike:Release()
+    self:OnDestroy();
+    GC.Extend.Destroy(self.bullet.gameObject);
+    self.bullet = nil;
+    self.effectTab = nil;
+end
+
+function PW_BulletFlameStrike:OnCreate(chairId, id, data)
+    self.flag = 1;
+    self.bullet.name = id;
+    self.chairId = chairId;
+    self.id = id;
+    self.bulletType = GC.Config.BulletType.FlameRound;
+    self.sourceUID = data.sourceUID;
+    self.originUID = data.originUID;
+    self.ratio = data.ratio;
+    self.isSelf = GC.Data.CheckIsSelf(self.chairId);
+
+    local angles = data.angles;
+    local rad = Mathf.Deg2Rad * (90 + angles);
+    self.xSpeed = Mathf.Cos(rad) * self.speed;
+    self.ySpeed = Mathf.Sin(rad) * self.speed;
+    self.angles = Vector3(0, 0, angles);
+    self:SetPosition(data.pos);
+
+    self.canMove = true;
+    self.bullet:Show();
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end)
+    self.sprite:Show();
+    self:ShowEffect(1);
+end
+
+function PW_BulletFlameStrike:OnDestroy()
+    if self.updateKey then
+        GC.Extend.StopTimer(self.updateKey);
+        self.updateKey = nil;
+    end
+    if self.dieTimer then
+        Timer.Stop(self.dieTimer);
+        self.dieTimer = nil;
+    end
+    self.bullet:Hide();
+end
+
+function PW_BulletFlameStrike:Disappear()
+    if self.isSelf then
+        SoundMgr:PlaySound("Assets/Bundles/PW/PW_Sound/PW_FlameStrike_WheelExplosion.wav");
+    end
+    --爆炸
+    self:ShowEffect(2);
+    self.sprite:Hide();
+    self.canMove = false;
+    self.dieTimer = Timer.New(function()
+        self.bullet:Hide();
+        GC.BulletMgr.DestroyBullet(self.chairId, self.id);
+        self.dieTimer = nil;
+    end, 0.6, 1);
+    Timer.Start(self.dieTimer);
+end
+
+function PW_BulletFlameStrike:Update()
+    local dt = Time.deltaTime;
+    if not self.canMove then
+        return
+    end
+    self:SpriteSpin(dt);
+    local isAlterDir = false;
+    if self.pos.x <= self.limitL or self.pos.x >= self.limitR then
+        isAlterDir = true;
+        if self.pos.x < 0 then
+            self.xSpeed = Mathf.Abs(self.xSpeed);
+        else
+            self.xSpeed = -Mathf.Abs(self.xSpeed);
+        end
+        --self.xSpeed = -self.xSpeed;
+        self.pos.x = Mathf.Clamp(self.pos.x, self.limitL, self.limitR);
+    end
+    if self.pos.y <= self.limitB or self.pos.y >= self.limitT then
+        isAlterDir = true;
+        if self.pos.y < 0 then
+            self.ySpeed = Mathf.Abs(self.ySpeed);
+        else
+            self.ySpeed = -Mathf.Abs(self.ySpeed);
+        end
+        --self.ySpeed = -self.ySpeed;
+        local curAngles = self.angles.z;
+        if curAngles == 180 then
+            curAngles = 180 + (GC.Extend.IsOuNumber(self.sourceUID) and 30 or -30) * self.flag;
+            local rad = Mathf.Deg2Rad * (curAngles + 90);
+            self.xSpeed = Mathf.Cos(rad) * self.speed;
+            self.ySpeed = Mathf.Sin(rad) * self.speed;
+            self.flag = self.flag * -1;
+        end
+        self.pos.y = Mathf.Clamp(self.pos.y, self.limitB, self.limitT);
+    end
+    if isAlterDir and self.isSelf then
+        --抖动一下屏幕
+        GC.GameMgr.ShakeScreen(0.5);
+        if GC.Data.SoundDelay["PW_FlameStrike_WheelFly"] == nil or os.time() - GC.Data.SoundDelay["PW_FlameStrike_WheelFly"] > 1 then
+            SoundMgr:PlaySound("Assets/Bundles/PW/PW_Sound/PW_FlameStrike_WheelFly.wav");
+            GC.Data.SoundDelay["PW_FlameStrike_WheelFly"] = os.time();
+        end
+    end
+    self:AddPosition(self.xSpeed * dt, self.ySpeed * dt);
+end
+
+function PW_BulletFlameStrike:ShowEffect(type)
+    for i, v in ipairs(self.effectTab) do
+        v:SetActive(type == i);
+    end
+end
+
+function PW_BulletFlameStrike:SpriteSpin(dt)
+    if not self.sprite then
+        return
+    end
+    --为了防止生成太多的V4 旋转用第一次计算的dt
+    self.rotU = self.rotU or Quaternion.AngleAxis(self.spinSpeed * dt, Vector3(0, 0, 1));
+    self.sprite.localRotation = self.rotU * self.sprite.localRotation;
+end
+
+function PW_BulletFlameStrike:Collider(id)
+    GC.EnemyMgr.OnHit(id);
+    GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Hit_Prop6", self.chairId, {
+        pos = self.pos,
+        time = 0.5
+    })
+    if self.isSelf then
+        self:SendHitMsg(id);
+    end
+end
+
+function PW_BulletFlameStrike:SendHitMsg(id)
+    GC.Request.Hit(self.ratio, id, self.bulletType, self.originUID, 0)
+end
+
+function PW_BulletFlameStrike:AddPosition(x, y)
+    self.pos.x = self.pos.x + x;
+    self.pos.y = self.pos.y + y;
+
+    self.bullet.position = self.pos;
+end
+
+function PW_BulletFlameStrike:SetPosition(pos)
+    self.pos = Vector3(pos.x, pos.y, 0);
+    self.bullet.position = self.pos;
+end
+
+return PW_BulletFlameStrike;

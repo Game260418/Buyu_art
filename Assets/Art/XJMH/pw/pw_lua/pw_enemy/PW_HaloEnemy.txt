@@ -1,0 +1,63 @@
+-- 黑洞飞船
+local GC = require("PW_GC")
+local HaloEnemy = GC.Enemy.Extend("HaloEnemy");
+
+function HaloEnemy:OnCreate(id, data)
+    self.super.OnCreate(self, id, data);
+    self.delayDead = false;
+end
+
+function HaloEnemy:DelayDead(callBack, time)
+    self.delayDead = true;
+    self.canMove = false;
+    self.delayDeadTime = time;
+    self.deadCallBack = callBack;
+end
+
+function HaloEnemy:Update()
+    self.super.Update(self);
+    local dt = Time.deltaTime;
+    if self.delayDead then 
+        self.delayDeadTime = self.delayDeadTime - dt;
+        if self.delayDeadTime <= 0 and self.deadCallBack then 
+            self.deadCallBack();
+            self.deadCallBack = nil;
+        end
+    end
+end
+
+function HaloEnemy:OnExplosion(data)
+    local chairId = data.chair; 
+    local isSelf = GC.Data.CheckIsSelf(chairId);
+    self:SetIsDead();
+
+    local callBack = function()         
+        --爆点
+        GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Explosion_" .. self.explosionLevel, chairId, {
+            pos = self.pos,
+            time = 0.8,
+        })
+        --是否有爆金币特效
+        if self.explosionCoin then 
+            GC.EffectMgr.CreateEffect("MonentaryEffect", "PW_Effect_Explosion_Coin_" .. self.explosionCoin, chairId, {
+                pos = self.pos,
+                time = 0.8,
+            })
+        end
+
+        if self.explosionShakeScreen and GC.Data.CheckIsSelf(chairId) then 
+            GC.GameMgr.ShakeScreen(self.explosionShakeScreen);
+        end
+
+        GC.EffectMgr.UseEffect(chairId,self:GetClampPos(), self.enemyId, data);
+        if isSelf then 
+            SoundMgr:PlaySound(GC.SoundConfig.Explosion);
+        end
+
+        GC.EnemyMgr.DestroyEnemy(self.id);
+    end
+
+    self:DelayDead(callBack, 0.5);
+end
+
+return HaloEnemy;

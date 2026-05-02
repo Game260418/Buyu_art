@@ -1,0 +1,257 @@
+local GC = require("PW_GC")
+
+local M = {};
+
+local CmpClass = {};
+
+function CmpClass.new()
+    local t = {};
+    setmetatable(t,{
+        __index = CmpClass
+    })
+    return t;
+end
+
+function M.Create(bindNode,finishFunc)
+    local t = CmpClass.new();
+    t:OnCreate(bindNode,finishFunc);
+    return t;
+end
+
+function CmpClass:OnDestroy()
+    self:ResumeTexture();
+    GC.Extend.StopTimer(self.updateKey);
+    self.updateKey = nil;
+    self.bindNode = nil;
+end
+
+function CmpClass:ResumeTexture()
+    GC.Extend.Destroy(self.tempTex);
+    local image = self.bindNode:GetComponent("RawImage");
+    image.texture = self.baseTex;
+    self.tempTex = nil;
+end
+
+function CmpClass:OnCreate(bindNode,finishFunc)
+    self.updateKey = GC.Extend.StartTimer(function()
+        self:Update();
+    end);
+
+    self.bindNode = bindNode;
+    self.bindNode:SetActive(true);
+    self.finishFunc = finishFunc;
+
+    self.viewCamera = GC.GameMgr.GetUiCam();
+
+    local image = self.bindNode:GetComponent("RawImage");
+    self.baseTex = image.texture;
+    self.tempTex = Texture2D.New(self.baseTex.width, self.baseTex.height, self.baseTex.format, false);
+    self.tempTex:SetPixels(self.baseTex:GetPixels());
+    self.tempTex:Apply();
+    image.texture = self.tempTex;
+
+    self.texWidth = self.tempTex.width;
+    self.texHeight = self.tempTex.height;
+
+    self.curPos = nil;
+
+    self.lastPos = nil;
+
+    self.pStart = Vector2(0,0);
+
+    self.pEnd = Vector2(0,0);
+
+    self.disVect = Vector2(0,0);
+
+    self.curPixPos= {};
+  
+    self.lastPixPos = {};
+
+    self.drawPixPos = {};
+
+    self.pointMap = {};
+    self.pixelMap = {};
+
+
+    for i = 0 , self.texWidth , 1 do 
+         self.pointMap[i] = {}
+         self.pixelMap[i] = {}
+         for j = 0,self.texHeight, 1 do 
+            self.pointMap[i][j] = 0;
+            self.pixelMap[i][j] = false;
+        end
+    end
+
+    self.pointCount = 0;
+
+    self.scrapeRate = 70;
+
+    self.Radius = 20;
+
+    self.isCanTouch = true;
+end
+
+function CmpClass:Finish()
+    self.bindNode:SetActive(false);
+    if self.finishFunc then
+        self.finishFunc();
+    end
+end
+
+function CmpClass:SetCanTouch(flag)
+    self.isCanTouch = flag;
+end
+
+function CmpClass:Update()
+    if not self.isCanTouch then
+        return
+    end
+
+    if Input.GetMouseButtonUp(0) then
+        self.curPos = nil;
+        self.lastPos = nil;
+    end
+
+    if Input.GetMouseButton(0) then
+        if (100 * self.pointCount / (self.texWidth * self.texHeight) >= self.scrapeRate) then
+            self:Finish();
+            self.isCanTouch = false;
+            return
+        end
+
+        self.curPos = self.bindNode:InverseTransformPoint(self.viewCamera:ScreenToWorldPoint(Input.mousePosition));
+
+        if (self.lastPos == nil or self.lastPos == Vector3.zero) then
+            self.lastPos = self.curPos;
+        end
+
+        local dis = Vector3.Distance(self.curPos, self.lastPos);
+
+        if (dis < self.Radius) then
+            self.drawPixPos[0], self.drawPixPos[1] = self:WorldPos2Pix(self.curPos);
+            if ((self.drawPixPos[0] >= 0 and self.drawPixPos[0] <= self.texWidth) and (self.drawPixPos[1] >= 0 and self.drawPixPos[1] <= self.texHeight))then
+                local _row = self.drawPixPos[0];
+                local _col = self.drawPixPos[1];
+                if (self.pointMap[_row][_col] == 0) then
+                    self.pointMap[_row][_col] = 1;
+                    self:ChangePixelColorByCircle(self.drawPixPos, self.Radius);
+                end
+            end
+        else 
+            self.curPixPos[0],self.curPixPos[1] = self:WorldPos2Pix(self.curPos);
+            self.lastPixPos[0],self.lastPixPos[1] = self:WorldPos2Pix(self.lastPos); 
+
+            self:FixLineColorByCircle(self.curPixPos, self.lastPixPos, self.Radius);
+        end
+
+
+        if (self.curPos ~= self.lastPos) then
+            self.lastPos = self.curPos;
+        end
+    end
+end
+
+function CmpClass:ChangePixelColorByCircle(pos,radius)
+    local x = pos[0];
+    local y = pos[1];
+    for i = -radius,radius-1,1 do 
+        local py = y + i;
+        if not (py < 0 or py >= self.texHeight) then
+            for j = -radius,radius-1,1 do
+                local px = x + j;
+                if not (px < 0 or px >= self.texWidth) then  
+                    self.disVect.x = px - x;
+                    self.disVect.y = py - y;
+                    if self.disVect.magnitude <= radius and not self.pixelMap[px][py] then
+                        self.pixelMap[px][py] = true;
+                        self.tempTex:SetPixel(px,py,Color.New(0,0,0,0));
+                        self.pointCount = self.pointCount + 1;
+                    end
+                end
+            end
+        end
+    end
+    self.tempTex:Apply();
+end
+
+function CmpClass:WorldPos2Pix(tempPos)
+    return Mathf.Floor(tempPos.x + self.texWidth * 0.5),Mathf.Floor(tempPos.y + self.texHeight * 0.5);
+end
+
+function CmpClass:FixLineColorByCircle(posCur,posLast,radius) 
+    self.pStart.x = posLast[0];
+    self.pStart.y = posLast[1];
+    self.pEnd.x = posCur[0];
+    self.pEnd.y = posCur[1];
+
+    local pointMax;
+    local pointMin;
+
+    local deltaW = Mathf.Abs(self.pStart.x - self.pEnd.x);
+    local deltaH = Mathf.Abs(self.pStart.y - self.pEnd.y);
+
+    if (deltaW > deltaH) then
+        if (Mathf.Max(self.pStart.x, self.pEnd.x) == self.pStart.x) then
+            pointMax = self.pStart;
+            pointMin = self.pEnd;    
+        else 
+            pointMax = self.pEnd;
+            pointMin = self.pStart;
+        end
+    else
+        if (Mathf.Max(self.pStart.y, self.pEnd.y) == self.pStart.y) then
+            pointMax = self.pStart;
+            pointMin = self.pEnd;
+        else 
+            pointMax = self.pEnd;
+            pointMin = self.pStart;
+        end
+    end
+
+    local k = (pointMin.y - pointMax.y) / (pointMin.x - pointMax.x);
+
+    if (deltaW > deltaH) then
+        for i = Mathf.Floor(pointMin.x),pointMax.x,1 do
+            self.drawPixPos[0] = i;
+
+            if (self.drawPixPos[0] >= 0 and self.drawPixPos[0] <= self.texWidth) then
+
+                local y = Mathf.Round(k * (i - pointMin.x) + pointMin.y);
+
+                self.drawPixPos[1] = Mathf.Floor(y);
+
+                if (self.drawPixPos[1] >= 0 and self.drawPixPos[1] <= self.texHeight) then
+                    local _row = self.drawPixPos[0];
+                    local _col = self.drawPixPos[1];
+                    if (self.pointMap[_row][_col] == 0) then
+                        self.pointMap[_row][_col] = 1;
+                        self:ChangePixelColorByCircle(self.drawPixPos, radius);
+                    end
+                end
+            end
+        end
+    else 
+        for i = Mathf.Floor(pointMin.y),pointMax.y,1 do
+
+            self.drawPixPos[1] = i; 
+
+            if (self.drawPixPos[1] >= 0 and self.drawPixPos[1] <= self.texHeight) then
+
+                local x = Mathf.Round((i - pointMin.y) / k + pointMin.x);
+
+                self.drawPixPos[0] = Mathf.Round(x);
+
+                if (self.drawPixPos[0] >= 0 and self.drawPixPos[0] <= self.texWidth) then
+                    local _row = self.drawPixPos[0];
+                    local _col = self.drawPixPos[1];
+                    if (self.pointMap[_row][_col] == 0) then
+                        self.pointMap[_row][_col] = 1;
+                        self:ChangePixelColorByCircle(self.drawPixPos, radius);
+                    end
+                end
+            end
+        end
+    end
+end
+
+return M

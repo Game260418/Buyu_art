@@ -1,0 +1,842 @@
+local GC = require("PW_GC");
+local tabInsert = table.insert;
+local PW_PropFortuneWheel = GC.HallClass("PW_PropFortuneWheel", GC.PropBase);
+
+local Interval = 0.95;
+local DefaultCount = 1;
+
+
+function PW_PropFortuneWheel:GetStep(site)
+    local tab = {
+        [1] = 0,
+        [2] = 2,
+        [3] = 4,
+        [4] = 6,
+        [5] = 1,
+        [6] = 3,
+        [7] = 5,
+        [8] = 7,
+    }
+    return tab[site] or 0;
+end
+
+function PW_PropFortuneWheel:OnInit()
+    local mul = (Screen.width / Screen.height) / 1.775;
+    self.prop.localScale = Vector3.one * Mathf.Clamp(mul * 0.9, 0.8, 1.2);
+    self.animationID = GC.Config.GetAnimationID("FortuneWheel");
+    self.content = self.prop:FindChild("Content");
+    self.template = self.content:FindChild("template");
+    self.template:Hide();
+    self.showEffect = self.prop:FindChild("ShowEffect");
+    self.ratioObj = self.prop:FindChild("Ratio");
+    self.lastRatio = self.prop:FindChild("LastRatio");
+    self.ratioBoxL = self.ratioObj:FindChild("leftBox");
+    self.ratioBoxR = self.ratioObj:FindChild("rightBox");
+    self.ratioContent = self.ratioObj:FindChild("content")
+    self.ratioTemplate = self.ratioContent:FindChild("template");
+    self.ratioTemplate:Hide();
+    self.plusObj = self.ratioContent:FindChild("plus");
+    self.plusObj:Hide();
+    --self.ratioText = self.ratioObj:FindChild("bg/num"):GetComponent("NumberRoller");
+    ---转轮预制体列表
+    self.prefabArray = {};
+    ---倍率数字列表
+    self.ratioArray = {};
+    ---加号列表
+    self.plusArray = {};
+    ---暴击字体列表
+    self.critArray = {};
+end
+
+function PW_PropFortuneWheel:OnRelease()
+    for _, prefab in ipairs(self.prefabArray) do
+        GC.Extend.Destroy(prefab.node.gameObject);
+    end
+    self:ReleaseAllCrit();
+    self.prefabArray = nil;
+    self.content = nil;
+    self.template = nil;
+    self.critArray = nil;
+end
+
+function PW_PropFortuneWheel:OnCreate(data)
+    self.prop:Hide();
+    ---当前已加载预制体下标
+    self.prefabIndex = 0;
+    ---动画Key存放表
+    self.actionMap = {};
+    ---当前转完了的转轮下标
+    self.turnIndex = 0;
+    self.content.localEulerAngles = Vector3(0, 0, 0);
+    self.showEffect:Hide();
+
+    self.earn = 0;
+    --self.ratioText.text = 0;
+    self.ratioObj:Hide();
+end
+
+function PW_PropFortuneWheel:OnDestroy()
+    for _, prefab in pairs(self.prefabArray) do
+        local node = prefab.node;
+        node.localEulerAngles = Vector3.zero;
+        node.localScale = Vector3.one;
+        node:Hide();
+    end
+    if self.actionMap then
+        for _, key in pairs(self.actionMap) do
+            if key then
+                GC.Extend.StopAction(key);
+            end
+        end
+        self.actionMap = nil;
+    end
+    for _, ratio in ipairs(self.ratioArray) do
+        GC.Extend.Destroy(ratio.gameObject);
+    end
+    self.ratioArray = {};
+    for _, plus in ipairs(self.plusArray) do
+        GC.Extend.Destroy(plus.gameObject);
+    end
+    self:ReleaseAllCrit();
+    self.plusArray = {};
+    self.prop:Hide();
+    if self.loopSound then
+        SoundMgr:StopLoopSound(self.loopSound)
+        self.loopSound = nil
+    end
+end
+
+function PW_PropFortuneWheel:SetStateEnd(data)
+    -- SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_Settle)
+    local finishConfig = GC.EffectMgr.GetFinishEffectConfig({
+        chair = self.chairId,
+        earn = self.finalEarn,
+        originUID = self.originUID,
+        bulletType = self.bulletType,
+    })
+    GC.EffectMgr.CreateEffect("GeneralSettle", "PW_Effect_Settle_FortuneWheel_Self", self.chairId, {
+        isSelf = self.isSelf,
+        num = self.finalEarn,
+        --multipleList = self.multipleList,
+        pos = Vector3.zero,
+        scale = Vector3.one * 1.5,
+        callback = function()
+            finishConfig.callBack();
+        end
+    }):SetEffectFrom(finishConfig.effectFrom);
+    self.state = GC.PropsMgr.PropState.Death;
+    GC.Data.UnregisterSettleForm(self.chairId, self.originUID);
+end
+
+function PW_PropFortuneWheel:Execute(data)
+    self:InitProp(data);
+    self.prop:Show();
+    self:DoComeOn(self.startPos, function()
+        self:ReadyRun();
+    end);
+    --创建动画同步一下
+    self:SynchronousData(0, false);
+
+    GC.Data.RegisterSettleFrom(self.chairId, self.originUID);
+end
+
+function PW_PropFortuneWheel:Continue(data)
+    local json = GC.JsonCode.DecodeJson(GC.JsonEnum.FortuneWheel, data.animationMsg);
+    local tab = {
+        chairId = data.chair,
+        hitData = {
+            fortuneWheelList = json.result,
+            monsterUID = data.monsterUID;
+            bulletType = data.bulletType;
+            originUID = data.originUID;
+            earn = data.earn,
+            multipleList = data.multipleList;
+        }
+    }
+    self:InitProp(tab);
+    local site = math.max(json.site, 1);
+    local flag = self.isLeft and 1 or -1;
+    for i = 1, site do
+        local wheel = self:GetWheelFromPool();
+        wheel.node:Show();
+        local posX = (self.prefabIndex - 1) * flag * Interval;
+        wheel.node.localPosition = Vector3(posX, 0, 0);
+        local result = self.result[i];
+        local key = self:GetRatioMapName(result.ratio, result.color, result.next);
+        if i < site then
+            local step = self:GetStep(wheel.ratioMap[key]);
+            wheel.body.localEulerAngles = Vector3(-45 * step, 0, 0);
+            self:ChangerWheelMaterial(wheel, wheel.ratioMap[key]);
+        end
+    end
+    --补充没有转的
+    local time = math.max(DefaultCount - site, 0);
+    for i = 1, time do
+        local wheel = self:GetWheelFromPool();
+        wheel.node:Show();
+        local posX = (self.prefabIndex - 1) * flag;
+        wheel.node.localPosition = Vector3(posX, 0, 0);
+    end
+    self.turnIndex = math.max(json.site - 1, 0);
+    if site > 3 then
+        self.content.localEulerAngles = Vector3(0, -5, 0);
+    end
+    self.prop:Show();
+    --self.ratioObj:Show();
+
+    --self:RefreshRatio(self.turnIndex);
+    self:ReadyRun();
+end
+
+-- {"baseValue":430,"dropCard":0,"ratio":10000,"isCaptured":true,"score":9602594751,"triggerBullet":{},"stage":0,"earn":4300000,"treasureList":{},"fortuneWheelList":[{"ratio":100,"next":true,"stage":0,"color":1},{"ratio":180,"next":true,"stage":0,"color":2},{"ratio":100,"next":true,"stage":0,"color":0},{"ratio":50,"next":true,"stage":0,"color":1}],"chair":0,"dropBuffList":{},"bulletType":0,"monsterUID":8939,"originUID":0,"weaponID":0,"multipleList":{}}
+
+function PW_PropFortuneWheel:InitProp(data)
+    self.chairId = data.chairId;
+    self.isLeft = self.chairId == 1;
+    if data.pos then
+        self.startPos = self.content:InverseTransformPoint(data.pos);
+    end
+    local hitData = data.hitData;
+    self.result = hitData.fortuneWheelList;
+    self.uid = hitData.monsterUID;
+    self.finalEarn = hitData.earn or 0;
+    self.multipleList = hitData.multipleList;
+    self.originUID = hitData.originUID;
+    self.bulletType = hitData.bulletType;
+
+    self.prop.position = GC.BatteryMgr.GetUIObjPos(self.chairId);
+    local localPos = self.prop.localPosition;
+    localPos.z = 0;
+    self.prop.localPosition = localPos;
+
+    self.showEffect:FindChild("node").localEulerAngles = Vector3(0, self.isLeft and 0 or 180, 0);
+    
+    self:InitRatio();
+end
+
+function PW_PropFortuneWheel:GetPrefab(node)
+    local numList = {};
+    local arrowList = {};
+    local lEffectList = {};
+    local rEffectList = {};
+    local body = node:FindChild("body");
+    --local material = body:FindChild("renderer"):GetComponent("SkinnedMeshRenderer").material;
+    --material.color = GC.Extend.GetHexToColor("#6D6A6AFF");
+    local turnEffect = body:FindChild("turnEffect");
+    turnEffect:Hide();
+    for i = 1, 8 do
+        local numTrans = body:FindChild("num" .. i);
+        local num = numTrans:FindChild("canvas/text"):GetComponent("Text");
+        tabInsert(numList, num);
+        local arrow = body:FindChild("arrow" .. i);
+        tabInsert(arrowList, arrow);
+        local lEffect = numTrans:FindChild("lEffect");
+        tabInsert(lEffectList, lEffect);
+        local rEffect = numTrans:FindChild("rEffect");
+        tabInsert(rEffectList, rEffect);
+    end
+    local prefab = {
+        node = node,
+        body = body,
+        numList = numList,
+        arrowList = arrowList,
+        ratioMap = {},
+        turnEffect = turnEffect,
+        lEffectList = lEffectList,
+        rEffectList = rEffectList,
+    }
+    return prefab;
+end
+
+function PW_PropFortuneWheel:GetWheelFromPool()
+    self.prefabIndex = self.prefabIndex + 1;
+    local wheel = self.prefabArray[self.prefabIndex];
+    if not wheel then
+        local node = GC.Extend.CloneNewPrefab(self.template, self.content, self.prefabIndex);
+        wheel = self:GetPrefab(node);
+        tabInsert(self.prefabArray, wheel);
+    end
+    self:RefreshWheelMaterial(wheel, self.prefabIndex);
+    wheel.body.localEulerAngles = Vector3.zero;
+    wheel.body.localScale = Vector3.one;
+    wheel.turnEffect:Hide();
+    for i = 1, 8 do
+        wheel.lEffectList[i]:Hide();
+        wheel.rEffectList[i]:Hide();
+    end
+    self:ChangerWheelMaterial(wheel);
+    return wheel;
+end
+
+function PW_PropFortuneWheel:GetRatioMapName(ratio, color, next)
+    return tostring(ratio) .. tostring(color) .. tostring(next and 1 or 2);
+end
+
+function PW_PropFortuneWheel:RefreshWheelMaterial(wheel, index)
+    local config = GC.Data.GetFortuneConfigByIndex(index);
+    local result = self.result[index];
+
+    if result then
+        local key = self:GetRatioMapName(result.ratio, result.color, result.next);
+        for i = 1, 3 do
+            local tempCofig = GC.Data.GetFortuneConfigByIndex(i);
+            for _, data in pairs(tempCofig) do
+                local _configKey = self:GetRatioMapName(data.ratio, data.color, data.next);
+
+                if _configKey == key then
+                    config = tempCofig
+                    break
+                end
+            end
+        end
+    end
+
+    local nextList = {};
+    local endList = {};
+    local step = 0;
+    for _, data in pairs(config) do
+        if data.next then
+            tabInsert(nextList, data);
+        else
+            tabInsert(endList, data);
+        end
+    end
+
+    local func = function(data, show)
+        local color = data.color == 1 and "Red" or data.color == 2 and "Green" or "Blue";
+        local fontName = "Assets/Bundles/PW/PW_Font/PW_" .. color .. "NumFont.fontsettings";
+        local key = self:GetRatioMapName(data.ratio, data.color, data.next);
+        step = step + 1;
+        wheel.arrowList[step]:SetActive(show);
+        wheel.numList[step].text = data.ratio;
+        wheel.numList[step].font = ResMgr:LoadFont(fontName);
+        wheel.ratioMap[key] = step;
+    end
+
+    for _, data in ipairs(nextList) do
+        func(data, true);
+    end
+    for _, data in ipairs(endList) do
+        func(data, false);
+    end
+end
+
+function PW_PropFortuneWheel:ChangerWheelMaterial(wheel, stepMove)
+    local list = wheel.arrowList;
+    for i, v in ipairs(list) do
+        local mat = v:GetComponent("SkinnedMeshRenderer");
+        if mat then
+            if i ~= stepMove then
+                mat.material = ResMgr:LoadMaterial("Assets/Bundles/PW/PW_Effect/Materials/FJ_arrow_" .. (self.isLeft and "left" or "right") .. "_static.mat");
+            else
+                mat.material = ResMgr:LoadMaterial("Assets/Bundles/PW/PW_Effect/Materials/FJ_arrow_" .. (self.isLeft and "left" or "right") .. "_move.mat");
+            end
+        end
+    end
+end
+
+function PW_PropFortuneWheel:DoComeOn(startPos, callback)
+    local moveSpeed = 2;
+    local count = 0;
+    SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_Fly)
+    for _ = 1, DefaultCount do
+        local wheel = self:GetWheelFromPool();
+        local index = self.prefabIndex;
+        local startScale = Vector3.one * 0.5;
+        local targetScale = Vector3.one * 1.3;
+        local angle = Vector3(0, 0, math.random(-90, 90) + 180);
+        local flag = self.isLeft and 1 or -1;
+        local posX = Vector3((index - 1) * flag * Interval, 0, 0);
+        local offSetX = startPos.x - posX.x + math.random(0, 8) * flag;
+        local offSetY = startPos.y - posX.y + math.random(0, 5) * flag;
+        local BezierPoint = Vector3(offSetX, offSetY, 0);
+        local node = wheel.node;
+        local key = GC.Extend.RunAction(node, {
+            { "delay", (index - 1) * 0.2, onEnd = function()
+                node:Show();
+            end },
+            { "to", 0, 100, 1 / moveSpeed, function(value)
+                local t = value * 0.01;
+                node.localScale = Vector3.Lerp(startScale, targetScale, t);
+                node.localEulerAngles = Vector3.Lerp(angle, Vector3.zero, t);
+                local pos = GC.Extend.CalculateCubicBezierPoint(t, startPos, BezierPoint, posX);
+                node.localPosition = pos;
+                
+            end
+            },
+            { "scaleTo3D", 1, 1, 1, 0.1},
+            { "delay", 0.1, onEnd = function()
+                self:ActionMapEnd(index);
+                count = count + 1;
+                if count == DefaultCount and callback then
+                    callback();
+                end
+                self.ratioObj:Show();
+            end }
+        })
+        self:AddKeyToActionMap(index, key);
+    end
+end
+
+function PW_PropFortuneWheel:ReadyRun()
+    self.turnIndex = self.turnIndex + 1;
+    local index = self.turnIndex;
+    local func = function()
+        if index < 4 then
+            local tempV3 = Vector3.zero;
+            local rotationY = index == 1 and 5 or index == 2 and 0 or -5;
+            local nowY = self.content.localEulerAngles.y;
+            local key = GC.Extend.RunAction(self.content, {
+                { "to", 0, 100, 0.2, function(value)
+                    tempV3.y = Mathf.Lerp(nowY, rotationY, value * 0.01);
+                    self.content.localEulerAngles = tempV3;
+                end, onEnd = function()
+                    self:BeginRun();
+                    self:ActionMapEnd(9);
+                end },
+            })
+            self:AddKeyToActionMap(9, key);
+        else
+            self:BeginRun();
+        end
+    end
+    --if index > 2 and index < GC.Data.GetFortuneConfigLength() then
+    --    --新增加个轮子
+    --    delay = 0.2;
+    --    self:AddNewWheelPrefab(delay, function()
+    --        func();
+    --    end);
+    --else
+    --    func();
+    --end
+    func();
+end
+
+function PW_PropFortuneWheel:BeginRun()
+    local index = self.turnIndex;
+    local result = self.result[index];
+    local canContinue = self.result[index + 1] ~= nil;
+    if result then
+        local key = self:GetRatioMapName(result.ratio, result.color, result.next);
+        local wheel
+        for _, v in pairs(self.prefabArray) do
+            local site = v.ratioMap[key]
+            if site then
+                wheel = v
+                break
+            end
+        end
+
+        local site = wheel.ratioMap[key];
+        local mode = index > 2 and 2 or 1;
+        --旋转前同步下
+        self:SynchronousData(index, false);
+        self:TurnRun(index, mode, site, function()
+            if canContinue then
+                self:AddNewWheelPrefab(0.13, function()
+                    self:ReadyRun();
+                end);
+            else
+                self:SynchronousData(index, true);
+                self:RollerLastRatio(function()
+                    self:SetStateEnd();
+                end);
+            end
+        end, canContinue);
+        --self:SynchronousData(index, false);
+    end
+end
+
+function PW_PropFortuneWheel:TurnRun(index, mode, site, callback, canContinue)
+    local wheel = self.prefabArray[index];
+    local body = wheel.body;
+    if not wheel then
+        return
+    end
+    local isSlow = mode == 1;
+    local toScale = isSlow and 1.2 or 1.6;
+    local loopTimes = 5;
+    local turnSpeed = 1.5;
+    local step = self:GetStep(site);
+    body.localEulerAngles = Vector3.zero;
+    local tempV3 = Vector3.zero;
+    local key = GC.Extend.RunAction(body, {
+        {
+            "spawn",
+            { "to", 0, 100, 0.2, function(value)
+                self:ExpandWheel(index, value * 0.01, true, isSlow);
+
+            end },
+            { "scaleTo3D", toScale, toScale, toScale, 0.2, onEnd = function()
+                wheel.turnEffect:Show();
+                SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_TurnBegin)
+                self.loopSound = SoundMgr:PlayLoopSound(GC.SoundConfig.FortuneWheel_TurnLoop)
+            end },
+        },
+        {
+            "to", 0, 360, 0.8 / turnSpeed,
+            function(value)
+                tempV3.x = -value;
+                body.localEulerAngles = tempV3;
+            end, loop = loopTimes
+        },
+        {
+            "to", 0, 45 * step, 0.1 * step / turnSpeed,
+            function(value)
+                tempV3.x = -value;
+                body.localEulerAngles = tempV3;
+            end,
+            onEnd = function()
+                if self.loopSound then
+                    SoundMgr:StopLoopSound(self.loopSound)
+                    self.loopSound = nil
+                end
+                SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_Confirm)
+            end
+        }, {
+            "scaleTo3D", toScale + 0.2, toScale + 0.2, toScale + 0.2, 0.1
+        }, {
+            "scaleTo3D", toScale, toScale, toScale, 0.1,
+            onEnd = function()
+                if site < 5 then
+                    wheel.lEffectList[site]:Show();
+                end
+                wheel.rEffectList[site]:Show();
+                if canContinue then
+                    self:ChangerWheelMaterial(wheel, site);
+                end
+                self:RefreshRatio(self.turnIndex);
+            end
+        }, {
+            "delay", 1.5
+        }, {
+            "spawn",
+            { "scaleTo3D", 1, 1, 1, 0.1, earn = GC.Action.EInBack, onEnd = function()
+                SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_Expand)
+            end },
+            { "to", 0, 100, 0.2, function(value)
+                self:ExpandWheel(index, value * 0.01, false, isSlow);
+            end },
+        },
+        { "delay", 1, onEnd = function()
+            wheel.lEffectList[site]:Hide();
+            wheel.rEffectList[site]:Hide();
+            wheel.turnEffect:Hide();
+            self:ActionMapEnd(index);
+            if callback then
+                callback();
+            end
+        end
+        }
+    })
+    self:AddKeyToActionMap(index, key);
+end
+
+function PW_PropFortuneWheel:AddNewWheelPrefab(duration, callback)
+    local wheel = self:GetWheelFromPool();
+    local flag = self.isLeft and 1 or -1;
+    local posX = (self.prefabIndex - 1) * flag * Interval;
+    wheel.node.localPosition = Vector3(10 * flag, 0, 0);
+    wheel.node.localScale = Vector3.one;
+    wheel.node:Show();
+    self.showEffect.localPosition = Vector3((posX - (Interval * flag)) * self.content.localScale.x, 0, 0);
+    local prefabArray = {};
+    for i = 1, self.prefabIndex - 1 do
+        local prefab = self.prefabArray[i].node;
+        local pos = prefab.localPosition;
+        table.insert(prefabArray, { node = prefab, pos = pos });
+    end
+    local key = GC.Extend.RunAction(wheel.node, {
+        "spawn",
+        {
+            { "delay", duration, onEnd = function()
+                self.showEffect:Show();
+                SoundMgr:PlaySound(GC.SoundConfig.FortuneWheel_AddNew)
+            end },
+            { "to", 1, 100, 0.05, function(value)
+                for i = 1, #prefabArray do
+                    local p = prefabArray[i];
+                    local tag = Vector3(p.pos.x - (flag * 0.2), p.pos.y, p.pos.z);
+                    p.node.localPosition = Vector3.Lerp(p.pos, tag, value * 0.01);
+                end
+            end },
+            { "to", 1, 100, 0.05, function(value)
+                for i = 1, #prefabArray do
+                    local p = prefabArray[i];
+                    local tag = Vector3(p.pos.x - (flag * 0.2), p.pos.y, p.pos.z);
+                    p.node.localPosition = Vector3.Lerp(tag, p.pos, value * 0.01);
+                end
+            end },
+        },
+        { "localMoveTo", posX, 0, duration, ease = GC.Action.EOutBack },
+        { "delay", duration + 0.2, onEnd = function()
+            self:ActionMapEnd(10);
+            self.showEffect:Hide();
+            if callback then
+                callback();
+            end
+        end }
+    });
+    self:AddKeyToActionMap(10, key);
+end
+
+function PW_PropFortuneWheel:ExpandWheel(index, value, isExpand, isSlow)
+    local referenceX = self.prefabArray[index].node.localPosition.x;
+    local flag = self.isLeft and 1 or -1;
+    local offsetX = isSlow and 0.09 or 0.25;
+    local originPos = Vector3.zero;
+    local targetPos = Vector3.zero;
+    local func = function(i, left, expand)
+        local flag2 = left and -1 or 1;
+        local offset = (i - index) * Interval;
+        originPos.x = referenceX + (flag * offset);
+        targetPos.x = originPos.x + (flag * offsetX * flag2);
+        local node = self.prefabArray[i].node;
+        if expand then
+            node.localPosition = Vector3.Lerp(originPos, targetPos, value);
+        else
+            node.localPosition = Vector3.Lerp(targetPos, originPos, value);
+        end
+    end
+    for i = 1, self.prefabIndex do
+        if i ~= index then
+            func(i, i < index, isExpand);
+        end
+    end
+end
+
+function PW_PropFortuneWheel:InitRatio()
+    local x = self.isLeft and 0.2 or -0.2;
+    self.ratioObj.localPosition = Vector3(x, 5, -6);
+    self.ratioObj.localScale = Vector3.one * 0.027;
+    self.lastRatio.localPosition = Vector3(x, 5, -6);
+    self.ratioBoxL:Hide();
+    self.ratioBoxR:Hide();
+    local parent = self["ratioBox" .. (self.isLeft and "L" or "R")]:FindChild("crit");
+    if self.multipleList then
+        for i, v in ipairs(self.multipleList) do
+            local mul = GC.Extend.LoadPrefab("PW_Effect_TextCrit_Mul_Self", parent, i);
+            tabInsert(self.critArray, mul);
+            mul:Show();
+            mul:SetText("x" .. v);
+        end
+    end
+    self.lastRatio:Hide();
+    self.ratioObj:Hide();
+end
+
+function PW_PropFortuneWheel:ReleaseAllCrit()
+    if self.critArray then
+        for _, mul in ipairs(self.critArray) do
+            GC.Extend.Destroy(mul.gameObject);
+        end
+        self.critArray = {};
+    end
+end
+
+function PW_PropFortuneWheel:RefreshRatio(index, callback)
+    --local earn = 0;
+    --for i = 1, index do
+    --    earn = earn + self.result[i].ratio;
+    --end
+    --self.earn = earn;
+    --self.ratioText:RollTo(self.earn, 0.5);
+
+    local flag = self.isLeft and 1 or -1;
+    local box = self["ratioBox" .. (self.isLeft and "L" or "R")]:GetComponent("RectTransform");
+    self.ratioObj:Show();
+    local getText = function(i, type, ratio)
+        local text = GC.Extend.CloneNewPrefab(self.ratioTemplate, self.ratioContent, i);
+        local color = type == 1 and "Red" or type == 2 and "Green" or "Blue";
+        local fontName = "Assets/Bundles/PW/PW_Font/PW_" .. color .. "NumFont.fontsettings";
+        local textCom = text:GetComponent("Text")
+        textCom.font = ResMgr:LoadFont(fontName);
+        textCom.text = tostring(ratio);
+        text:Hide();
+        table.insert(self.ratioArray, text);
+        return text;
+    end
+    local getPlus = function(i)
+        local plus = GC.Extend.CloneNewPrefab(self.plusObj, self.ratioContent, "plus" .. i);
+        plus:Hide();
+        table.insert(self.plusArray, plus);
+        self.plusArray[i] = plus;
+        return plus;
+    end
+
+    --之前的数字和加号
+    local gap = 108;
+    local plusOffset = 54;
+    local V2 = Vector2(130, 95);
+    local orgWidth = 130 + (index - 1) * gap;
+    V2.x = orgWidth;
+    local targetWidth = orgWidth + gap;
+    box.sizeDelta = V2;
+    for i = 1, index - 1 do
+        local x = i - 1;
+        if not self.ratioArray[i] then
+            local text = getText(i, self.result[i].color, self.result[i].ratio);
+            local pos = text.localPosition;
+            pos.x = gap * x * flag;
+            text.localPosition = pos;
+            text:Show();
+        end
+        if i <= index - 2 then
+            if not self.plusArray[i] then
+                local plus = getPlus(i);
+                local pos = plus.localPosition;
+                pos.x = (plusOffset + (i - 1) * gap) * flag;
+                plus.localPosition = pos;
+                --plus.localScale = Vector3.one;
+                plus:Show();
+            end
+        end
+    end
+
+    local last = index - 1;
+    local text = getText(index, self.result[index].color, self.result[index].ratio);
+    local textPos = text.localPosition;
+    text.localScale = Vector3.one * 8;
+    textPos.x = gap * last * flag;
+    text.localPosition = textPos;
+    local plus = nil;
+    if index ~= 1 then
+        plus = getPlus(last);
+        local plusPos = plus.localPosition;
+        plusPos.x = (plusOffset + (last - 1) * gap) * flag;
+        plus.localPosition = plusPos;
+        plus.localScale = Vector3.zero;
+        plus:Show();
+    end
+    --plus.localPosition = (55 + (last - 1))
+    local key = GC.Extend.RunAction(text, {
+        { "to", 0, 100, 0.15, function(value)
+            if not self.ratioBoxL.activeSelf and self.isLeft then
+                self.ratioBoxL:SetActive(true);
+            elseif not self.ratioBoxL.activeSelf and not self.isLeft  then
+                self.ratioBoxR:SetActive(true);
+            end
+            V2.x = Mathf.Lerp(orgWidth, targetWidth, value * 0.01);
+            box.sizeDelta = V2;
+        end },
+        { "delay", 0.2, onEnd = function()
+            text:Show();
+        end },
+        { "scaleTo", 1, 1, 0.3, ease = GC.Action.EInCirc },
+        { "to", 0, 100, 0.1, function(value)
+            if plus then
+                plus.localScale = Vector3.Lerp(Vector3.zero, Vector3.one, value * 0.01);
+            end
+        end },
+        { "delay", 3, onEnd = function()
+            self:ActionMapEnd(11);
+            if callback then
+                callback();
+            end
+        end }
+    })
+    self:AddKeyToActionMap(11, key);
+end
+
+function PW_PropFortuneWheel:RollerLastRatio(callback)
+    self.lastRatio:Hide();
+    local boxPos = self["ratioBox" .. (self.isLeft and "L" or "R")]:FindChild("obj").position;
+    self.lastRatio.position = boxPos;
+    local ratio = 0;
+    if self.result then
+        for i, v in ipairs(self.result) do
+            ratio = ratio + v.ratio;
+        end
+    end
+    if self.multipleList and #self.multipleList > 0 then
+        local mul = 0;
+        for _, v in ipairs(self.multipleList) do
+            mul = mul + v;
+        end
+        ratio = ratio * mul;
+    end
+    local V3 = Vector3.one;
+    local originScale = self.ratioObj.localScale.x;
+    self.lastRatio.localScale = Vector3.one * (originScale + 0.1);
+    local numBox = self.lastRatio:FindChild("box");
+    local num = numBox:FindChild("num"):GetComponent("NumberRoller");
+    num.text = ratio;
+    local key = GC.Extend.RunAction(self.lastRatio, {
+        { "to", 0, 100, 0.1, function(value)
+            local scale = Mathf.Lerp(originScale, 0, value * 0.01);
+            V3.x = scale;
+            V3.y = scale;
+            self.ratioObj.localScale = V3;
+        end, onEnd = function()
+            self.lastRatio:Show();
+            SoundMgr:PlaySound(GC.SoundConfig.WreckingBallTextShow)
+        end },
+        { "scaleTo", originScale, originScale, 0.2 },
+        { "delay", 0.5, onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.FreeCardEarnEnlarge)
+        end },
+        { "to", 0, 100, 0.2, ease = GC.Action.EInSine, function(value)
+            local scale = 1.2 + (0.3 * value * 0.01);
+            V3.x = scale;
+            V3.y = scale;
+            numBox.localScale = V3;
+
+        end, onEnd = function()
+            SoundMgr:PlaySound(GC.SoundConfig.FreeCardEarnReduce)
+        end },
+        { "to", 0, 100, 0.2, ease = GC.Action.EOutSine, function(value)
+            local scale = 1.2 - (0.3 * value * 0.01);
+            V3.x = scale;
+            V3.y = scale;
+            numBox.localScale = V3;
+        end },
+        { "delay", 0.5, onEnd = function()
+            self:ActionMapEnd(12);
+            if callback then
+                callback();
+            end
+        end }
+    })
+    self:AddKeyToActionMap(12, key);
+end
+
+function PW_PropFortuneWheel:AddKeyToActionMap(index, key)
+    if self.actionMap[index] then
+        GC.Extend.StopAction(self.actionMap[index]);
+    end
+    self.actionMap[index] = key;
+end
+
+function PW_PropFortuneWheel:ActionMapEnd(index)
+    --移除这个动画
+    self.actionMap[index] = nil;
+end
+
+---同步开奖装盘动画
+function PW_PropFortuneWheel:SynchronousData(site, isComplete)
+    local result = {};
+    for _, res in ipairs(self.result) do
+        local temp = {
+            stage = res.stage,
+            ratio = res.ratio,
+            next = res.next,
+            color = res.color,
+        }
+        table.insert(result, temp);
+    end
+    local json = GC.JsonCode.EncodeJson(GC.JsonEnum.FortuneWheel, site, result);
+    local animation = {
+        animationID = self.animationID,
+        animationMsg = json,
+        chair = self.chairId,
+        monsterUID = self.uid,
+        earn = self.finalEarn,
+        originUID = self.originUID,
+        bulletType = self.bulletType,
+        multipleList = self.multipleList,
+    }
+
+    GC.Request.SyncAnimation(animation, isComplete);
+end
+
+return PW_PropFortuneWheel;

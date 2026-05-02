@@ -1,0 +1,22 @@
+local GC = require("PW_GC")
+local PW_Service = GC.BoxBase.Extend("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Service.prefab", "PW_Service")
+
+function PW_Service:OnCreate()
+	self.super.OnCreate(self);
+	self.boxTransform = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Service.prefab", self.content, "PW_Service");
+
+	self:InitUI();
+end
+
+function PW_Service:InitUI()
+	local mBtnBack = GetTransform(self.boxTransform, "mBtnBack")
+	self:AddClick(mBtnBack, function()
+		GC.Data.SetCanShoot(GC.Data.SelfChairId, true);
+		self:ExitAction();
+	end);
+
+	GC.Data.SetCanShoot(GC.Data.SelfChairId, false);
+	self:EnterAction();
+end
+
+return PW_Service;

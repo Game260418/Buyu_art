@@ -1,0 +1,41 @@
+local GC = require("PW_GC")
+local PW_Common = GC.BoxBase.Extend("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Common.prefab", "PW_Common")
+
+function PW_Common:OnCreate(text, funcConfrim, funcBack)
+	self.super.OnCreate(self);
+	self.boxTransform = GC.Extend.LoadPrefab("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Common.prefab", self.content, "PW_Common");
+
+	self.mBtnBack = GetTransform(self.boxTransform, "mBtnBack")
+	self:AddClick(self.mBtnBack, function()
+		self:ExitAction();
+
+		if funcBack then 
+			funcBack();
+			funcBack = nil;
+		end
+	end);
+
+	local mBtnOk = GetTransform(self.boxTransform, "mBtnOk")
+	self:AddClick(mBtnOk, function()
+		self:ExitAction();
+
+		if funcConfrim then 
+			funcConfrim();
+			funcConfrim = nil;
+		end
+	end);
+
+	local mTextTips = GetTransform(self.boxTransform, "mTextTips")
+	mTextTips:SetText(text);
+
+	local mTextOk = GetTransform(mBtnOk, "mTextOk")
+	mTextOk:SetText(GC.Config.Text.ConfirmText);
+
+	self:EnterAction();
+end
+
+function PW_Common:HideBtnBack()
+	self.mBtnBack:SetActive(false)
+end
+
+return PW_Common;

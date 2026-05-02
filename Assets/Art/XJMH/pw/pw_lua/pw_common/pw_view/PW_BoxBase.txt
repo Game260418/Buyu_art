@@ -1,0 +1,58 @@
+local GC = require("PW_GC")
+
+local Box = GC.ViewBase.Extend("Assets/Bundles/PW/PW_Prefab/Msgbox/PW_Msgbox.prefab", "PW_Msgbox", "Top")
+
+function Box.Extend(boxName, actionType)
+	local box = GC.HallClass(boxName, Box);
+	box.__actionType = actionType or 1;
+    return box
+end
+
+function Box:OnCreate()
+	self.__bg = GetTransform(self.transform,  "Bg")
+	self.__actionPlaying = false;
+	self.content =  GetTransform(self.transform,  "Content")
+end
+
+function Box:EnterAction()
+	if self.__actionPlaying then return end
+	SoundMgr:PlaySound(GC.SoundConfig.OpenView);
+	self.__actionPlaying = true;
+	if self.__actionType == 0 then 
+		self.content:SetActive(true);
+	elseif self.__actionType == 1 then 
+		self.content.localPosition = Vector3(800, 0, 0);
+		self:RunAction(self.content, {"localMoveTo", 0, 0, 0.3, ease = GC.Action.EOutBack})
+	elseif self.__actionType == 2 then
+		self.content.localScale = Vector3(0, 0, 0);
+		self:RunAction(self.content, {"scaleTo", 1, 1, 0.3, ease = GC.Action.EOutBack})
+	end
+	self.__bg:SetActive(false)
+	self:RunAction(self.__bg, {
+		{"fadeToAll",0, 0, onEnd = function()
+			self.__actionPlaying = false;
+            self.__bg:SetActive(true);
+        end},
+        {"fadeToAll", 0.65, 0.3};
+    })
+end
+
+function Box:ExitAction()
+	if self.__actionPlaying then return end
+	SoundMgr:PlaySound(GC.SoundConfig.CloseView);
+	self.__actionPlaying = true;
+	if self.__actionType == 0 then 
+		self.content:SetActive(false);
+	elseif self.__actionType == 1 then 
+		self:RunAction(self.content, {"localMoveTo", -800, 0, 0.3, ease = GC.Action.EInBack})
+	elseif self.__actionType == 2 then
+		self:RunAction(self.content, {"scaleTo", 0, 0, 0.3, ease = GC.Action.EInBack})
+	end
+	self:RunAction(self.__bg,{
+		{"fadeToAll", 0, 0.3, onEnd = function()
+			self:Destroy();
+		end},
+    })
+end
+
+return Box

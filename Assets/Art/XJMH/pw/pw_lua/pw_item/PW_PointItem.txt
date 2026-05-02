@@ -1,0 +1,147 @@
+local GC = require("PW_GC")
+local Item = GC.HallClass("PW_PointItem");
+
+function Item:ctor()
+    self._timerKey = 0;
+    self._timerMap = {};
+    self._actionMap = {};
+    self._actionKey = 0;
+    self.chairId = nil;
+    self.isSelf = nil;
+end
+
+---@private
+function Item:Init(parent, prefab, name)
+    self.parent = parent;
+    self.url = prefab;
+    self.prefab = GC.Extend.LoadPrefab(self.url, parent, name);
+    if not self.prefab then
+        GC.HallUtils.LogError("无法加载出[" .. self.url .. "]预制体，请检查预制体是否存在")
+        return ;
+    end
+    self:OnInit();
+end
+
+---@private
+function Item:Create(...)
+    self:OnCreate(...);
+end
+
+---@private
+function Item:RealDestroy()
+    self.url = nil;
+    if self.prefab then
+        GC.Extend.Destroy(self.prefab.gameObject);
+        self.prefab = nil;
+    end
+end
+
+function Item:Destroy()
+    self:StopAll();
+    self:StopAllTimer();
+    self:StopAllAction();
+    self:OnDestroy();
+    self:RealDestroy();
+end
+
+function Item:OnInit()
+
+end
+
+function Item:OnCreate(...)
+
+end
+
+---用于提前结束时停止改组件的事件
+function Item:StopAll()
+
+end
+
+function Item:OnDestroy()
+
+end
+
+function Item:FindChild(name)
+    return self.prefab:FindChild(name);
+end
+
+function Item:SetLocalScale(x, y, z)
+    self.scaleV3 = self.scaleV3 or Vector3.one;
+    self.scaleV3.x = x or 1;
+    self.scaleV3.y = y or 1;
+    self.scaleV3.z = z or 1;
+    self.prefab.localScale = self.scaleV3;
+end
+
+function Item:GetLocalPos()
+    local pos = self.prefab.localPosition
+    return pos.x, pos.y, pos.z;
+end
+
+function Item:SetLocalPos(x, y, z)
+    self.posV3 = self.posV3 or Vector3.zero;
+    self.posV3.x = x or 0;
+    self.posV3.y = y or 0;
+    self.posV3.z = z or 0;
+    self.prefab.localPosition = self.posV3;
+end
+
+function Item:Show()
+    self.prefab:Show();
+end
+
+function Item:Hide()
+    self.prefab:Hide();
+end
+
+function Item:SetActive(enable)
+    self.prefab:SetActive(enable);
+end
+
+function Item:DelayRun(func, delay)
+    return self:StartTimer(func, delay, 1);
+end
+
+function Item:StartTimer(func, interval, times)
+    self._timerKey = self._timerKey + 1;
+    self._timerMap[self._timerKey] = GC.Extend.StartTimer(func, interval, times);
+    return self._timerKey;
+end
+
+function Item:StopTimer(key)
+    if not self._timerMap[key] then
+        return
+    end ;
+    GC.Extend.StopTimer(self._timerMap[key]);
+    self._timerMap[key] = nil;
+end
+
+function Item:StopAllTimer()
+    for _, key in pairs(self._timerMap) do
+        GC.Extend.StopTimer(key);
+    end
+    self._timerKey = 0;
+    self._timerMap = {}
+end
+
+function Item:RunAction(target,action)
+    self._actionKey = self._actionKey + 1;
+    self._actionMap[self._actionKey] = GC.Action.Run(target,action);
+    return self._actionKey;
+end
+
+function Item:StopAction(key)
+    if not self._actionMap[key] then return end
+    self._actionMap[key]:Kill(false);
+    self._actionMap[key] = nil;
+end
+
+function Item:StopAllAction()
+    for _,v in pairs(self._actionMap) do
+        v:Kill(false);
+    end
+    self._actionKey = 0;
+    self._actionMap = {};
+end
+
+return Item;
